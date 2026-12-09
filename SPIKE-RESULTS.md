@@ -11,7 +11,7 @@
 | Step | Pass/fail | Notes (route chosen, errors, timings) |
 | --- | --- | --- |
 | 1. Skeleton + panel + app.rovo + sharing | Pass | Panel verified on portal (ITS-6265). Production deployed. Sharing deferred to Dec 18 (needs company name + privacy policy URL). |
-| 2. unpdf bundles and runs in Forge | | |
+| 2. unpdf bundles and runs in Forge | Pass | Panel showed 'parser OK: 2 pages' on ITS-6265 (first load ~10-15 s cold start). unpdf/pdfjs entrypoint. |
 | 3. Portal reply with attachment, no unwanted status change | | |
 | 4. Event → download → per-page KVS → status → customer-visible comment | | |
 | 5. asUser action in Rovo and over MCP, negative check | | |
