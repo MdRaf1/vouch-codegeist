@@ -1,0 +1,31 @@
+modules:
+  jiraServiceManagement:portalRequestDetail:
+    - key: vouch-portal-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Vouch check
+      unlicensedAccess:
+        - customer
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/portalPanel.tsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/11c2cd48-bf0d-4ff6-a626-576877a3d357
+  rovo:
+    tag: vouch
+    description: Check audit evidence uploads and track JSM audit request readiness
+    keywords:
+      - audit
+      - evidence
+      - pbc
+      - compliance
+      - jsm
