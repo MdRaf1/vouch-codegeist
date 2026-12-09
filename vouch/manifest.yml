@@ -17,7 +17,7 @@ resources:
 app:
   runtime:
     name: nodejs24.x
-    memoryMB: 256
+    memoryMB: 1024
     architecture: arm64
   id: ari:cloud:ecosystem::app/11c2cd48-bf0d-4ff6-a626-576877a3d357
   rovo:
