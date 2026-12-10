@@ -1,0 +1,288 @@
+import {
+  amountMismatchMessage,
+  dateMismatchMessage,
+  dateUncertainMessage,
+  duplicateFileMessage,
+  missingLinesMessage,
+  notFoundYetMessage,
+  scannedPdfMessage,
+  twoDocsOneLineMessage,
+  unmatchedDocMessage,
+} from './messages';
+import { normalizeDocNumber } from './parse';
+import type {
+  CheckResult,
+  CheckRun,
+  Evidence,
+  ExtractedDoc,
+  FileRecord,
+  LineMatch,
+  Reason,
+  RequestMeta,
+  SampleLine,
+  Settings,
+  Verdict,
+} from './types';
+
+export const RULE_VERSION = 'sample-1';
+
+interface MatchedDoc {
+  file: FileRecord;
+  doc: ExtractedDoc;
+}
+
+function docEvidence(file: FileRecord, doc: ExtractedDoc): Evidence {
+  return {
+    attachmentId: file.attachmentId,
+    displayName: file.displayName,
+    pages: doc.pages,
+  };
+}
+
+function isFileUnreadable(file: FileRecord): boolean {
+  if (!file.parse) return true;
+  if (file.parse.error) return true;
+  if (file.parse.scannedPages.length > 0) return true;
+  return file.parse.docs.some((d) => d.unreadable);
+}
+
+function worstVerdict(verdicts: Verdict[]): Verdict {
+  if (verdicts.includes('fail')) return 'fail';
+  if (verdicts.includes('review')) return 'review';
+  return 'pass';
+}
+
+export function runSampleChecks(
+  meta: RequestMeta,
+  files: FileRecord[],
+  settings: Settings
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  const warnings: Reason[] = [];
+
+  // 1. Only active files count; deduplicate by sha256.
+  const seenByHash = new Map<string, FileRecord>();
+  const effectiveFiles: FileRecord[] = [];
+
+  for (const file of files) {
+    if (file.state !== 'active') continue;
+    const earlier = seenByHash.get(file.sha256);
+    if (earlier) {
+      warnings.push({
+        code: 'DUPLICATE_FILE',
+        message: duplicateFileMessage(file.displayName, earlier.displayName),
+        evidence: [
+          { attachmentId: file.attachmentId, displayName: file.displayName },
+          { attachmentId: earlier.attachmentId, displayName: earlier.displayName },
+        ],
+        audience: 'both',
+      });
+      continue;
+    }
+    seenByHash.set(file.sha256, file);
+    effectiveFiles.push(file);
+  }
+
+  // 2. Track unreadable and scanned active files.
+  let unreadableFileCount = 0;
+  const scannedFiles: FileRecord[] = [];
+  for (const file of effectiveFiles) {
+    if (isFileUnreadable(file)) {
+      unreadableFileCount += 1;
+    }
+    if (file.parse && file.parse.scannedPages.length > 0) {
+      scannedFiles.push(file);
+    }
+  }
+
+  // 3. Index sample lines by normalized docNumber.
+  const lineByNormDoc = new Map<string, SampleLine>();
+  for (const line of meta.sampleLines) {
+    const norm = normalizeDocNumber(line.docNumber);
+    if (norm && !lineByNormDoc.has(norm)) {
+      lineByNormDoc.set(norm, line);
+    }
+  }
+
+  // 4. Match readable docs to sample lines.
+  const matchesByLineId = new Map<string, MatchedDoc[]>();
+  const addMatch = (lineId: string, entry: MatchedDoc) => {
+    const existing = matchesByLineId.get(lineId);
+    if (existing) {
+      existing.push(entry);
+    } else {
+      matchesByLineId.set(lineId, [entry]);
+    }
+  };
+
+  for (const file of effectiveFiles) {
+    if (!file.parse || file.parse.error) continue;
+    for (const doc of file.parse.docs) {
+      if (doc.unreadable) continue;
+
+      const normDoc = doc.docNumber ? normalizeDocNumber(doc.docNumber) : '';
+      let matchedLine: SampleLine | undefined;
+
+      if (normDoc) {
+        matchedLine = lineByNormDoc.get(normDoc);
+      } else if (doc.amountMinor !== null && doc.date !== null) {
+        const candidates = meta.sampleLines.filter(
+          (line) =>
+            Math.abs(doc.amountMinor! - line.amountMinor) <= settings.amountToleranceMinor &&
+            doc.date === line.date
+        );
+        matchedLine = candidates.find((c) => !matchesByLineId.has(c.id)) ?? candidates[0];
+      }
+
+      if (matchedLine) {
+        addMatch(matchedLine.id, { file, doc });
+      } else {
+        warnings.push({
+          code: 'UNMATCHED_DOC',
+          message: unmatchedDocMessage(file.displayName, doc.pages),
+          evidence: [docEvidence(file, doc)],
+          audience: 'both',
+        });
+      }
+    }
+  }
+
+  // 5. Evaluate Linked check & build LineMatch list.
+  const lines: LineMatch[] = [];
+  const linkedReasons: Reason[] = [];
+  let linkedVerdict: Verdict = 'pass';
+  const unmatchedLineIds: string[] = [];
+
+  for (const line of meta.sampleLines) {
+    const matches = matchesByLineId.get(line.id) ?? [];
+
+    if (matches.length === 0) {
+      unmatchedLineIds.push(line.id);
+      lines.push({
+        lineId: line.id,
+        status: unreadableFileCount > 0 ? 'unknown' : 'missing',
+      });
+      continue;
+    }
+
+    if (matches.length > 1) {
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'TWO_DOCS_ONE_LINE',
+        message: twoDocsOneLineMessage(line.id, line.docNumber),
+        lineId: line.id,
+        evidence: matches.map((m) => docEvidence(m.file, m.doc)),
+        audience: 'both',
+      });
+      const first = matches[0];
+      lines.push({
+        lineId: line.id,
+        status: 'mismatch',
+        evidence: docEvidence(first.file, first.doc),
+        docNumber: first.doc.docNumber,
+        amountMinor: first.doc.amountMinor,
+        date: first.doc.date,
+      });
+      continue;
+    }
+
+    const { file, doc } = matches[0];
+    const ev = docEvidence(file, doc);
+    const displayDocNum = doc.docNumber ?? line.docNumber;
+    let hasMismatch = false;
+
+    if (
+      doc.amountMinor !== null &&
+      Math.abs(doc.amountMinor - line.amountMinor) > settings.amountToleranceMinor
+    ) {
+      hasMismatch = true;
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'AMOUNT_MISMATCH',
+        message: amountMismatchMessage(displayDocNum, doc.amountMinor, line.amountMinor, line.id),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'both',
+      });
+    }
+
+    if (doc.date !== null && doc.date !== line.date) {
+      if (doc.dateAmbiguous) {
+        if (linkedVerdict === 'pass') linkedVerdict = 'review';
+        linkedReasons.push({
+          code: 'DATE_UNCERTAIN',
+          message: dateUncertainMessage(displayDocNum, doc.date, line.date, line.id),
+          lineId: line.id,
+          evidence: [ev],
+          audience: 'both',
+        });
+      } else {
+        hasMismatch = true;
+        linkedVerdict = 'fail';
+        linkedReasons.push({
+          code: 'DATE_MISMATCH',
+          message: dateMismatchMessage(displayDocNum, doc.date, line.date, line.id),
+          lineId: line.id,
+          evidence: [ev],
+          audience: 'both',
+        });
+      }
+    }
+
+    lines.push({
+      lineId: line.id,
+      status: hasMismatch ? 'mismatch' : 'matched',
+      evidence: ev,
+      docNumber: doc.docNumber,
+      amountMinor: doc.amountMinor,
+      date: doc.date,
+    });
+  }
+
+  // 6. Evaluate Complete check.
+  const completeReasons: Reason[] = [];
+  let completeVerdict: Verdict = 'pass';
+
+  if (unmatchedLineIds.length > 0) {
+    if (unreadableFileCount > 0) {
+      completeVerdict = 'review';
+      completeReasons.push({
+        code: 'NOT_FOUND_YET',
+        message: notFoundYetMessage(unreadableFileCount),
+        audience: 'both',
+      });
+    } else {
+      completeVerdict = 'fail';
+      const total = meta.sampleLines.length;
+      const received = total - unmatchedLineIds.length;
+      completeReasons.push({
+        code: 'MISSING_LINES',
+        message: missingLinesMessage(received, total, unmatchedLineIds),
+        audience: 'both',
+      });
+    }
+  }
+
+  for (const file of scannedFiles) {
+    completeReasons.push({
+      code: 'SCANNED_PDF',
+      message: scannedPdfMessage(file.displayName),
+      evidence: [
+        {
+          attachmentId: file.attachmentId,
+          displayName: file.displayName,
+          pages: file.parse!.scannedPages,
+        },
+      ],
+      audience: 'client',
+    });
+  }
+
+  const results: CheckResult[] = [
+    { check: 'linked', verdict: linkedVerdict, reasons: linkedReasons },
+    { check: 'complete', verdict: completeVerdict, reasons: completeReasons },
+  ];
+
+  const overall = worstVerdict([linkedVerdict, completeVerdict]);
+
+  return { lines, results, warnings, overall };
+}

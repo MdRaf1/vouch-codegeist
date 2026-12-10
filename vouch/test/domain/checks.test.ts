@@ -1,0 +1,518 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import { DEMO_ENGAGEMENT } from '../../src/demo/demoData';
+import { RULE_VERSION, runSampleChecks } from '../../src/domain/checks';
+import { formatAmountMinor } from '../../src/domain/messages';
+import type { ExtractedDoc, FileRecord, RequestMeta, Settings } from '../../src/domain/types';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const labelsPath = resolve(__dirname, '../fixtures/gen/labels.json');
+
+interface LabelDoc {
+  pages: number[];
+  docNumber: string | null;
+  date: string | null;
+  amountMinor: number | null;
+  unreadable: boolean;
+}
+
+const labels = JSON.parse(readFileSync(labelsPath, 'utf8')) as Record<string, LabelDoc[]>;
+
+const baseSettings: Settings = {
+  projectKey: 'AUD',
+  serviceDeskId: '1',
+  requestTypeId: '10',
+  entityName: DEMO_ENGAGEMENT.entityName,
+  periodStart: DEMO_ENGAGEMENT.periodStart,
+  periodEnd: DEMO_ENGAGEMENT.periodEnd,
+  currency: DEMO_ENGAGEMENT.currency,
+  amountToleranceMinor: DEMO_ENGAGEMENT.amountToleranceMinor,
+  dateOrder: DEMO_ENGAGEMENT.dateOrder,
+  statusMap: {},
+};
+
+function makeMeta(ref: 'PBC-001' | 'PBC-002' | 'PBC-003'): RequestMeta {
+  const req = DEMO_ENGAGEMENT.requests.find((r) => r.ref === ref);
+  if (!req) throw new Error(`Unknown demo request ${ref}`);
+  return {
+    issueKey: `AUD-${ref.slice(-1)}`,
+    ref: req.ref,
+    area: req.area,
+    kind: req.kind,
+    title: req.title,
+    sampleLines: req.sampleLines,
+    status: 'submitted',
+  };
+}
+
+let attSeq = 1;
+
+function fileFromLabel(
+  fixtureName: string,
+  overrides: Partial<Omit<FileRecord, 'parse'>> & {
+    scannedPages?: number[];
+    parseError?: string;
+    docsOverride?: ExtractedDoc[];
+  } = {}
+): FileRecord {
+  const id = `att-${attSeq++}`;
+  const rawDocs = labels[fixtureName];
+  if (!rawDocs && !overrides.docsOverride && !overrides.parseError) {
+    throw new Error(`Missing label for ${fixtureName}`);
+  }
+  const docs: ExtractedDoc[] =
+    overrides.docsOverride ??
+    (rawDocs ?? []).map((d) => ({
+      pages: d.pages,
+      docNumber: d.docNumber,
+      date: d.date,
+      dateAmbiguous: false,
+      amountMinor: d.amountMinor,
+      counterparty: null,
+      unreadable: d.unreadable,
+    }));
+
+  const isScan = fixtureName === 'scan-watermark.pdf';
+  const scannedPages = overrides.scannedPages ?? (isScan ? [1] : []);
+  const pageCount =
+    docs.length > 0 ? Math.max(...docs.flatMap((d) => d.pages)) : scannedPages.length;
+
+  return {
+    attachmentId: overrides.attachmentId ?? id,
+    issueKey: overrides.issueKey ?? 'AUD-1',
+    displayName: overrides.displayName ?? fixtureName,
+    sha256: overrides.sha256 ?? `sha-${fixtureName}`,
+    mime: overrides.mime ?? 'application/pdf',
+    size: overrides.size ?? 1024,
+    state: overrides.state ?? 'active',
+    uploadedAt: overrides.uploadedAt ?? '2026-08-01T00:00:00Z',
+    parse: {
+      pageCount,
+      scannedPages,
+      docs,
+      ...(overrides.parseError ? { error: overrides.parseError } : {}),
+      parsedAt: '2026-08-01T00:00:01Z',
+    },
+  };
+}
+
+describe('formatAmountMinor', () => {
+  test('formats minor units with thousands separators and two decimals', () => {
+    expect(formatAmountMinor(4520000)).toBe('45,200.00');
+    expect(formatAmountMinor(5420000)).toBe('54,200.00');
+    expect(formatAmountMinor(0)).toBe('0.00');
+    expect(formatAmountMinor(5)).toBe('0.05');
+    expect(formatAmountMinor(-125000)).toBe('-1,250.00');
+  });
+});
+
+describe('runSampleChecks', () => {
+  test('exports RULE_VERSION as sample-1', () => {
+    expect(RULE_VERSION).toBe('sample-1');
+  });
+
+  test('all 10 lines matched -> overall pass', () => {
+    const meta = makeMeta('PBC-001');
+    const files = Array.from({ length: 10 }, (_, i) =>
+      fileFromLabel(`S-${String(i + 1).padStart(2, '0')}.pdf`)
+    );
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    expect(out.warnings).toEqual([]);
+    expect(out.lines).toHaveLength(10);
+    expect(out.lines.every((l) => l.status === 'matched')).toBe(true);
+    expect(out.results.find((r) => r.check === 'linked')?.verdict).toBe('pass');
+    expect(out.results.find((r) => r.check === 'complete')?.verdict).toBe('pass');
+  });
+
+  test('3 missing -> Complete fail with exact message', () => {
+    const meta = makeMeta('PBC-001');
+    const missing = new Set([3, 6, 9]);
+    const files = Array.from({ length: 10 }, (_, i) => i + 1)
+      .filter((n) => !missing.has(n))
+      .map((n) => fileFromLabel(`S-${String(n).padStart(2, '0')}.pdf`));
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('fail');
+    expect(out.results.find((r) => r.check === 'linked')?.verdict).toBe('pass');
+    const complete = out.results.find((r) => r.check === 'complete');
+    expect(complete?.verdict).toBe('fail');
+    expect(complete?.reasons).toHaveLength(1);
+    expect(complete?.reasons[0].code).toBe('MISSING_LINES');
+    expect(complete?.reasons[0].message).toBe('7 of 10 received. Missing: S-03, S-06, S-09.');
+    expect(out.lines.filter((l) => l.status === 'missing').map((l) => l.lineId)).toEqual([
+      'S-03',
+      'S-06',
+      'S-09',
+    ]);
+  });
+
+  test('3 missing plus one scan -> Complete review (NOT_FOUND_YET) + SCANNED_PDF reason; overall review, not fail', () => {
+    const meta = makeMeta('PBC-001');
+    const missing = new Set([3, 6, 9]);
+    const files = [
+      ...Array.from({ length: 10 }, (_, i) => i + 1)
+        .filter((n) => !missing.has(n))
+        .map((n) => fileFromLabel(`S-${String(n).padStart(2, '0')}.pdf`)),
+      fileFromLabel('scan-watermark.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('review');
+    expect(out.results.find((r) => r.check === 'linked')?.verdict).toBe('pass');
+    const complete = out.results.find((r) => r.check === 'complete');
+    expect(complete?.verdict).toBe('review');
+    expect(complete?.reasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toBe(
+      "Not found yet: 1 file(s) couldn't be read."
+    );
+    const scannedReason = complete?.reasons.find((r) => r.code === 'SCANNED_PDF');
+    expect(scannedReason).toBeDefined();
+    expect(scannedReason?.audience).toBe('client');
+    expect(scannedReason?.message).toBe(
+      'scan-watermark.pdf is a scan. Upload the original export or a text-searchable PDF.'
+    );
+    expect(out.lines.filter((l) => l.status === 'unknown').map((l) => l.lineId)).toEqual([
+      'S-03',
+      'S-06',
+      'S-09',
+    ]);
+    // Unreadable scan doc should NOT produce UNMATCHED_DOC warning
+    expect(out.warnings).toEqual([]);
+  });
+
+  test('S-11 wrong amount (4520000 vs 5420000) -> Linked fail with formatted amounts', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11-wrong-amount.pdf'),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('fail');
+    const linked = out.results.find((r) => r.check === 'linked');
+    expect(linked?.verdict).toBe('fail');
+    expect(linked?.reasons).toHaveLength(1);
+    expect(linked?.reasons[0]).toMatchObject({
+      code: 'AMOUNT_MISMATCH',
+      lineId: 'S-11',
+      audience: 'both',
+      message:
+        'INV-2026-011 shows 45,200.00, but the ledger records 54,200.00 for S-11. Upload the correct invoice or explain the difference in a reply.',
+    });
+    expect(out.lines.find((l) => l.lineId === 'S-11')?.status).toBe('mismatch');
+    expect(out.results.find((r) => r.check === 'complete')?.verdict).toBe('pass');
+  });
+
+  test('same bytes uploaded twice -> DUPLICATE_FILE warning, never TWO_DOCS_ONE_LINE, overall pass', () => {
+    const meta = makeMeta('PBC-001');
+    const files = [
+      fileFromLabel('S-01.pdf', { attachmentId: 'att-orig', sha256: 'same-sha-01' }),
+      fileFromLabel('S-01-duplicate.pdf', { attachmentId: 'att-dup', sha256: 'same-sha-01' }),
+      ...Array.from({ length: 9 }, (_, i) =>
+        fileFromLabel(`S-${String(i + 2).padStart(2, '0')}.pdf`)
+      ),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    expect(out.results.find((r) => r.check === 'linked')?.verdict).toBe('pass');
+    expect(out.results.find((r) => r.check === 'complete')?.verdict).toBe('pass');
+    expect(out.warnings).toHaveLength(1);
+    expect(out.warnings[0]).toMatchObject({
+      code: 'DUPLICATE_FILE',
+      message: 'S-01-duplicate.pdf is the same file as S-01.pdf. You can withdraw one of them.',
+    });
+  });
+
+  test('withdrawn duplicate + active original -> no warning, pass', () => {
+    const meta = makeMeta('PBC-001');
+    const files = [
+      fileFromLabel('S-01-duplicate.pdf', {
+        attachmentId: 'att-dup',
+        sha256: 'same-sha-01',
+        state: 'withdrawn',
+      }),
+      fileFromLabel('S-01.pdf', {
+        attachmentId: 'att-orig',
+        sha256: 'same-sha-01',
+        state: 'active',
+      }),
+      ...Array.from({ length: 9 }, (_, i) =>
+        fileFromLabel(`S-${String(i + 2).padStart(2, '0')}.pdf`)
+      ),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    expect(out.warnings).toEqual([]);
+  });
+
+  test('two different invoices with the same number -> TWO_DOCS_ONE_LINE fail', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11.pdf', { sha256: 'sha-s11-a' }),
+      fileFromLabel('S-11-wrong-amount.pdf', { sha256: 'sha-s11-b' }),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('fail');
+    const linked = out.results.find((r) => r.check === 'linked');
+    expect(linked?.verdict).toBe('fail');
+    expect(linked?.reasons.some((r) => r.code === 'TWO_DOCS_ONE_LINE' && r.lineId === 'S-11')).toBe(
+      true
+    );
+    expect(out.lines.find((l) => l.lineId === 'S-11')?.status).toBe('mismatch');
+  });
+
+  test('delivery note -> UNMATCHED_DOC warning only, overall pass', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('merged-5-invoices.pdf'),
+      fileFromLabel('delivery-note.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    expect(out.warnings).toHaveLength(1);
+    expect(out.warnings[0]).toMatchObject({
+      code: 'UNMATCHED_DOC',
+      message:
+        "delivery-note.pdf (page 1) doesn't match any requested item. Withdraw it if it was uploaded by mistake.",
+    });
+  });
+
+  test('ambiguous date difference -> Linked review (DATE_UNCERTAIN), never fail', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11.pdf', {
+        docsOverride: [
+          {
+            pages: [1],
+            docNumber: 'INV-2026-011',
+            date: '2026-08-05',
+            dateAmbiguous: true,
+            amountMinor: 5420000,
+            counterparty: null,
+            unreadable: false,
+          },
+        ],
+      }),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('review');
+    const linked = out.results.find((r) => r.check === 'linked');
+    expect(linked?.verdict).toBe('review');
+    expect(linked?.reasons).toHaveLength(1);
+    expect(linked?.reasons[0]).toMatchObject({
+      code: 'DATE_UNCERTAIN',
+      lineId: 'S-11',
+      audience: 'both',
+    });
+  });
+
+  test('unambiguous date difference -> Linked fail (DATE_MISMATCH)', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11.pdf', {
+        docsOverride: [
+          {
+            pages: [1],
+            docNumber: 'INV-2026-011',
+            date: '2026-08-20',
+            dateAmbiguous: false,
+            amountMinor: 5420000,
+            counterparty: null,
+            unreadable: false,
+          },
+        ],
+      }),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('fail');
+    const linked = out.results.find((r) => r.check === 'linked');
+    expect(linked?.verdict).toBe('fail');
+    expect(linked?.reasons[0]).toMatchObject({
+      code: 'DATE_MISMATCH',
+      lineId: 'S-11',
+      audience: 'both',
+    });
+  });
+
+  test('amount tolerance boundary: diff === tolerance passes, diff === tolerance + 1 fails', () => {
+    const meta = makeMeta('PBC-002');
+    const rest = [
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const atBoundary = runSampleChecks(
+      meta,
+      [
+        fileFromLabel('S-11.pdf', {
+          docsOverride: [
+            {
+              pages: [1],
+              docNumber: 'INV-2026-011',
+              date: '2026-08-15',
+              dateAmbiguous: false,
+              amountMinor: 5420000 + baseSettings.amountToleranceMinor,
+              counterparty: null,
+              unreadable: false,
+            },
+          ],
+        }),
+        ...rest,
+      ],
+      baseSettings
+    );
+    expect(atBoundary.overall).toBe('pass');
+
+    const overBoundary = runSampleChecks(
+      meta,
+      [
+        fileFromLabel('S-11.pdf', {
+          docsOverride: [
+            {
+              pages: [1],
+              docNumber: 'INV-2026-011',
+              date: '2026-08-15',
+              dateAmbiguous: false,
+              amountMinor: 5420000 + baseSettings.amountToleranceMinor + 1,
+              counterparty: null,
+              unreadable: false,
+            },
+          ],
+        }),
+        ...rest,
+      ],
+      baseSettings
+    );
+    expect(overBoundary.overall).toBe('fail');
+    expect(overBoundary.results.find((r) => r.check === 'linked')?.reasons[0].code).toBe(
+      'AMOUNT_MISMATCH'
+    );
+  });
+
+  test('matches by amount (within tolerance) and date when docNumber is null', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11.pdf', {
+        docsOverride: [
+          {
+            pages: [1],
+            docNumber: null,
+            date: '2026-08-15',
+            dateAmbiguous: false,
+            amountMinor: 5420050, // within 100 minor units tolerance
+            counterparty: null,
+            unreadable: false,
+          },
+        ],
+      }),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('S-15.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    expect(out.warnings).toEqual([]);
+    expect(out.lines.find((l) => l.lineId === 'S-11')?.status).toBe('matched');
+  });
+
+  test('active file with parse.error triggers uncertainty rule without SCANNED_PDF', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11.pdf'),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('corrupt.pdf', {
+        docsOverride: [],
+        scannedPages: [],
+        parseError: 'Invalid PDF header',
+      }),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('review');
+    const complete = out.results.find((r) => r.check === 'complete');
+    expect(complete?.verdict).toBe('review');
+    expect(complete?.reasons).toHaveLength(1);
+    expect(complete?.reasons[0]).toMatchObject({
+      code: 'NOT_FOUND_YET',
+      message: "Not found yet: 1 file(s) couldn't be read.",
+    });
+    expect(out.lines.find((l) => l.lineId === 'S-15')?.status).toBe('unknown');
+  });
+
+  test('proven Linked failure plus unreadable file still gives overall fail', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('S-11-wrong-amount.pdf'),
+      fileFromLabel('S-12.pdf'),
+      fileFromLabel('S-13.pdf'),
+      fileFromLabel('S-14.pdf'),
+      fileFromLabel('scan-watermark.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('fail');
+    expect(out.results.find((r) => r.check === 'linked')?.verdict).toBe('fail');
+    expect(out.results.find((r) => r.check === 'complete')?.verdict).toBe('review');
+    expect(out.lines.find((l) => l.lineId === 'S-11')?.status).toBe('mismatch');
+    expect(out.lines.find((l) => l.lineId === 'S-15')?.status).toBe('unknown');
+  });
+
+  test('all lines matched plus active scan -> Complete pass, overall pass, SCANNED_PDF still included', () => {
+    const meta = makeMeta('PBC-002');
+    const files = [
+      fileFromLabel('merged-5-invoices.pdf'),
+      fileFromLabel('scan-watermark.pdf'),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe('pass');
+    const complete = out.results.find((r) => r.check === 'complete');
+    expect(complete?.verdict).toBe('pass');
+    expect(complete?.reasons.some((r) => r.code === 'SCANNED_PDF')).toBe(true);
+    expect(complete?.reasons.some((r) => r.code === 'NOT_FOUND_YET')).toBe(false);
+  });
+});
