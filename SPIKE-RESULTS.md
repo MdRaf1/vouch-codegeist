@@ -16,3 +16,7 @@
 | 4. Event → download → per-page KVS → status → customer-visible comment | | |
 | 5. asUser action in Rovo and over MCP, negative check | | |
 | 6. Fresh customer sees request via organisation | | |
+
+## Known Issues for Main Plan
+
+- **Non-atomic `nextSequence` in KVS:** `store.nextSequence(issueKey)` does a read-modify-write (`get` then `set`), so two trigger runs ~250 ms apart (e.g. `avi:jira:created:attachment` and `avi:jira:commented:issue`) can read the same sequence number. The worker's attachment-set dedupe covers the spike; the main plan must replace this with collision-safe/atomic sequencing or queue grouping.

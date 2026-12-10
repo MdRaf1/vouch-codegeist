@@ -8,12 +8,35 @@ modules:
       title: Vouch check
       unlicensedAccess:
         - customer
+  trigger:
+    - key: vouch-upload-trigger
+      function: on-upload
+      events:
+        - avi:jira:created:attachment
+        - avi:jira:commented:issue
+      filter:
+        ignoreSelf: true
+  consumer:
+    - key: vouch-check-consumer
+      queue: vouch-checks
+      function: check-worker
   function:
     - key: resolver
       handler: index.handler
+    - key: on-upload
+      handler: spike/onUpload.handler
+    - key: check-worker
+      handler: spike/checkWorker.handler
+      timeoutSeconds: 900
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - write:servicedesk-request
 app:
   runtime:
     name: nodejs24.x
