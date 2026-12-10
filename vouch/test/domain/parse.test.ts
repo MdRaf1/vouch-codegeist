@@ -1,0 +1,110 @@
+import { describe, expect, test } from 'vitest';
+import {
+  normalizeDocNumber,
+  parseAmount,
+  parseDate,
+  stripJiraDuplicateSuffix,
+} from '../../src/domain/parse';
+
+describe('parseAmount', () => {
+  test('parses standard formatted and unformatted amounts into minor units', () => {
+    expect(parseAmount('12,500.00')).toBe(1250000);
+    expect(parseAmount('BDT 12,500.00')).toBe(1250000);
+    expect(parseAmount('12500')).toBe(1250000);
+    expect(parseAmount('45,200.5')).toBe(4520050);
+  });
+
+  test('parses negative amounts in parentheses or with minus sign', () => {
+    expect(parseAmount('(1,250.00)')).toBe(-125000);
+    expect(parseAmount('-1,250.00')).toBe(-125000);
+    expect(parseAmount('BDT -1,250.00')).toBe(-125000);
+    expect(parseAmount('BDT (1,250.00)')).toBe(-125000);
+    expect(parseAmount('($1,250.00)')).toBe(-125000);
+  });
+
+  test('handles zero without returning negative zero', () => {
+    expect(Object.is(parseAmount('0.00'), 0)).toBe(true);
+    expect(Object.is(parseAmount('(0.00)'), 0)).toBe(true);
+  });
+
+  test('handles currency symbols, trailing currency codes, and South Asian comma grouping', () => {
+    expect(parseAmount('$1,250.75')).toBe(125075);
+    expect(parseAmount('12,500.00 BDT')).toBe(1250000);
+    expect(parseAmount('1,25,000.00')).toBe(12500000);
+  });
+
+  test('returns null for non-numeric or malformed inputs', () => {
+    expect(parseAmount('abc')).toBeNull();
+    expect(parseAmount('')).toBeNull();
+    expect(parseAmount('   ')).toBeNull();
+    expect(parseAmount('12.34.56')).toBeNull();
+    expect(parseAmount('(-1,250.00)')).toBeNull();
+  });
+});
+
+describe('parseDate', () => {
+  test('parses ISO dates unambiguously', () => {
+    expect(parseDate('2026-11-05', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+    expect(parseDate('2026-11-05', 'MDY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+  });
+
+  test('parses ambiguous numeric dates according to DateOrder', () => {
+    expect(parseDate('05/11/2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: true });
+    expect(parseDate('05/11/2026', 'MDY')).toEqual({ iso: '2026-05-11', ambiguous: true });
+    expect(parseDate('05-11-2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: true });
+  });
+
+  test('marks equal day and month numeric dates as unambiguous', () => {
+    expect(parseDate('05/05/2026', 'DMY')).toEqual({ iso: '2026-05-05', ambiguous: false });
+    expect(parseDate('05/05/2026', 'MDY')).toEqual({ iso: '2026-05-05', ambiguous: false });
+  });
+
+  test('parses unambiguous numeric dates where one part exceeds 12', () => {
+    expect(parseDate('25/11/2026', 'DMY')).toEqual({ iso: '2026-11-25', ambiguous: false });
+    expect(parseDate('11/25/2026', 'MDY')).toEqual({ iso: '2026-11-25', ambiguous: false });
+  });
+
+  test('parses named-month dates unambiguously', () => {
+    expect(parseDate('5 Nov 2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+    expect(parseDate('Nov 5, 2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+    expect(parseDate('Nov 5, 2026', 'MDY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+    expect(parseDate('05-November-2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+  });
+
+  test('validates calendar dates including leap years', () => {
+    expect(parseDate('31/02/2026', 'DMY')).toBeNull();
+    expect(parseDate('29/02/2026', 'DMY')).toBeNull();
+    expect(parseDate('29/02/2024', 'DMY')).toEqual({ iso: '2024-02-29', ambiguous: false });
+    expect(parseDate('2026-02-30', 'DMY')).toBeNull();
+    expect(parseDate('not a date', 'DMY')).toBeNull();
+  });
+});
+
+describe('normalizeDocNumber', () => {
+  test('strips whitespace, punctuation, and leading No. prefix and uppercases', () => {
+    expect(normalizeDocNumber(' inv-1001 ')).toBe('INV1001');
+    expect(normalizeDocNumber('INV 1001')).toBe('INV1001');
+    expect(normalizeDocNumber('No. 1001')).toBe('1001');
+    expect(normalizeDocNumber('#1001')).toBe('1001');
+    expect(normalizeDocNumber('INV/2026/001')).toBe('INV2026001');
+  });
+});
+
+describe('stripJiraDuplicateSuffix', () => {
+  test('strips Jira UUID duplicate suffix before file extension', () => {
+    expect(
+      stripJiraDuplicateSuffix('invoice-text (2bfc3820-4cd7-4935-ab7f-e9b3fbe03050).pdf')
+    ).toBe('invoice-text.pdf');
+    expect(
+      stripJiraDuplicateSuffix('invoice-text (2BFC3820-4CD7-4935-AB7F-E9B3FBE03050).pdf')
+    ).toBe('invoice-text.pdf');
+    expect(
+      stripJiraDuplicateSuffix('invoice-text (2bfc3820-4cd7-4935-ab7f-e9b3fbe03050)')
+    ).toBe('invoice-text');
+  });
+
+  test('leaves non-UUID parentheticals unchanged', () => {
+    expect(stripJiraDuplicateSuffix('Q4 (final).pdf')).toBe('Q4 (final).pdf');
+    expect(stripJiraDuplicateSuffix('invoice (1).pdf')).toBe('invoice (1).pdf');
+  });
+});
