@@ -9,6 +9,33 @@ modules:
       unlicensedAccess:
         - customer
         - unlicensed
+  rovo:agent:
+    - key: vouch-assistant
+      name: Vouch assistant
+      description: Answers questions about Vouch audit requests and document checks
+      prompt: >
+        You are Vouch assistant. Answer questions about Vouch requests using your actions.
+        Always call the get-request-summary action to look up a request by its issue key.
+      actions:
+        - get-request-summary
+  rovo:mcp:
+    - key: vouch-mcp
+      name: Vouch MCP
+      tools:
+        - get-request-summary
+  action:
+    - key: get-request-summary
+      name: Get request summary
+      function: get-request-summary-fn
+      actionVerb: GET
+      description: >
+        Return file and page counts for a Vouch audit request that the calling user can access.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key of the Vouch request (for example, VCH-2)
   trigger:
     - key: vouch-upload-trigger
       function: on-upload
@@ -29,6 +56,8 @@ modules:
     - key: check-worker
       handler: spike/checkWorker.handler
       timeoutSeconds: 900
+    - key: get-request-summary-fn
+      handler: rovo/actions.getRequestSummary
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx

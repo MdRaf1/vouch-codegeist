@@ -29,3 +29,4 @@
 5. **JSM automatic response comment:** A status change triggers JSM's "Automatic response" comment. Decide later.
 6. **Non-atomic `nextSequence` in KVS:** `store.nextSequence(issueKey)` does a read-modify-write (`get` then `set`), so two trigger runs ~250 ms apart (e.g. `avi:jira:created:attachment` and `avi:jira:commented:issue`) can read the same sequence number. The worker's attachment-set dedupe covers the spike; the main plan must replace this with collision-safe/atomic sequencing or queue grouping.
 7. **Demo loader:** Make the judge the requester (their site mail is likely off).
+8. **True negative permission test:** Needs a second licensed test user without browse access to VCH. For the spike, the negative check is a non-existent key (VCH-999) plus the unit tests for 403/404.
