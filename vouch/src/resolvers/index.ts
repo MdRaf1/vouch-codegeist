@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import { createDemoRequest } from '../lib/demo';
 import { extractPdfPages } from '../lib/pdf';
 import { loadResult, type SpikeResult } from '../lib/store';
 import { FIXTURE_INVOICE_BASE64 } from '../spike/fixtureInvoice';
@@ -24,5 +25,18 @@ export async function getSpikeResult(
 }
 
 resolver.define('getSpikeResult', (req) => getSpikeResult(req));
+
+resolver.define('createDemoRequest', async (req) => {
+  const accountId = typeof req.context?.accountId === 'string' ? req.context.accountId : '';
+  const summary =
+    typeof req.payload?.summary === 'string' && req.payload.summary.trim()
+      ? req.payload.summary.trim()
+      : 'Vouch demo audit request';
+  const description =
+    typeof req.payload?.description === 'string' && req.payload.description.trim()
+      ? req.payload.description.trim()
+      : 'Demo request created from Vouch setup. Reply with a PDF attachment to run Vouch check.';
+  return createDemoRequest(summary, description, accountId);
+});
 
 export const handler = resolver.getDefinitions();

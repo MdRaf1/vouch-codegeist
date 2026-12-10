@@ -9,6 +9,13 @@ modules:
       unlicensedAccess:
         - customer
         - unlicensed
+  jira:adminPage:
+    - key: vouch-setup
+      resource: setup
+      resolver:
+        function: resolver
+      render: native
+      title: Vouch setup
   rovo:agent:
     - key: vouch-assistant
       name: Vouch assistant
@@ -61,11 +68,14 @@ modules:
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx
+  - key: setup
+    path: src/frontend/adminPage.tsx
 permissions:
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
+    - read:servicedesk-request
     - write:servicedesk-request
 app:
   runtime:
