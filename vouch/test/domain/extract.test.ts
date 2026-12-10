@@ -1,0 +1,223 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import { DEMO_ENGAGEMENT } from '../../src/demo/demoData';
+import { extractDocs } from '../../src/domain/extract';
+import { extractPdfPages, looksScanned } from '../../src/lib/pdf';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const genDir = resolve(__dirname, '../fixtures/gen');
+
+interface ExpectedDocLabel {
+  pages: number[];
+  docNumber: string | null;
+  date: string | null;
+  amountMinor: number | null;
+  unreadable: boolean;
+}
+
+const labelsRaw = readFileSync(resolve(genDir, 'labels.json'), 'utf8');
+const labels = JSON.parse(labelsRaw) as Record<string, ExpectedDocLabel[]>;
+
+async function parseFixture(filename: string) {
+  const bytes = new Uint8Array(readFileSync(resolve(genDir, filename)));
+  const pages = await extractPdfPages(bytes);
+  const scannedPages = pages
+    .map((text, idx) => (looksScanned(text) ? idx + 1 : -1))
+    .filter((n) => n > 0);
+  return { pages, scannedPages, docs: extractDocs(pages, scannedPages, 'DMY') };
+}
+
+describe('fixture determinism and demoData', () => {
+  test('labels.json hash is stable across generator runs', () => {
+    const hash = createHash('sha256').update(labelsRaw).digest('hex');
+    expect(hash).toBe('8481e501bba1486bdcd5e8548a14934229d17fece8fc777cd8f0fa9c50fdc893');
+  });
+
+  test('S-01-duplicate.pdf is byte-identical to S-01.pdf', () => {
+    const a = readFileSync(resolve(genDir, 'S-01.pdf'));
+    const b = readFileSync(resolve(genDir, 'S-01-duplicate.pdf'));
+    expect(Buffer.compare(a, b)).toBe(0);
+  });
+
+  test('DEMO_ENGAGEMENT matches expected structure and generated good files', () => {
+    expect(DEMO_ENGAGEMENT.name).toBe('FY2026 audit — Acme Trading Ltd');
+    expect(DEMO_ENGAGEMENT.requests).toHaveLength(3);
+    expect(DEMO_ENGAGEMENT.requests[0].ref).toBe('PBC-001');
+    expect(DEMO_ENGAGEMENT.requests[0].sampleLines).toHaveLength(10);
+    expect(DEMO_ENGAGEMENT.requests[1].ref).toBe('PBC-002');
+    expect(DEMO_ENGAGEMENT.requests[1].sampleLines).toHaveLength(5);
+    expect(DEMO_ENGAGEMENT.requests[2].ref).toBe('PBC-003');
+    expect(DEMO_ENGAGEMENT.requests[2].sampleLines).toHaveLength(5);
+
+    for (const req of DEMO_ENGAGEMENT.requests) {
+      for (const line of req.sampleLines) {
+        const expected = labels[`${line.id}.pdf`];
+        expect(expected, `missing fixture for ${line.id}`).toBeDefined();
+        expect(expected).toHaveLength(1);
+        expect(expected[0].docNumber).toBe(line.docNumber);
+        expect(expected[0].date).toBe(line.date);
+        expect(expected[0].amountMinor).toBe(line.amountMinor);
+      }
+    }
+  });
+});
+
+describe('extractDocs across all generated fixtures in labels.json', () => {
+  for (const [filename, expectedDocs] of Object.entries(labels)) {
+    test(`extracts ${filename} matching labels.json`, async () => {
+      const { docs } = await parseFixture(filename);
+      expect(docs).toHaveLength(expectedDocs.length);
+      for (let i = 0; i < expectedDocs.length; i += 1) {
+        expect({
+          pages: docs[i].pages,
+          docNumber: docs[i].docNumber,
+          date: docs[i].date,
+          amountMinor: docs[i].amountMinor,
+          unreadable: docs[i].unreadable,
+        }).toEqual(expectedDocs[i]);
+      }
+    });
+  }
+});
+
+describe('extractDocs key scenarios', () => {
+  test('merged 5-invoice PDF groups invoice 3 across pages [3, 4]', async () => {
+    const { pages, docs } = await parseFixture('merged-5-invoices.pdf');
+    expect(pages).toHaveLength(6);
+    expect(docs).toHaveLength(5);
+    expect(docs.map((d) => d.pages)).toEqual([[1], [2], [3, 4], [5], [6]]);
+    expect(docs[2].docNumber).toBe('INV-2026-013');
+    expect(docs[2].date).toBe('2026-09-14');
+    expect(docs[2].amountMinor).toBe(1932000);
+  });
+
+  test('Subtotal 10,000.00 / VAT 1,500.00 / Total 11,500.00 yields amountMinor 1150000', async () => {
+    const { docs } = await parseFixture('S-01.pdf');
+    expect(docs).toHaveLength(1);
+    expect(docs[0].amountMinor).toBe(1150000);
+  });
+
+  test('credit note with parenthesised total parses as negative minor units', async () => {
+    const { docs } = await parseFixture('credit-note.pdf');
+    expect(docs).toHaveLength(1);
+    expect(docs[0].docNumber).toBe('CN-2026-001');
+    expect(docs[0].amountMinor).toBe(-125000);
+  });
+
+  test('scanned page yields one doc with unreadable: true', async () => {
+    const { scannedPages, docs } = await parseFixture('scan-watermark.pdf');
+    expect(scannedPages).toEqual([1]);
+    expect(docs).toHaveLength(1);
+    expect(docs[0].unreadable).toBe(true);
+    expect(docs[0].pages).toEqual([1]);
+    expect(docs[0].docNumber).toBeNull();
+    expect(docs[0].amountMinor).toBeNull();
+  });
+
+  test('delivery note yields docNumber: null and unreadable: false', async () => {
+    const { scannedPages, docs } = await parseFixture('delivery-note.pdf');
+    expect(scannedPages).toEqual([]);
+    expect(docs).toHaveLength(1);
+    expect(docs[0].docNumber).toBeNull();
+    expect(docs[0].unreadable).toBe(false);
+    expect(docs[0].amountMinor).toBeNull();
+  });
+
+  test('wrong-amount variant S-11 yields 4520000 vs ledger 5420000', async () => {
+    const { docs } = await parseFixture('S-11-wrong-amount.pdf');
+    expect(docs[0].docNumber).toBe('INV-2026-011');
+    expect(docs[0].amountMinor).toBe(4520000);
+    const s11 = DEMO_ENGAGEMENT.requests[1].sampleLines.find((l) => l.id === 'S-11');
+    expect(s11?.amountMinor).toBe(5420000);
+  });
+});
+
+describe('extractDocs unit edge cases', () => {
+  test('joins continuation page without header to previous doc', () => {
+    const page1 = [
+      'ACME TRADING LTD',
+      'INVOICE No.: INV-9001',
+      'Invoice Date: 10 May 2026',
+      'Line 1: Consulting services 5,000.00',
+    ].join('\n');
+    const page2 = [
+      'Line 2: Travel expenses 500.00',
+      'Subtotal: 5,500.00',
+      'VAT: 825.00',
+      'Total: 6,325.00',
+    ].join('\n');
+
+    const docs = extractDocs([page1, page2], [], 'DMY');
+    expect(docs).toHaveLength(1);
+    expect(docs[0].pages).toEqual([1, 2]);
+    expect(docs[0].docNumber).toBe('INV-9001');
+    expect(docs[0].amountMinor).toBe(632500);
+  });
+
+  test('starts a new doc when a page with no invoice number has a document header', () => {
+    const invoicePage = [
+      'ACME TRADING LTD',
+      'INVOICE No.: INV-9002',
+      'Invoice Date: 12 May 2026',
+      'Total: 1,000.00',
+    ].join('\n');
+    const deliveryPage = [
+      'ACME TRADING LTD',
+      'DELIVERY NOTE',
+      'Delivery Date: 12 May 2026',
+      'Goods dispatched in 10 cartons.',
+    ].join('\n');
+
+    const docs = extractDocs([invoicePage, deliveryPage], [], 'DMY');
+    expect(docs).toHaveLength(2);
+    expect(docs[0].pages).toEqual([1]);
+    expect(docs[0].docNumber).toBe('INV-9002');
+    expect(docs[1].pages).toEqual([2]);
+    expect(docs[1].docNumber).toBeNull();
+    expect(docs[1].unreadable).toBe(false);
+  });
+
+  test('joins pages when normalized doc number matches across formatting differences', () => {
+    const p1 = ['TAX INVOICE', 'Invoice Number: INV-1001', 'Invoice Date: 2026-11-15'].join('\n');
+    const p2 = ['TAX INVOICE', 'Invoice Number: inv 1001', 'Total: 12,500.00'].join('\n');
+
+    const docs = extractDocs([p1, p2], [], 'DMY');
+    expect(docs).toHaveLength(1);
+    expect(docs[0].pages).toEqual([1, 2]);
+    expect(docs[0].amountMinor).toBe(1250000);
+  });
+
+  test('respects DateOrder for ambiguous numeric dates and sets dateAmbiguous', () => {
+    const page = ['INVOICE No.: INV-9003', 'Date: 04/02/2026', 'Total: 500.00'].join('\n');
+
+    const dmy = extractDocs([page], [], 'DMY');
+    expect(dmy[0].date).toBe('2026-02-04');
+    expect(dmy[0].dateAmbiguous).toBe(true);
+
+    const mdy = extractDocs([page], [], 'MDY');
+    expect(mdy[0].date).toBe('2026-04-02');
+    expect(mdy[0].dateAmbiguous).toBe(true);
+  });
+
+  test('falls back to first date when no date label is present', () => {
+    const page = ['INVOICE No.: INV-9004', 'Issued on 2026-06-30 for June services', 'Total: 250.00'].join('\n');
+    const docs = extractDocs([page], [], 'DMY');
+    expect(docs[0].date).toBe('2026-06-30');
+    expect(docs[0].dateAmbiguous).toBe(false);
+  });
+
+  test('never picks Subtotal or VAT as the total amount', () => {
+    const page = [
+      'INVOICE No.: INV-9005',
+      'Invoice Date: 2026-07-01',
+      'Subtotal: 10,000.00',
+      'Total VAT (15%): 1,500.00',
+      'Grand Total: 11,500.00',
+    ].join('\n');
+    const docs = extractDocs([page], [], 'DMY');
+    expect(docs[0].amountMinor).toBe(1150000);
+  });
+});

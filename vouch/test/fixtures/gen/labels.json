@@ -1,0 +1,325 @@
+{
+  "P-01.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "BILL-2026-101",
+      "date": "2026-03-19",
+      "amountMinor": 575000,
+      "unreadable": false
+    }
+  ],
+  "P-02.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "BILL-2026-102",
+      "date": "2026-05-12",
+      "amountMinor": 1380000,
+      "unreadable": false
+    }
+  ],
+  "P-03.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "BILL-2026-103",
+      "date": "2026-07-24",
+      "amountMinor": 977500,
+      "unreadable": false
+    }
+  ],
+  "P-04.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "BILL-2026-104",
+      "date": "2026-09-30",
+      "amountMinor": 2185000,
+      "unreadable": false
+    }
+  ],
+  "P-05.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "BILL-2026-105",
+      "date": "2026-11-18",
+      "amountMinor": 483000,
+      "unreadable": false
+    }
+  ],
+  "S-01-duplicate.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-001",
+      "date": "2026-01-15",
+      "amountMinor": 1150000,
+      "unreadable": false
+    }
+  ],
+  "S-01.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-001",
+      "date": "2026-01-15",
+      "amountMinor": 1150000,
+      "unreadable": false
+    }
+  ],
+  "S-02.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-002",
+      "date": "2026-02-04",
+      "amountMinor": 920000,
+      "unreadable": false
+    }
+  ],
+  "S-03.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-003",
+      "date": "2026-02-19",
+      "amountMinor": 1725000,
+      "unreadable": false
+    }
+  ],
+  "S-04.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-004",
+      "date": "2026-03-10",
+      "amountMinor": 736000,
+      "unreadable": false
+    }
+  ],
+  "S-05.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-005",
+      "date": "2026-03-27",
+      "amountMinor": 2530000,
+      "unreadable": false
+    }
+  ],
+  "S-06.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-006",
+      "date": "2026-04-14",
+      "amountMinor": 1437500,
+      "unreadable": false
+    }
+  ],
+  "S-07.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-007",
+      "date": "2026-05-06",
+      "amountMinor": 1058000,
+      "unreadable": false
+    }
+  ],
+  "S-08.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-008",
+      "date": "2026-05-21",
+      "amountMinor": 2070000,
+      "unreadable": false
+    }
+  ],
+  "S-09.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-009",
+      "date": "2026-06-18",
+      "amountMinor": 1610000,
+      "unreadable": false
+    }
+  ],
+  "S-10.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-010",
+      "date": "2026-07-09",
+      "amountMinor": 3450000,
+      "unreadable": false
+    }
+  ],
+  "S-11-wrong-amount.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-011",
+      "date": "2026-08-15",
+      "amountMinor": 4520000,
+      "unreadable": false
+    }
+  ],
+  "S-11.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-011",
+      "date": "2026-08-15",
+      "amountMinor": 5420000,
+      "unreadable": false
+    }
+  ],
+  "S-12.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-012",
+      "date": "2026-08-28",
+      "amountMinor": 1265000,
+      "unreadable": false
+    }
+  ],
+  "S-13.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-013",
+      "date": "2026-09-14",
+      "amountMinor": 1932000,
+      "unreadable": false
+    }
+  ],
+  "S-14.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-014",
+      "date": "2026-10-05",
+      "amountMinor": 874000,
+      "unreadable": false
+    }
+  ],
+  "S-15.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-015",
+      "date": "2026-10-22",
+      "amountMinor": 2875000,
+      "unreadable": false
+    }
+  ],
+  "credit-note.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "CN-2026-001",
+      "date": "2026-11-25",
+      "amountMinor": -125000,
+      "unreadable": false
+    }
+  ],
+  "delivery-note.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": null,
+      "date": "2026-11-20",
+      "amountMinor": null,
+      "unreadable": false
+    }
+  ],
+  "merged-5-invoices.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": "INV-2026-011",
+      "date": "2026-08-15",
+      "amountMinor": 5420000,
+      "unreadable": false
+    },
+    {
+      "pages": [
+        2
+      ],
+      "docNumber": "INV-2026-012",
+      "date": "2026-08-28",
+      "amountMinor": 1265000,
+      "unreadable": false
+    },
+    {
+      "pages": [
+        3,
+        4
+      ],
+      "docNumber": "INV-2026-013",
+      "date": "2026-09-14",
+      "amountMinor": 1932000,
+      "unreadable": false
+    },
+    {
+      "pages": [
+        5
+      ],
+      "docNumber": "INV-2026-014",
+      "date": "2026-10-05",
+      "amountMinor": 874000,
+      "unreadable": false
+    },
+    {
+      "pages": [
+        6
+      ],
+      "docNumber": "INV-2026-015",
+      "date": "2026-10-22",
+      "amountMinor": 2875000,
+      "unreadable": false
+    }
+  ],
+  "scan-watermark.pdf": [
+    {
+      "pages": [
+        1
+      ],
+      "docNumber": null,
+      "date": null,
+      "amountMinor": null,
+      "unreadable": true
+    }
+  ]
+}
