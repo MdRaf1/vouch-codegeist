@@ -18,13 +18,16 @@ const DATE_TOKEN_RE =
 const LABELED_DATE_RE =
   /(?<!\bdue\s+)\b(?:(?:invoice|bill|credit\s+note|document|issue|delivery|tax\s+point)\s+)?date\s*[:|]?\s*([^\n|]+)/gi;
 
-const SUBTOTAL_OR_TAX_RE = /\b(?:sub[\s-]*total|vat|gst|sales\s+tax|tax)\b/i;
+const SUBTOTAL_LINE_RE = /\bsub[\s-]*total\b/i;
+
+const TAX_ONLY_LINE_RE =
+  /^(?:(?:total\s+)?(?:vat|gst|sales\s+tax|tax)|(?:vat|gst|sales\s+tax|tax)\s+total)\b/i;
 
 const STRONG_TOTAL_RE =
   /\b(?:grand\s+total|total\s+amount\s+due|amount\s+due|balance\s+due|total\s+payable|net\s+payable|invoice\s+total|bill\s+total|credit\s+total|total\s+due)\b/i;
 
 const PLAIN_TOTAL_RE =
-  /\btotal\b(?!\s*(?:qty|quantity|units|items|weight|pages)\b)/i;
+  /(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)/i;
 
 const AMOUNT_TOKEN_RE =
   /(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}(?=\s|\()|[$€£¥₹৳])\s*)?(?:\(\s*(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?\s*\)|[-+]?\s*(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/g;
@@ -113,7 +116,7 @@ function extractTotalAmount(text: string): number | null {
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    if (SUBTOTAL_OR_TAX_RE.test(line)) continue;
+    if (SUBTOTAL_LINE_RE.test(line) || TAX_ONLY_LINE_RE.test(line)) continue;
 
     const strongMatch = STRONG_TOTAL_RE.exec(line);
     if (strongMatch) {

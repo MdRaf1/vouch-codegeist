@@ -220,4 +220,33 @@ describe('extractDocs unit edge cases', () => {
     const docs = extractDocs([page], [], 'DMY');
     expect(docs[0].amountMinor).toBe(1150000);
   });
+
+  test("extracts Total (incl. VAT) and Grand Total (Tax Included) while excluding Subtotal/VAT lines", () => {
+    const inclVatPage = [
+      "INVOICE No.: INV-9006",
+      "Invoice Date: 2026-07-02",
+      "Subtotal: 10,000.00",
+      "VAT (15%): 1,500.00",
+      "Total (incl. VAT): 11,500.00",
+    ].join("\n");
+    expect(extractDocs([inclVatPage], [], "DMY")[0].amountMinor).toBe(1150000);
+
+    const taxIncludedPage = [
+      "INVOICE No.: INV-9007",
+      "Invoice Date: 2026-07-03",
+      "Subtotal: 10,000.00",
+      "Total VAT (15%): 1,500.00",
+      "Grand Total (Tax Included): 11,500.00",
+    ].join("\n");
+    expect(extractDocs([taxIncludedPage], [], "DMY")[0].amountMinor).toBe(1150000);
+
+    const onlySubtotalAndVatPage = [
+      "INVOICE No.: INV-9008",
+      "Invoice Date: 2026-07-04",
+      "Subtotal: 10,000.00",
+      "VAT (15%): 1,500.00",
+      "Total VAT (15%): 1,500.00",
+    ].join("\n");
+    expect(extractDocs([onlySubtotalAndVatPage], [], "DMY")[0].amountMinor).toBeNull();
+  });
 });
