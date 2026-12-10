@@ -8,6 +8,7 @@ modules:
       title: Vouch check
       unlicensedAccess:
         - customer
+        - unlicensed
   trigger:
     - key: vouch-upload-trigger
       function: on-upload
