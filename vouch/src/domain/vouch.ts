@@ -72,6 +72,8 @@ const QUANTITY_TOKEN_RE =
 
 const ORDINAL_RE = /^\d+(?:st|nd|rd|th)$/i;
 
+const GLUED_CURRENCY_AMOUNT_RE = /^(?:bdt|tk\.?|usd|eur|gbp|inr)\d/i;
+
 const NON_DOC_PREFIXES = new Set([
   'bdt',
   'tk',
@@ -194,7 +196,7 @@ function extractOtherDocNumbers(text: string): string[] {
   CONTIGUOUS_DOC_TOKEN_RE.lastIndex = 0;
   while ((m = CONTIGUOUS_DOC_TOKEN_RE.exec(masked)) !== null) {
     const token = m[1];
-    if (/[A-Za-z]/.test(token) && /\d/.test(token)) {
+    if (/[A-Za-z]/.test(token) && /\d/.test(token) && !GLUED_CURRENCY_AMOUNT_RE.test(token)) {
       addToken(token);
     }
   }
@@ -218,7 +220,7 @@ function maskNonMoneyTokens(text: string): string {
   // Mask alphanumeric doc-number tokens (must contain both letters and digits)
   CONTIGUOUS_DOC_TOKEN_RE.lastIndex = 0;
   masked = masked.replace(CONTIGUOUS_DOC_TOKEN_RE, (full) => {
-    if (/[A-Za-z]/.test(full) && /\d/.test(full)) {
+    if (/[A-Za-z]/.test(full) && /\d/.test(full) && !GLUED_CURRENCY_AMOUNT_RE.test(full)) {
       return ' '.repeat(full.length);
     }
     return full;
@@ -281,7 +283,7 @@ function extractLabeledTotal(text: string): number | null {
       if (sameLineTokens.length > 0) {
         return sameLineTokens[sameLineTokens.length - 1].minor;
       }
-      if (TRAILING_LABEL_ONLY_RE.test(tail)) {
+      if (line.slice(0, m.index).trim() === '' && TRAILING_LABEL_ONLY_RE.test(tail)) {
         for (let offset = 1; offset <= 2 && i + offset < nonEmptyLines.length; offset += 1) {
           const nextLine = nonEmptyLines[i + offset];
           const nextTokens = scanMoneyTokens(nextLine);

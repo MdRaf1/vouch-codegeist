@@ -284,4 +284,44 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     );
     expect(out.warnings.some((w) => w.code === 'UNMATCHED_DOC')).toBe(true);
   });
+
+  test('table column header ending in Total does not trigger stacked-label lookahead', () => {
+    const lines: SampleLine[] = [
+      { id: 'L1', docNumber: 'INV-2026-012', date: '2026-08-28', amountMinor: 5420000 },
+    ];
+    const page = [
+      'TAX INVOICE',
+      'INV-2026-012',
+      'Date: 28-Aug-26',
+      'Description   Qty   Unit Price   Total',
+      'Consulting    2     10,000.00    20,000.00',
+      'Support       1     15,000.00    15,000.00',
+    ].join('\n');
+
+    const docs = vouchDocs([page], [], lines, baseSettings);
+    expect(docs).toHaveLength(1);
+    expect(docs[0].lineId).toBe('L1');
+    expect(docs[0].amount).toEqual({ status: 'unread', foundMinor: null });
+  });
+
+  test('no-space currency prefixes (BDT54,200.00 and Tk.12,650.00) are not corrupted by masking', () => {
+    const lines1: SampleLine[] = [
+      { id: 'L1', docNumber: 'INV-2026-012', date: '2026-08-28', amountMinor: 5420000 },
+    ];
+    const page1 = 'INVOICE\nINV-2026-012\nDate: 28-Aug-26\nGrand Total: BDT54,200.00';
+    const docs1 = vouchDocs([page1], [], lines1, baseSettings);
+    expect(docs1[0].amount).toEqual({ status: 'confirmed', foundMinor: 5420000 });
+
+    const lines2: SampleLine[] = [
+      { id: 'L2', docNumber: 'BILL-101', date: '2026-05-12', amountMinor: 1265000 },
+    ];
+    const page2 = 'BILL\nBILL-101\nDate: 12-May-26\nTotal: Tk.12,650.00';
+    const docs2 = vouchDocs([page2], [], lines2, baseSettings);
+    expect(docs2[0].amount).toEqual({ status: 'confirmed', foundMinor: 1265000 });
+
+    // Also ensure glued currency amounts on unmatched pages are not misclassified as otherDocNumbers
+    const unmatchedPage = 'STATEMENT\nBalance BDT54,200.00\nPaid Tk.12,650.00';
+    const unmatchedDocs = vouchDocs([unmatchedPage], [], lines1, baseSettings);
+    expect(unmatchedDocs[0].otherDocNumbers).toEqual([]);
+  });
 });
