@@ -37,3 +37,19 @@ Evaluated on `one-atlas-zlxa.atlassian.net` (`vouch` v4.4.0) against new unseen 
 ### Architectural Decision for Attempt 3
 
 Switch from label-first extraction to **ledger-guided vouching** (`vouch/src/domain/vouch.ts`: `vouchDocs(pages, scannedPages, lines, settings): DocEvidence[]`), mirroring how auditors vouch against sample lines, with `checks.ts` consuming `DocEvidence` and the worker loading cached per-page text (cached by `sha256`) at check time.
+
+## Attempt 3 (2026-12-11) — PASS
+
+Evaluated on `one-atlas-zlxa.atlassian.net` (`vouch` v4.5.0, ledger-guided vouching) against new unseen invoice layouts supplied by the lead:
+- 4-page merged dot-matrix batch containing a 2-page invoice
+- Landscape commercial invoice
+- Slash-formatted invoice numbers (`"INV/2026/015"`)
+- Ordinal long dates (`"October 5th, 2026"`, `"22nd October 2026"`)
+
+| Criterion | Result | Details |
+| --- | --- | --- |
+| 1. Real amount mismatch bounces with fix-or-explain message | **PASS** | Mismatch bounced with the exact fix-or-explain message. |
+| 2. Unreadable file lands in needs-review (not "missing"), no clean invoice bounces | **PASS** | Scan landed in `Not found yet` (`ready_manual`); no clean invoice bounced across all unseen layouts. |
+| 3. Withdraw wrong invoice, upload corrected, submit, auditor accepts & saves snapshot | **PASS** | Corrected upload passed all checks; auditor accepted in **Vouch evidence** panel; snapshot saved and Jira status moved to `Done`. |
+
+**Gate 2 Verdict: PASS.**
