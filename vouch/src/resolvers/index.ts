@@ -10,6 +10,7 @@ import {
   saveRequest,
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
+import { defaultAuditorHandlers } from './auditor';
 
 const resolver = new Resolver();
 
@@ -162,5 +163,10 @@ resolver.define('loadDemoEngagement', async (req) => {
     return { error: err instanceof Error ? err.message : String(err) };
   }
 });
+
+resolver.define('getAuditorView', (req) => defaultAuditorHandlers.getAuditorView(req));
+resolver.define('acceptEvidence', (req) => defaultAuditorHandlers.acceptEvidence(req));
+resolver.define('sendBack', (req) => defaultAuditorHandlers.sendBack(req));
+resolver.define('recheck', (req) => defaultAuditorHandlers.recheck(req));
 
 export const handler = resolver.getDefinitions();

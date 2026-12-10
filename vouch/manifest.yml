@@ -9,6 +9,14 @@ modules:
       unlicensedAccess:
         - customer
         - unlicensed
+  jira:issuePanel:
+    - key: vouch-auditor-panel
+      resource: auditor
+      resolver:
+        function: resolver
+      render: native
+      title: Vouch evidence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   jira:adminPage:
     - key: vouch-setup
       resource: setup
@@ -70,6 +78,8 @@ resources:
     path: src/frontend/portalPanel.tsx
   - key: setup
     path: src/frontend/adminPage.tsx
+  - key: auditor
+    path: src/frontend/auditorPanel.tsx
 permissions:
   scopes:
     - storage:app
