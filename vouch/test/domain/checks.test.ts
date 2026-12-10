@@ -144,7 +144,7 @@ describe('runSampleChecks', () => {
     expect(complete?.verdict).toBe('fail');
     expect(complete?.reasons).toHaveLength(1);
     expect(complete?.reasons[0].code).toBe('MISSING_LINES');
-    expect(complete?.reasons[0].message).toBe('7 of 10 received. Missing: S-03, S-06, S-09.');
+    expect(complete?.reasons[0].message).toBe('7 of 10 received. Missing: S-03, S-06, S-09. Upload the invoices for these items.');
     expect(out.lines.filter((l) => l.status === 'missing').map((l) => l.lineId)).toEqual([
       'S-03',
       'S-06',

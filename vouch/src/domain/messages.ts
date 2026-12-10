@@ -61,5 +61,5 @@ export function missingLinesMessage(
   total: number,
   missingIds: string[]
 ): string {
-  return `${received} of ${total} received. Missing: ${missingIds.join(', ')}.`;
+  return `${received} of ${total} received. Missing: ${missingIds.join(', ')}. Upload the invoices for these items.`;
 }

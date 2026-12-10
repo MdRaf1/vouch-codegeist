@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Button,
-  Heading,
   Inline,
   Label,
   SectionMessage,
@@ -98,8 +97,6 @@ const AdminPage = () => {
 
   return (
     <Stack space="space.200">
-      <Heading as="h2">Vouch setup</Heading>
-
       <Stack space="space.100">
         <Label labelFor="vouch-project-key">Project key</Label>
         <Textfield

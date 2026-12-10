@@ -181,4 +181,20 @@ describe('portal resolvers', () => {
     expect(saveRequest).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
   });
+
+  test('submitForReview clears changedAfterSubmit flag', async () => {
+    const { deps, requests } = makeDeps({
+      requests: {
+        'VCH-4': { ...makeMeta('VCH-4', 'requested'), changedAfterSubmit: true },
+      },
+    });
+    const handlers = createPortalHandlers(deps);
+
+    const result = await handlers.submitForReview({
+      context: { extension: { request: { key: 'VCH-4' } } },
+    });
+
+    expect(requests.get('VCH-4')?.changedAfterSubmit).toBe(false);
+    expect('notice' in result && result.notice).toBeNull();
+  });
 });

@@ -8,6 +8,9 @@ import type {
   VouchStatus,
 } from '../domain/types';
 
+export const CHANGED_AFTER_SUBMIT_NOTICE =
+  'You changed files after submitting. Press Submit for review again.';
+
 export type LozengeAppearance = 'default' | 'inprogress' | 'moved' | 'removed' | 'success';
 
 export interface ChecklistRow {
@@ -45,7 +48,10 @@ export interface PortalView {
   emptyMessage: string | null;
   checklist: ChecklistRow[];
   files: PortalFileItem[];
+  withdrawnFiles: PortalFileItem[];
   warnings: PortalWarning[];
+  changedAfterSubmit: boolean;
+  notice: string | null;
   canSubmit: boolean;
   isSubmitting: boolean;
   error?: string;
@@ -199,6 +205,15 @@ export function toPortalView(
       state: f.state,
     }));
 
+  const withdrawnFiles: PortalFileItem[] = safeFiles
+    .filter((f): f is FileRecord => Boolean(f) && f.state === 'withdrawn')
+    .map((f) => ({
+      attachmentId: f.attachmentId,
+      name: f.displayName,
+      pages: typeof f.parse?.pageCount === 'number' ? f.parse.pageCount : null,
+      state: f.state,
+    }));
+
   const emptyMessage = safeRun
     ? null
     : activeFiles.length > 0
@@ -233,6 +248,8 @@ export function toPortalView(
   });
 
   const warnings = collectClientWarnings(safeRun);
+  const changedAfterSubmit = Boolean(safeMeta?.changedAfterSubmit) && status === 'requested';
+  const notice = changedAfterSubmit ? CHANGED_AFTER_SUBMIT_NOTICE : null;
   const isSubmitting = status === 'submitted';
   const canSubmit = status !== 'submitted' && status !== 'accepted';
 
@@ -247,7 +264,10 @@ export function toPortalView(
     emptyMessage,
     checklist,
     files: activeFiles,
+    withdrawnFiles,
     warnings,
+    changedAfterSubmit,
+    notice,
     canSubmit,
     isSubmitting,
   };
@@ -299,20 +319,24 @@ export function normalizePortalView(raw: unknown): PortalView {
         })
     : [];
 
-  const files: PortalFileItem[] = Array.isArray(record.files)
-    ? record.files
-        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-        .filter((item) => typeof item.attachmentId === 'string' && typeof item.name === 'string')
-        .map((item) => ({
-          attachmentId: item.attachmentId as string,
-          name: item.name as string,
-          pages: typeof item.pages === 'number' ? item.pages : null,
-          state:
-            item.state === 'active' || item.state === 'withdrawn' || item.state === 'deleted'
-              ? item.state
-              : 'active',
-        }))
-    : [];
+  const normalizeFileList = (rawList: unknown, defaultState: FileState): PortalFileItem[] =>
+    Array.isArray(rawList)
+      ? rawList
+          .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+          .filter((item) => typeof item.attachmentId === 'string' && typeof item.name === 'string')
+          .map((item) => ({
+            attachmentId: item.attachmentId as string,
+            name: item.name as string,
+            pages: typeof item.pages === 'number' ? item.pages : null,
+            state:
+              item.state === 'active' || item.state === 'withdrawn' || item.state === 'deleted'
+                ? item.state
+                : defaultState,
+          }))
+      : [];
+
+  const files = normalizeFileList(record.files, 'active');
+  const withdrawnFiles = normalizeFileList(record.withdrawnFiles, 'withdrawn');
 
   const warnings: PortalWarning[] = Array.isArray(record.warnings)
     ? record.warnings
@@ -342,6 +366,14 @@ export function normalizePortalView(raw: unknown): PortalView {
   const error =
     typeof record.error === 'string' && record.error.trim() ? record.error.trim() : undefined;
 
+  const changedAfterSubmit = Boolean(record.changedAfterSubmit);
+  const notice =
+    typeof record.notice === 'string' && record.notice.trim()
+      ? record.notice.trim()
+      : changedAfterSubmit
+        ? CHANGED_AFTER_SUBMIT_NOTICE
+        : null;
+
   const isSubmitting =
     typeof record.isSubmitting === 'boolean' ? record.isSubmitting : status === 'submitted';
   const canSubmit =
@@ -360,7 +392,10 @@ export function normalizePortalView(raw: unknown): PortalView {
     emptyMessage,
     checklist,
     files,
+    withdrawnFiles,
     warnings,
+    changedAfterSubmit,
+    notice,
     canSubmit,
     isSubmitting,
     ...(error ? { error } : {}),

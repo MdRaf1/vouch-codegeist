@@ -173,6 +173,12 @@ const PortalPanel = () => {
         </SectionMessage>
       )}
 
+      {current.notice && (
+        <SectionMessage appearance="information">
+          <Text>{current.notice}</Text>
+        </SectionMessage>
+      )}
+
       {current.emptyMessage && <Text>{current.emptyMessage}</Text>}
 
       {current.checklist.length > 0 && (
@@ -210,6 +216,26 @@ const PortalPanel = () => {
                 >
                   {withdrawing ? 'Withdrawing…' : 'Withdraw'}
                 </Button>
+              </Inline>
+            );
+          })}
+        </Stack>
+      )}
+
+      {current.withdrawnFiles.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h5">Withdrawn (ignored by the checks)</Heading>
+          {current.withdrawnFiles.map((file) => {
+            const pageText =
+              file.pages === null
+                ? null
+                : `${file.pages} ${file.pages === 1 ? 'page' : 'pages'}`;
+            return (
+              <Inline key={file.attachmentId} space="space.100" alignBlock="center">
+                <Text color="color.text.subtlest">
+                  {pageText ? `${file.name} (${pageText})` : file.name}
+                </Text>
+                <Lozenge appearance="default">Withdrawn</Lozenge>
               </Inline>
             );
           })}

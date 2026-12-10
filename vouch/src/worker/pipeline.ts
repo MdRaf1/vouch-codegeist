@@ -5,6 +5,7 @@ import { stripJiraDuplicateSuffix } from '../domain/parse';
 import type {
   CheckRun,
   FileRecord,
+  FileState,
   RequestMeta,
   Settings,
   Trigger,
@@ -38,7 +39,7 @@ export type CheckJob = {
 export interface PipelineDeps {
   repo: Pick<
     VouchRepo,
-    'getSettings' | 'getRequest' | 'saveRequest' | 'listFiles' | 'saveFile' | 'savePages' | 'saveRun'
+    'getSettings' | 'getRequest' | 'getLatestRun' | 'saveRequest' | 'listFiles' | 'saveFile' | 'savePages' | 'saveRun'
   >;
   listAttachments: (issueKey: string) => Promise<JiraAttachment[]>;
   downloadAttachment: (id: string) => Promise<Uint8Array>;
@@ -84,9 +85,26 @@ export function formatSubmitComment(run: CheckRun): string {
     .flatMap((r) => r.reasons)
     .filter((r) => r.audience === 'client' || r.audience === 'both');
   return (
-    `We checked your files and found ${reasons.length} thing(s) to fix:\n` +
+    `We checked your files and found ${reasons.length} ${reasons.length === 1 ? 'thing' : 'things'} to fix:\n` +
     reasons.map((r, i) => `${i + 1}. ${r.message}`).join('\n')
   );
+}
+
+const RESETTABLE_ON_CHANGE: ReadonlySet<VouchStatus> = new Set([
+  'submitted',
+  'ready_review',
+  'ready_manual',
+  'needs_changes',
+]);
+
+function activeFilesSignature(
+  files: { attachmentId: string; sha256: string; state: FileState }[]
+): string {
+  return files
+    .filter((f) => f.state === 'active')
+    .map((f) => `${f.attachmentId}:${f.sha256}`)
+    .sort()
+    .join('|');
 }
 
 function hashesDifferFromSnapshot(
@@ -291,6 +309,7 @@ export async function processJob(
     overall,
   };
 
+  const prevRun = await deps.repo.getLatestRun(job.issueKey);
   const saveOutcome = await deps.repo.saveRun(run);
   if (saveOutcome === 'stale') {
     return 'stale';
@@ -310,6 +329,7 @@ export async function processJob(
     let updatedMeta: RequestMeta = {
       ...meta,
       status: nextStatus,
+      changedAfterSubmit: false,
     };
 
     if (shouldPost) {
@@ -328,6 +348,24 @@ export async function processJob(
   }
 
   // Trigger is upload / withdraw / recheck:
+  // If files changed after a prior submit (and not accepted), reset status to requested without touching Jira status.
+  if (
+    (job.trigger === 'upload' || job.trigger === 'withdraw') &&
+    RESETTABLE_ON_CHANGE.has(meta.status)
+  ) {
+    const activeFilesChanged = prevRun
+      ? activeFilesSignature(prevRun.files) !== activeFilesSignature(run.files)
+      : job.trigger === 'withdraw' || run.files.some((f) => f.state === 'active');
+    if (activeFilesChanged) {
+      await deps.repo.saveRequest({
+        ...meta,
+        status: 'requested',
+        changedAfterSubmit: true,
+      });
+      return 'saved';
+    }
+  }
+
   // Reopen only if already accepted and active file hashes differ from snapshot.
   if (meta.status === 'accepted' && meta.snapshot) {
     const activeFiles = updatedFiles.filter((f) => f.state === 'active');

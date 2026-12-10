@@ -6,6 +6,7 @@ import {
   setStatus,
 } from '../lib/jsm';
 import {
+  getLatestRun,
   getRequest,
   getSettings,
   listFiles,
@@ -21,6 +22,7 @@ export async function handler(event: AsyncEvent<CheckJob>): Promise<void> {
     repo: {
       getSettings,
       getRequest,
+      getLatestRun,
       saveRequest,
       listFiles,
       saveFile,

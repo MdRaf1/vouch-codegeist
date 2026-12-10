@@ -6,7 +6,8 @@ import type { RequestMeta, Settings } from '../../src/domain/types';
 import type { JiraAttachment } from '../../src/lib/jsm';
 import { createRepo, type KvsLike } from '../../src/store/repo';
 import { handleJiraEvent } from '../../src/worker/onEvent';
-import { fingerprint, processJob, type PipelineDeps } from '../../src/worker/pipeline';
+import { toPortalView } from '../../src/frontend/viewModel';
+import { fingerprint, formatSubmitComment, processJob, type PipelineDeps } from '../../src/worker/pipeline';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -253,7 +254,7 @@ describe('worker pipeline v2', () => {
     expect((await h.repo.getRequest('VCH-1'))?.status).toBe('needs_changes');
     expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'Waiting for customer' }]);
     expect(h.comments).toHaveLength(1);
-    expect(h.comments[0].text).toContain('We checked your files and found 1 thing(s) to fix:\n1. ');
+    expect(h.comments[0].text).toContain('We checked your files and found 1 thing to fix:\n1. ');
     expect(h.comments[0].text).toContain('P-02');
   });
 
@@ -417,6 +418,108 @@ describe('worker pipeline v2', () => {
 
     const updated = await h.repo.listFiles('VCH-1');
     expect(updated.find((f) => f.attachmentId === 'att-doc')?.state).toBe('deleted');
+  });
+
+  test('11. formatSubmitComment uses plural grammar for multiple issues to fix', () => {
+    const comment = formatSubmitComment({
+      id: 'VCH-1:1',
+      issueKey: 'VCH-1',
+      seq: 1,
+      trigger: 'submit',
+      at: '2026-12-10T00:00:00.000Z',
+      ruleVersion: '1.0',
+      files: [],
+      lines: [],
+      results: [
+        {
+          check: 'linked',
+          verdict: 'fail',
+          reasons: [
+            { code: 'AMOUNT_MISMATCH', message: 'Amount mismatch.', audience: 'both' },
+          ],
+        },
+        {
+          check: 'complete',
+          verdict: 'fail',
+          reasons: [
+            { code: 'MISSING_LINES', message: '1 of 2 received. Missing: P-02. Upload the invoices for these items.', audience: 'both' },
+          ],
+        },
+      ],
+      warnings: [],
+      overall: 'fail',
+    });
+    expect(comment).toContain('We checked your files and found 2 things to fix:\n1. ');
+  });
+
+  test('12. ready_manual + withdraw resets meta.status to requested without setStatus and sets portal notice', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'scan.pdf', mimeType: 'application/pdf', size: scanBytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': scanBytes },
+    });
+
+    // Submit -> ready_manual
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_manual');
+    h.statusCalls.length = 0;
+
+    // Withdraw scan.pdf
+    const files = await h.repo.listFiles('VCH-1');
+    const scanFile = files.find((f) => f.attachmentId === 'att-2')!;
+    await h.repo.saveFile({ ...scanFile, state: 'withdrawn' });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'withdraw' }, h.deps);
+    expect(outcome).toBe('saved');
+
+    const updatedMeta = await h.repo.getRequest('VCH-1');
+    expect(updatedMeta?.status).toBe('requested');
+    expect(updatedMeta?.changedAfterSubmit).toBe(true);
+    expect(h.statusCalls).toHaveLength(0);
+
+    const latestFiles = await h.repo.listFiles('VCH-1');
+    const latestRun = await h.repo.getLatestRun('VCH-1');
+    const view = toPortalView(updatedMeta, latestFiles, latestRun);
+    expect(view.notice).toBe('You changed files after submitting. Press Submit for review again.');
+    expect(view.withdrawnFiles).toHaveLength(1);
+    expect(view.withdrawnFiles[0].name).toBe('scan.pdf');
+
+    // Resubmitting clears changedAfterSubmit
+    await processJob({ issueKey: 'VCH-1', seq: 300, trigger: 'submit' }, h.deps);
+    const afterResubmit = await h.repo.getRequest('VCH-1');
+    expect(afterResubmit?.changedAfterSubmit).toBe(false);
+  });
+
+  test('13. needs_changes + upload with new file resets to requested; duplicate upload with no file change keeps status', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('needs_changes');
+    h.statusCalls.length = 0;
+
+    // Duplicate upload with no active file change keeps needs_changes
+    await processJob({ issueKey: 'VCH-1', seq: 150, trigger: 'upload' }, h.deps);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('needs_changes');
+
+    // New file upload resets to requested without calling setStatus
+    h.attachments.push({
+      id: 'att-2',
+      filename: 'P-02.pdf',
+      mimeType: 'application/pdf',
+      size: p02Bytes.length,
+    });
+    await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'upload' }, h.deps);
+    const meta = await h.repo.getRequest('VCH-1');
+    expect(meta?.status).toBe('requested');
+    expect(meta?.changedAfterSubmit).toBe(true);
+    expect(h.statusCalls).toHaveLength(0);
   });
 });
 

@@ -40,6 +40,7 @@ export interface RequestMeta {
   status: VouchStatus;
   snapshot?: Snapshot;
   lastPostedFingerprint?: string;
+  changedAfterSubmit?: boolean;
 }
 
 export interface ExtractedDoc {

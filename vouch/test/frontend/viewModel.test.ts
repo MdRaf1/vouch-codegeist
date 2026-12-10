@@ -67,10 +67,34 @@ describe('toPortalView', () => {
     });
   });
 
-  test('ignores withdrawn files when checking empty state and building file list', () => {
+  test('separates withdrawn files into withdrawnFiles while keeping active empty state', () => {
     const view = toPortalView(makeMeta(), [makeFile({ state: 'withdrawn' })], null);
     expect(view.emptyMessage).toBe('No files yet. Reply to this request with your files.');
     expect(view.files).toEqual([]);
+    expect(view.withdrawnFiles).toEqual([
+      {
+        attachmentId: 'att-1',
+        name: 'invoices.pdf',
+        pages: 7,
+        state: 'withdrawn',
+      },
+    ]);
+  });
+
+  test('exposes changedAfterSubmit notice only when status is requested and flag is set', () => {
+    const withNotice = toPortalView(
+      makeMeta({ status: 'requested', changedAfterSubmit: true }),
+      [],
+      null
+    );
+    expect(withNotice.changedAfterSubmit).toBe(true);
+    expect(withNotice.notice).toBe(
+      'You changed files after submitting. Press Submit for review again.'
+    );
+
+    const withoutNotice = toPortalView(makeMeta({ status: 'requested' }), [], null);
+    expect(withoutNotice.changedAfterSubmit).toBe(false);
+    expect(withoutNotice.notice).toBeNull();
   });
 
   test('maps a 7/10 matched run to checklist rows S-01..S-10 with labels and warnings beneath', () => {
@@ -235,6 +259,9 @@ describe('normalizePortalView', () => {
       expect(view.statusLabel).toBe('Requested');
       expect(Array.isArray(view.checklist)).toBe(true);
       expect(Array.isArray(view.files)).toBe(true);
+      expect(Array.isArray(view.withdrawnFiles)).toBe(true);
+      expect(typeof view.changedAfterSubmit).toBe('boolean');
+      expect(view.notice).toBeNull();
       expect(Array.isArray(view.warnings)).toBe(true);
       expect(typeof view.canSubmit).toBe('boolean');
       expect(typeof view.isSubmitting).toBe('boolean');
