@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest';
-import { createDemoRequestWithDeps, type DemoRequestDeps } from '../src/lib/demo';
+import {
+  createDemoRequestWithDeps,
+  getSetupWithDeps,
+  loadDemoEngagementWithDeps,
+  saveSetupWithDeps,
+  type DemoRequestDeps,
+} from '../src/lib/demo';
+import { normalizeLoadDemoResult, normalizeSetup } from '../src/frontend/normalizeSetup';
+import { DEMO_ENGAGEMENT } from '../src/demo/demoData';
+import { createRepo, type KvsLike } from '../src/store/repo';
 
 function jsonResponse(body: unknown, status = 200) {
   return {
@@ -7,6 +16,19 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     json: async () => body,
     text: async () => JSON.stringify(body),
+  };
+}
+
+function makeMemoryKvs(): KvsLike & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    async get<T>(key: string): Promise<T | undefined> {
+      return data.get(key) as T | undefined;
+    },
+    async set(key: string, value: unknown): Promise<void> {
+      data.set(key, value);
+    },
   };
 }
 
@@ -164,4 +186,182 @@ test('createDemoRequest throws when Questions for finance request type is not fo
   await expect(createDemoRequestWithDeps('Test', 'Desc', deps)).rejects.toThrow(
     /Questions for finance/
   );
+});
+
+test('loadDemoEngagement creates 3 requests, saves settings, and is idempotent on second call', async () => {
+  const repo = createRepo(makeMemoryKvs());
+  let postCount = 0;
+  const postBodies: Array<Record<string, unknown>> = [];
+
+  const requestJira: DemoRequestDeps['requestJira'] = async (path, init) => {
+    const method = init?.method ?? 'GET';
+    if (path === '/rest/servicedeskapi/servicedesk' && method === 'GET') {
+      return jsonResponse({ values: [{ id: '42', projectKey: 'VCH' }] });
+    }
+    if (path === '/rest/servicedeskapi/servicedesk/42/requesttype' && method === 'GET') {
+      return jsonResponse({ values: [{ id: '205', name: 'Questions for finance' }] });
+    }
+    if (path === '/rest/servicedeskapi/servicedesk/42/requesttype/205/field' && method === 'GET') {
+      return jsonResponse({
+        requestTypeFields: [
+          { fieldId: 'summary', name: 'Summary', required: true },
+          { fieldId: 'description', name: 'Description', required: true },
+          { fieldId: 'duedate', name: 'Due date', required: true },
+        ],
+      });
+    }
+    if (path === '/rest/servicedeskapi/request' && method === 'POST') {
+      postCount += 1;
+      postBodies.push(JSON.parse(init?.body ?? '{}'));
+      return jsonResponse(
+        {
+          issueKey: `VCH-${postCount}`,
+          _links: { web: `https://example.atlassian.net/servicedesk/customer/portal/42/VCH-${postCount}` },
+        },
+        201
+      );
+    }
+    throw new Error(`Unexpected request: ${method} ${path}`);
+  };
+
+  const first = await loadDemoEngagementWithDeps({
+    accountId: 'acc-judge-123',
+    repo,
+    requestJira,
+    now: () => new Date('2026-12-10T12:00:00.000Z'),
+  });
+
+  expect(first).toEqual({
+    created: ['VCH-1', 'VCH-2', 'VCH-3'],
+    skipped: [],
+  });
+  expect(postCount).toBe(3);
+  expect(postBodies.every((b) => b.raiseOnBehalfOf === 'acc-judge-123')).toBe(true);
+
+  const storedRequests = await repo.listRequests();
+  expect(storedRequests).toHaveLength(3);
+  for (let i = 0; i < DEMO_ENGAGEMENT.requests.length; i += 1) {
+    const expected = DEMO_ENGAGEMENT.requests[i];
+    expect(storedRequests[i]).toEqual({
+      issueKey: `VCH-${i + 1}`,
+      ref: expected.ref,
+      area: expected.area,
+      kind: expected.kind,
+      title: expected.title,
+      sampleLines: expected.sampleLines,
+      status: 'requested',
+    });
+  }
+
+  const savedSettings = await repo.getSettings();
+  expect(savedSettings).toEqual({
+    projectKey: 'VCH',
+    serviceDeskId: '42',
+    requestTypeId: '205',
+    entityName: DEMO_ENGAGEMENT.entityName,
+    periodStart: DEMO_ENGAGEMENT.periodStart,
+    periodEnd: DEMO_ENGAGEMENT.periodEnd,
+    currency: 'BDT',
+    amountToleranceMinor: 100,
+    dateOrder: 'DMY',
+    statusMap: {
+      submitted: 'Pending',
+      ready_review: 'Pending',
+      ready_manual: 'Pending',
+      needs_changes: 'In Progress',
+      accepted: 'Done',
+    },
+  });
+
+  const second = await loadDemoEngagementWithDeps({
+    accountId: 'acc-judge-123',
+    repo,
+    requestJira,
+    now: () => new Date('2026-12-10T12:00:00.000Z'),
+  });
+
+  expect(second).toEqual({
+    created: [],
+    skipped: ['PBC-001', 'PBC-002', 'PBC-003'],
+  });
+  expect(postCount).toBe(3);
+});
+
+test('getSetup and saveSetup return defaults and persist updates', async () => {
+  const repo = createRepo(makeMemoryKvs());
+
+  const initial = await getSetupWithDeps(repo);
+  expect(initial).toEqual({
+    projectKey: 'VCH',
+    requestTypeName: 'Questions for finance',
+    serviceDeskId: '',
+    requestTypeId: '',
+    entityName: DEMO_ENGAGEMENT.entityName,
+    periodStart: DEMO_ENGAGEMENT.periodStart,
+    periodEnd: DEMO_ENGAGEMENT.periodEnd,
+    currency: 'BDT',
+    amountToleranceMinor: 100,
+    dateOrder: 'DMY',
+    statusMap: {
+      submitted: 'Pending',
+      ready_review: 'Pending',
+      ready_manual: 'Pending',
+      needs_changes: 'In Progress',
+      accepted: 'Done',
+    },
+  });
+
+  const updated = await saveSetupWithDeps(
+    {
+      projectKey: 'AUD',
+      requestTypeName: 'Audit inquiry',
+      entityName: 'Beta Holdings Ltd',
+      periodStart: '2025-07-01',
+      periodEnd: '2026-06-30',
+    },
+    repo
+  );
+
+  expect(updated.projectKey).toBe('AUD');
+  expect(updated.requestTypeName).toBe('Audit inquiry');
+  expect(updated.entityName).toBe('Beta Holdings Ltd');
+  expect(updated.periodStart).toBe('2025-07-01');
+  expect(updated.periodEnd).toBe('2026-06-30');
+  expect(updated.currency).toBe('BDT');
+  expect(updated.dateOrder).toBe('DMY');
+  expect(updated.amountToleranceMinor).toBe(100);
+
+  const reloaded = await getSetupWithDeps(repo);
+  expect(reloaded.projectKey).toBe('AUD');
+  expect(reloaded.entityName).toBe('Beta Holdings Ltd');
+  expect(reloaded.periodStart).toBe('2025-07-01');
+  expect(reloaded.periodEnd).toBe('2026-06-30');
+});
+
+test('normalizeSetup and normalizeLoadDemoResult handle missing or malformed payloads safely', () => {
+  expect(normalizeSetup(null)).toEqual({
+    projectKey: 'VCH',
+    requestTypeName: 'Questions for finance',
+    entityName: 'Acme Trading Ltd',
+    periodStart: '2026-01-01',
+    periodEnd: '2026-12-31',
+  });
+  expect(normalizeSetup({ body: { projectKey: 'AUD', entityName: 'Custom Co' } })).toEqual({
+    projectKey: 'AUD',
+    requestTypeName: 'Questions for finance',
+    entityName: 'Custom Co',
+    periodStart: '2026-01-01',
+    periodEnd: '2026-12-31',
+  });
+
+  expect(normalizeLoadDemoResult(undefined)).toEqual({ created: [], skipped: [] });
+  expect(normalizeLoadDemoResult({ body: { created: ['VCH-1', 42], skipped: ['PBC-001'] } })).toEqual({
+    created: ['VCH-1'],
+    skipped: ['PBC-001'],
+  });
+  expect(normalizeLoadDemoResult({ body: { error: 'Service desk not found' } })).toEqual({
+    created: [],
+    skipped: [],
+    error: 'Service desk not found',
+  });
 });
