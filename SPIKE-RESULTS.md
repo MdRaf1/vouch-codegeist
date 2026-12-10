@@ -16,6 +16,7 @@
 | 4. Event → download → per-page KVS → status → customer-visible comment | | |
 | 5. asUser action in Rovo and over MCP, negative check | | |
 | 6. Fresh customer sees request via organisation | | |
+| Environment | Pass | Dev installs are contributor-only; demo site and judge path use production. |
 
 ## Known Issues for Main Plan
 
