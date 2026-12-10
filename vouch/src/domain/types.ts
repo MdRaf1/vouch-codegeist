@@ -95,7 +95,7 @@ export interface CheckResult {
 
 export interface LineMatch {
   lineId: string;
-  status: 'matched' | 'mismatch' | 'missing' | 'unknown';
+  status: 'matched' | 'mismatch' | 'missing' | 'unknown' | 'unverified';
   evidence?: Evidence;
   docNumber?: string | null;
   amountMinor?: number | null;

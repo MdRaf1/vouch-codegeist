@@ -14,6 +14,7 @@ import ForgeReconciler, {
 import { invoke } from '@forge/bridge';
 import { formatAmountMinor } from '../domain/messages';
 import {
+  AUDITOR_EVIDENCE_COLUMNS,
   normalizeAuditorView,
   type AuditorView,
   type EvidenceRow,
@@ -62,13 +63,7 @@ function formatMatchedFile(row: EvidenceRow): string {
 }
 
 const EVIDENCE_HEAD = {
-  cells: [
-    { key: 'line', content: 'Line' },
-    { key: 'file', content: 'Matched file & pages' },
-    { key: 'docAmount', content: 'Document amount' },
-    { key: 'ledgerAmount', content: 'Ledger amount' },
-    { key: 'status', content: 'Status' },
-  ],
+  cells: [...AUDITOR_EVIDENCE_COLUMNS],
 };
 
 const AuditorPanel = () => {
@@ -246,6 +241,14 @@ const AuditorPanel = () => {
       {
         key: 'ledgerAmount',
         content: formatAmountMinor(row.ledgerAmountMinor),
+      },
+      {
+        key: 'docDate',
+        content: row.docDate ?? '—',
+      },
+      {
+        key: 'ledgerDate',
+        content: row.ledgerDate || '—',
       },
       {
         key: 'status',

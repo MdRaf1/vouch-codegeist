@@ -249,4 +249,93 @@ describe('extractDocs unit edge cases', () => {
     ].join("\n");
     expect(extractDocs([onlySubtotalAndVatPage], [], "DMY")[0].amountMinor).toBeNull();
   });
+
+  test("extracts total-label family with optional currencies in parentheses or not", () => {
+    const cases: [string, number][] = [
+      ["INVOICE No.: INV-9101\nAmount Payable (BDT)   5,750.00", 575000],
+      ["INVOICE No.: INV-9102\nBalance Due: Tk 4,830.00", 483000],
+      ["INVOICE No.: INV-9103\nInvoice Total USD 1,200.00", 120000],
+      [
+        "INVOICE No.: INV-9104\nSub Total 5,000.00\nVAT @ 15% 750.00\nAmount Payable (BDT) 5,750.00",
+        575000,
+      ],
+      ["INVOICE No.: INV-9105\nNet Payable: ৳3,250.00", 325000],
+      ["INVOICE No.: INV-9106\nTotal Amount: $950.50", 95050],
+      ["INVOICE No.: INV-9107\nTotal Due: 2,100.00 (BDT)", 210000],
+      ["INVOICE No.: INV-9108\namount payable: tk. 4,830.00", 483000],
+    ];
+
+    for (const [page, expected] of cases) {
+      expect(extractDocs([page], [], "DMY")[0].amountMinor).toBe(expected);
+    }
+  });
+
+  test("prefers payable/due/grand total/invoice total over plain Total and excludes Net amount", () => {
+    const payableAfterPlain = [
+      "INVOICE No.: INV-9109",
+      "Total: 5,000.00",
+      "Amount Payable (BDT) 5,750.00",
+    ].join("\n");
+    expect(extractDocs([payableAfterPlain], [], "DMY")[0].amountMinor).toBe(575000);
+
+    const payableBeforePlain = [
+      "INVOICE No.: INV-9110",
+      "Amount Payable (BDT) 5,750.00",
+      "Total: 5,000.00",
+    ].join("\n");
+    expect(extractDocs([payableBeforePlain], [], "DMY")[0].amountMinor).toBe(575000);
+
+    const onlyExcludedLines = [
+      "INVOICE No.: INV-9111",
+      "Sub Total 5,000.00",
+      "Net Amount Total: 5,000.00",
+      "VAT @ 15% 750.00",
+      "Tax Total: 750.00",
+    ].join("\n");
+    expect(extractDocs([onlyExcludedLines], [], "DMY")[0].amountMinor).toBeNull();
+  });
+
+  test("prefers Invoice Date / Bill Date / Dated / Date and skips Due/Delivery/PO/Order Date when another exists", () => {
+    const dueFirst = [
+      "INVOICE No.: INV-9201",
+      "Due Date: 23-Aug-2026",
+      "Invoice Date: 24-Jul-2026",
+      "Total: 1,000.00",
+    ].join("\n");
+    expect(extractDocs([dueFirst], [], "DMY")[0].date).toBe("2026-07-24");
+
+    const invoiceFirst = [
+      "INVOICE No.: INV-9202",
+      "Invoice Date: 24-Jul-2026",
+      "Due Date: 23-Aug-2026",
+      "Total: 1,000.00",
+    ].join("\n");
+    expect(extractDocs([invoiceFirst], [], "DMY")[0].date).toBe("2026-07-24");
+
+    const poAndDeliveryBeforeBillDate = [
+      "INVOICE No.: INV-9203",
+      "PO Date: 01-Jul-2026",
+      "Order Date: 02-Jul-2026",
+      "Delivery Date: 10-Jul-2026",
+      "Bill Date: 19-Mar-2026",
+      "Total: 1,000.00",
+    ].join("\n");
+    expect(extractDocs([poAndDeliveryBeforeBillDate], [], "DMY")[0].date).toBe("2026-03-19");
+
+    const datedLabel = [
+      "INVOICE No.: INV-9204",
+      "PO Date: 01-Mar-2026",
+      "Dated: 19 Mar 2026",
+      "Total: 1,000.00",
+    ].join("\n");
+    expect(extractDocs([datedLabel], [], "DMY")[0].date).toBe("2026-03-19");
+
+    const deliveryBeforeGenericDate = [
+      "INVOICE No.: INV-9205",
+      "Delivery Date: 10-Jul-2026",
+      "Date: 24-Jul-2026",
+      "Total: 1,000.00",
+    ].join("\n");
+    expect(extractDocs([deliveryBeforeGenericDate], [], "DMY")[0].date).toBe("2026-07-24");
+  });
 });

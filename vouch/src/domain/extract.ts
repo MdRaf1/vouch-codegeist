@@ -15,22 +15,28 @@ const DOCUMENT_HEADER_RE =
 const DATE_TOKEN_RE =
   /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})\b/gi;
 
-const LABELED_DATE_RE =
-  /(?<!\bdue\s+)\b(?:(?:invoice|bill|credit\s+note|document|issue|delivery|tax\s+point)\s+)?date\s*[:|]?\s*([^\n|]+)/gi;
+const PRIMARY_LABELED_DATE_RE =
+  /\b(?:(?:invoice|bill|credit\s+note|document|issue|tax\s+point)\s+date|dated)\s*[:|]?\s*([^\n|]+)/gi;
 
-const SUBTOTAL_LINE_RE = /\bsub[\s-]*total\b/i;
+const GENERIC_LABELED_DATE_RE =
+  /(?<!\b(?:due|delivery|po|p\.o\.|purchase\s+order|order)\s+)\bdate\s*[:|]?\s*([^\n|]+)/gi;
+
+const EXCLUDED_LABELED_DATE_RE =
+  /\b(?:due|delivery|po|p\.o\.|purchase\s+order|order)\s+date\s*[:|]?\s*[^\n|]+/gi;
+
+const SUBTOTAL_LINE_RE = /\b(?:sub[\s-]*total|net\s+amount)\b/i;
 
 const TAX_ONLY_LINE_RE =
   /^(?:(?:total\s+)?(?:vat|gst|sales\s+tax|tax)|(?:vat|gst|sales\s+tax|tax)\s+total)\b/i;
 
 const STRONG_TOTAL_RE =
-  /\b(?:grand\s+total|total\s+amount\s+due|amount\s+due|balance\s+due|total\s+payable|net\s+payable|invoice\s+total|bill\s+total|credit\s+total|total\s+due)\b/i;
+  /\b(?:grand\s+total|invoice\s+total|bill\s+total|credit\s+total|total\s+amount\s+due|amount\s+due|total\s+due|balance\s+due|amount\s+payable|total\s+payable|net\s+payable)\b/i;
 
 const PLAIN_TOTAL_RE =
-  /(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)/i;
+  /(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal(?:\s+amount)?\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)/i;
 
 const AMOUNT_TOKEN_RE =
-  /(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}(?=\s|\()|[$€£¥₹৳])\s*)?(?:\(\s*(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?\s*\)|[-+]?\s*(?:(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/g;
+  /(?:(?:[A-Z]{2,3}\$|[Tt][Kk]\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])|[A-Z]{3}(?=\s|\()|[$€£¥₹৳])\s*)?(?:\(\s*(?:(?:[A-Z]{2,3}\$|[Tt][Kk]\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])\s*|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?\s*\)|[-+]?\s*(?:(?:[A-Z]{2,3}\$|[Tt][Kk]\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])\s*|[A-Z]{3}\s+|[$€£¥₹৳])\s*)?(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/g;
 
 const COUNTERPARTY_RE =
   /\b(?:bill\s+to|billed\s+to|sold\s+to|customer|vendor|supplier)\s*[:|]\s*([^\n|]+)/i;
@@ -75,17 +81,38 @@ function findFirstValidDate(
   return null;
 }
 
+function findDateByLabel(
+  text: string,
+  labelRe: RegExp,
+  order: DateOrder
+): { iso: string; ambiguous: boolean } | null {
+  labelRe.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = labelRe.exec(text)) !== null) {
+    const parsed = findFirstValidDate(match[1], order);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
 function extractDate(
   text: string,
   order: DateOrder
 ): { date: string | null; dateAmbiguous: boolean } {
-  LABELED_DATE_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = LABELED_DATE_RE.exec(text)) !== null) {
-    const parsed = findFirstValidDate(match[1], order);
-    if (parsed) {
-      return { date: parsed.iso, dateAmbiguous: parsed.ambiguous };
-    }
+  const primary = findDateByLabel(text, PRIMARY_LABELED_DATE_RE, order);
+  if (primary) {
+    return { date: primary.iso, dateAmbiguous: primary.ambiguous };
+  }
+
+  const generic = findDateByLabel(text, GENERIC_LABELED_DATE_RE, order);
+  if (generic) {
+    return { date: generic.iso, dateAmbiguous: generic.ambiguous };
+  }
+
+  const withoutExcluded = text.replace(EXCLUDED_LABELED_DATE_RE, ' ');
+  const nonExcluded = findFirstValidDate(withoutExcluded, order);
+  if (nonExcluded) {
+    return { date: nonExcluded.iso, dateAmbiguous: nonExcluded.ambiguous };
   }
 
   const fallback = findFirstValidDate(text, order);

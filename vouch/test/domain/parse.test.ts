@@ -33,6 +33,19 @@ describe('parseAmount', () => {
     expect(parseAmount('1,25,000.00')).toBe(12500000);
   });
 
+  test('handles BDT, Tk, Tk., ৳, USD, $ before or after number, in parentheses or not', () => {
+    expect(parseAmount('Tk 4,830.00')).toBe(483000);
+    expect(parseAmount('Tk. 4,830.00')).toBe(483000);
+    expect(parseAmount('tk 4,830.00')).toBe(483000);
+    expect(parseAmount('৳4,830.00')).toBe(483000);
+    expect(parseAmount('(BDT) 5,750.00')).toBe(575000);
+    expect(parseAmount('5,750.00 (BDT)')).toBe(575000);
+    expect(parseAmount('4,830.00 Tk')).toBe(483000);
+    expect(parseAmount('4,830.00 Tk.')).toBe(483000);
+    expect(parseAmount('USD 1,200.00')).toBe(120000);
+    expect(parseAmount('(BDT) (5,750.00)')).toBe(-575000);
+  });
+
   test('returns null for non-numeric or malformed inputs', () => {
     expect(parseAmount('abc')).toBeNull();
     expect(parseAmount('')).toBeNull();
@@ -69,6 +82,16 @@ describe('parseDate', () => {
     expect(parseDate('Nov 5, 2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
     expect(parseDate('Nov 5, 2026', 'MDY')).toEqual({ iso: '2026-11-05', ambiguous: false });
     expect(parseDate('05-November-2026', 'DMY')).toEqual({ iso: '2026-11-05', ambiguous: false });
+  });
+
+  test('parses hyphenated named-month, dotted numeric, full month, and slash ISO dates', () => {
+    expect(parseDate('19-Mar-2026', 'DMY')).toEqual({ iso: '2026-03-19', ambiguous: false });
+    expect(parseDate('19 Mar 2026', 'DMY')).toEqual({ iso: '2026-03-19', ambiguous: false });
+    expect(parseDate('12.05.2026', 'DMY')).toEqual({ iso: '2026-05-12', ambiguous: true });
+    expect(parseDate('12.05.2026', 'MDY')).toEqual({ iso: '2026-12-05', ambiguous: true });
+    expect(parseDate('25.05.2026', 'DMY')).toEqual({ iso: '2026-05-25', ambiguous: false });
+    expect(parseDate('March 19, 2026', 'DMY')).toEqual({ iso: '2026-03-19', ambiguous: false });
+    expect(parseDate('2026/03/19', 'DMY')).toEqual({ iso: '2026-03-19', ambiguous: false });
   });
 
   test('validates calendar dates including leap years', () => {

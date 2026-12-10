@@ -20,6 +20,15 @@ export function amountMismatchMessage(
   return `${docNumber} shows ${formatAmountMinor(docAmountMinor)}, but the ledger records ${formatAmountMinor(lineAmountMinor)} for ${lineId}. Upload the correct invoice or explain the difference in a reply.`;
 }
 
+
+export function amountUnreadMessage(
+  docNumber: string,
+  lineId: string,
+  lineAmountMinor: number
+): string {
+  return `${docNumber} matched ${lineId}, but its amount couldn't be read. Check it against ${formatAmountMinor(lineAmountMinor)}.`;
+}
+
 export function dateMismatchMessage(
   docNumber: string,
   docDate: string,

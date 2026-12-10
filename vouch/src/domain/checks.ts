@@ -1,5 +1,6 @@
 import {
   amountMismatchMessage,
+  amountUnreadMessage,
   dateMismatchMessage,
   dateUncertainMessage,
   duplicateFileMessage,
@@ -191,11 +192,19 @@ export function runSampleChecks(
     const ev = docEvidence(file, doc);
     const displayDocNum = doc.docNumber ?? line.docNumber;
     let hasMismatch = false;
+    let hasUnreadAmount = false;
 
-    if (
-      doc.amountMinor !== null &&
-      Math.abs(doc.amountMinor - line.amountMinor) > settings.amountToleranceMinor
-    ) {
+    if (doc.amountMinor === null) {
+      hasUnreadAmount = true;
+      if (linkedVerdict === 'pass') linkedVerdict = 'review';
+      linkedReasons.push({
+        code: 'AMOUNT_UNREAD',
+        message: amountUnreadMessage(displayDocNum, line.id, line.amountMinor),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'auditor',
+      });
+    } else if (Math.abs(doc.amountMinor - line.amountMinor) > settings.amountToleranceMinor) {
       hasMismatch = true;
       linkedVerdict = 'fail';
       linkedReasons.push({
@@ -232,7 +241,7 @@ export function runSampleChecks(
 
     lines.push({
       lineId: line.id,
-      status: hasMismatch ? 'mismatch' : 'matched',
+      status: hasMismatch ? 'mismatch' : hasUnreadAmount ? 'unverified' : 'matched',
       evidence: ev,
       docNumber: doc.docNumber,
       amountMinor: doc.amountMinor,

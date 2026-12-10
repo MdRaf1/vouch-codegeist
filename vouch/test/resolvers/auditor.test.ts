@@ -5,7 +5,7 @@ import {
   createAuditorHandlers,
   type AuditorDeps,
 } from '../../src/resolvers/auditor';
-import { normalizeAuditorView } from '../../src/frontend/auditorViewModel';
+import { AUDITOR_EVIDENCE_COLUMNS, normalizeAuditorView, toAuditorView } from '../../src/frontend/auditorViewModel';
 
 function makeMeta(issueKey: string, status: RequestMeta['status'] = 'ready_review'): RequestMeta {
   return {
@@ -496,5 +496,71 @@ describe('auditor resolvers', () => {
     expect('error' in res).toBe(false);
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(enqueue).toHaveBeenCalledWith('VCH-1', 'recheck');
+  });
+
+  test("maps unverified line status to Check amount and normalizes docDate and ledgerDate", () => {
+    const meta = makeMeta("VCH-1", "ready_manual");
+    const run = makeRun("VCH-1", "review");
+    run.lines[0] = {
+      lineId: "S-01",
+      status: "unverified",
+      evidence: { attachmentId: "att-1", displayName: "att-1.pdf", pages: [1] },
+      docNumber: "INV-1001",
+      amountMinor: null,
+      date: "2026-01-05",
+    };
+    run.lines[1] = {
+      lineId: "S-02",
+      status: "matched",
+      evidence: { attachmentId: "att-1", displayName: "att-1.pdf", pages: [2] },
+      docNumber: "INV-1002",
+      amountMinor: 25000,
+      date: "",
+    };
+
+    const view = toAuditorView(meta, [], run);
+    expect(view.evidenceRows[0]).toMatchObject({
+      lineId: "S-01",
+      status: "unverified",
+      statusLabel: "Check amount",
+      docDate: "2026-01-05",
+      ledgerDate: "2026-01-05",
+      docAmountMinor: null,
+    });
+    expect(view.evidenceRows[1].docDate).toBeNull();
+    expect(view.evidenceRows[1].ledgerDate).toBe("2026-01-10");
+
+    const normalized = normalizeAuditorView({
+      isVouchRequest: true,
+      evidenceRows: [
+        { lineId: "S-01", status: "unverified", docDate: " 2026-01-05 ", ledgerDate: "2026-01-05" },
+        { lineId: "S-02", status: "matched", docDate: "   ", ledgerDate: undefined },
+      ],
+    });
+    expect(normalized.evidenceRows[0]).toMatchObject({
+      status: "unverified",
+      statusLabel: "Check amount",
+      docDate: "2026-01-05",
+      ledgerDate: "2026-01-05",
+    });
+    expect(normalized.evidenceRows[1]).toMatchObject({
+      docDate: null,
+      ledgerDate: "",
+    });
+  });
+
+  test("AUDITOR_EVIDENCE_COLUMNS includes Document date and Ledger date columns", () => {
+    const labels = AUDITOR_EVIDENCE_COLUMNS.map((c) => c.content);
+    expect(labels).toContain("Document date");
+    expect(labels).toContain("Ledger date");
+    expect(AUDITOR_EVIDENCE_COLUMNS.map((c) => c.key)).toEqual([
+      "line",
+      "file",
+      "docAmount",
+      "ledgerAmount",
+      "docDate",
+      "ledgerDate",
+      "status",
+    ]);
   });
 });

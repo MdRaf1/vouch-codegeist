@@ -71,6 +71,7 @@ const VALID_LINE_STATUSES: ReadonlySet<LineMatch['status']> = new Set([
   'mismatch',
   'missing',
   'unknown',
+  'unverified',
 ]);
 
 const VALID_APPEARANCES: ReadonlySet<LozengeAppearance> = new Set([
@@ -144,6 +145,8 @@ function resolveLineBadge(
       return { label: 'Missing', appearance: 'removed' };
     case 'unknown':
       return { label: 'Not found yet', appearance: 'moved' };
+    case 'unverified':
+      return { label: 'Received (auditor will check)', appearance: 'inprogress' };
     case 'mismatch': {
       const lineReasons = allReasons.filter((r) => r.lineId === lineId);
       const hasAmountMismatch = lineReasons.some((r) => r.code === 'AMOUNT_MISMATCH');

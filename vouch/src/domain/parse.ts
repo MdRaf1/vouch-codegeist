@@ -1,10 +1,16 @@
 import type { DateOrder } from './types';
 
-const LEADING_CURRENCY_RE = /^(?:[A-Z]{2,3}\$|Tk\.?|[A-Z]{3}(?=\s|$|\()|[$€£¥₹৳])\s*/;
-const TRAILING_CURRENCY_RE = /\s*(?:[A-Z]{3}|[$€£¥₹৳])$/;
+const CURRENCY_TOKEN =
+  '(?:[A-Z]{2,3}\\$|[Tt][Kk]\\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])|[A-Z]{3}(?=\\s|$|\\()|[$€£¥₹৳])';
+const LEADING_CURRENCY_RE = new RegExp(
+  `^(?:\\(\\s*${CURRENCY_TOKEN}\\s*\\)|${CURRENCY_TOKEN})\\s*`
+);
+const TRAILING_CURRENCY_RE = new RegExp(
+  `\\s*(?:\\(\\s*${CURRENCY_TOKEN}\\s*\\)|${CURRENCY_TOKEN})$`
+);
 const NUMERIC_AMOUNT_RE = /^(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?$/;
 
-const ISO_DATE_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/;
+const ISO_DATE_RE = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/;
 const NUMERIC_DATE_RE = /^(\d{1,2})([/\-.])(\d{1,2})\2(\d{4})$/;
 const DMY_NAMED_RE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})$/;
 const MDY_NAMED_RE = /^([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/;
@@ -39,6 +45,10 @@ const MONTHS: Record<string, number> = {
 const JIRA_UUID_SUFFIX_RE =
   / \([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)(?=\.[^.]+$|$)/i;
 
+function isOuterParen(s: string): boolean {
+  return s.startsWith('(') && s.endsWith(')') && s.indexOf(')') === s.length - 1;
+}
+
 export function parseAmount(s: string): number | null {
   let body = s.trim();
   if (!body) return null;
@@ -47,7 +57,7 @@ export function parseAmount(s: string): number | null {
   let hasSign = false;
   let isSignNeg = false;
 
-  if (body.startsWith('(') && body.endsWith(')')) {
+  if (isOuterParen(body)) {
     isParenNeg = true;
     body = body.slice(1, -1).trim();
   }
@@ -61,7 +71,7 @@ export function parseAmount(s: string): number | null {
 
   body = body.replace(LEADING_CURRENCY_RE, '').trim();
 
-  if (!isParenNeg && !hasSign && body.startsWith('(') && body.endsWith(')')) {
+  if (!isParenNeg && !hasSign && isOuterParen(body)) {
     isParenNeg = true;
     body = body.slice(1, -1).trim();
   }
@@ -113,7 +123,7 @@ export function parseDate(
 
   const isoMatch = ISO_DATE_RE.exec(trimmed);
   if (isoMatch) {
-    const iso = toIsoIfValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    const iso = toIsoIfValid(Number(isoMatch[1]), Number(isoMatch[3]), Number(isoMatch[4]));
     return iso ? { iso, ambiguous: false } : null;
   }
 

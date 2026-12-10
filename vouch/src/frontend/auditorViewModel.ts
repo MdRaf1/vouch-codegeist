@@ -73,7 +73,18 @@ const VALID_LINE_STATUSES: ReadonlySet<LineMatch['status']> = new Set([
   'mismatch',
   'missing',
   'unknown',
+  'unverified',
 ]);
+
+export const AUDITOR_EVIDENCE_COLUMNS = [
+  { key: 'line', content: 'Line' },
+  { key: 'file', content: 'Matched file & pages' },
+  { key: 'docAmount', content: 'Document amount' },
+  { key: 'ledgerAmount', content: 'Ledger amount' },
+  { key: 'docDate', content: 'Document date' },
+  { key: 'ledgerDate', content: 'Ledger date' },
+  { key: 'status', content: 'Status' },
+] as const;
 
 const VALID_VERDICTS: ReadonlySet<Verdict> = new Set(['pass', 'fail', 'review']);
 
@@ -144,6 +155,8 @@ function lineStatusBadge(status: LineMatch['status']): {
       return { label: 'Missing', appearance: 'removed' };
     case 'unknown':
       return { label: 'Unknown', appearance: 'moved' };
+    case 'unverified':
+      return { label: 'Check amount', appearance: 'moved' };
   }
 }
 
@@ -208,10 +221,10 @@ export function toAuditorView(
     return {
       lineId: sample.id,
       docNumber: sample.docNumber,
-      ledgerDate: sample.date,
+      ledgerDate: typeof sample.date === 'string' ? sample.date.trim() : '',
       ledgerAmountMinor: sample.amountMinor,
       docAmountMinor: typeof match?.amountMinor === 'number' ? match.amountMinor : null,
-      docDate: typeof match?.date === 'string' ? match.date : null,
+      docDate: typeof match?.date === 'string' && match.date.trim() ? match.date.trim() : null,
       matchedFile:
         typeof match?.evidence?.displayName === 'string' && match.evidence.displayName
           ? match.evidence.displayName
@@ -348,12 +361,13 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
           return {
             lineId: item.lineId as string,
             docNumber: typeof item.docNumber === 'string' ? item.docNumber : '',
-            ledgerDate: typeof item.ledgerDate === 'string' ? item.ledgerDate : '',
+            ledgerDate: typeof item.ledgerDate === 'string' ? item.ledgerDate.trim() : '',
             ledgerAmountMinor:
               typeof item.ledgerAmountMinor === 'number' ? item.ledgerAmountMinor : 0,
             docAmountMinor:
               typeof item.docAmountMinor === 'number' ? item.docAmountMinor : null,
-            docDate: typeof item.docDate === 'string' ? item.docDate : null,
+            docDate:
+              typeof item.docDate === 'string' && item.docDate.trim() ? item.docDate.trim() : null,
             matchedFile:
               typeof item.matchedFile === 'string' && item.matchedFile ? item.matchedFile : null,
             matchedPages,

@@ -564,4 +564,76 @@ describe('runSampleChecks', () => {
       "2 file(s) couldn't be read"
     );
   });
+
+  test("number match with amountMinor: null never passes -> overall review, status unverified, AMOUNT_UNREAD (auditor)", () => {
+    const meta = makeMeta("PBC-002");
+    const s11 = meta.sampleLines.find((l) => l.id === "S-11")!;
+    const files = [
+      fileFromLabel("S-11.pdf", {
+        docsOverride: [
+          {
+            pages: [1],
+            docNumber: s11.docNumber,
+            date: s11.date,
+            dateAmbiguous: false,
+            amountMinor: null,
+            counterparty: null,
+            unreadable: false,
+          },
+        ],
+      }),
+      fileFromLabel("S-12.pdf"),
+      fileFromLabel("S-13.pdf"),
+      fileFromLabel("S-14.pdf"),
+      fileFromLabel("S-15.pdf"),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe("review");
+    expect(out.overall).not.toBe("pass");
+    const linked = out.results.find((r) => r.check === "linked");
+    expect(linked?.verdict).toBe("review");
+    expect(out.lines.find((l) => l.lineId === "S-11")?.status).toBe("unverified");
+    const unreadReason = linked?.reasons.find((r) => r.code === "AMOUNT_UNREAD");
+    expect(unreadReason).toBeDefined();
+    expect(unreadReason?.audience).toBe("auditor");
+    expect(unreadReason?.lineId).toBe("S-11");
+    expect(unreadReason?.message).toBe(
+      `${s11.docNumber} matched S-11, but its amount couldn't be read. Check it against ${formatAmountMinor(s11.amountMinor)}.`
+    );
+  });
+
+  test("number match with amountMinor: null and unambiguous DATE_MISMATCH stays fail and mismatch", () => {
+    const meta = makeMeta("PBC-002");
+    const s11 = meta.sampleLines.find((l) => l.id === "S-11")!;
+    const files = [
+      fileFromLabel("S-11.pdf", {
+        docsOverride: [
+          {
+            pages: [1],
+            docNumber: s11.docNumber,
+            date: "2026-01-01",
+            dateAmbiguous: false,
+            amountMinor: null,
+            counterparty: null,
+            unreadable: false,
+          },
+        ],
+      }),
+      fileFromLabel("S-12.pdf"),
+      fileFromLabel("S-13.pdf"),
+      fileFromLabel("S-14.pdf"),
+      fileFromLabel("S-15.pdf"),
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked");
+    expect(linked?.verdict).toBe("fail");
+    expect(out.lines.find((l) => l.lineId === "S-11")?.status).toBe("mismatch");
+    expect(linked?.reasons.some((r) => r.code === "DATE_MISMATCH")).toBe(true);
+    expect(linked?.reasons.some((r) => r.code === "AMOUNT_UNREAD" && r.audience === "auditor")).toBe(true);
+  });
 });

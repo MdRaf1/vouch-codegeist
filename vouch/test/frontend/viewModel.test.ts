@@ -234,6 +234,47 @@ describe('toPortalView', () => {
     expect(view.checklist[0].label).toBe('Check date');
   });
 
+  test('maps unverified line status to "Received (auditor will check)" and hides auditor-only AMOUNT_UNREAD', () => {
+    const meta = makeMeta({ sampleLines: makeSampleLines(1), status: 'ready_manual' });
+    const run: CheckRun = {
+      id: 'run-unverified',
+      issueKey: 'VCH-10',
+      seq: 3,
+      trigger: 'upload',
+      at: '2026-12-10T04:00:00.000Z',
+      ruleVersion: 'sample-1',
+      files: [],
+      lines: [{ lineId: 'S-01', status: 'unverified' }],
+      results: [
+        {
+          check: 'linked',
+          verdict: 'review',
+          reasons: [
+            {
+              code: 'AMOUNT_UNREAD',
+              lineId: 'S-01',
+              message: "INV-1001 matched S-01, but its amount couldn't be read. Check it against 100.00.",
+              audience: 'auditor',
+            },
+          ],
+        },
+      ],
+      warnings: [],
+      overall: 'review',
+    };
+
+    const view = toPortalView(meta, [], run);
+    expect(view.checklist[0].status).toBe('unverified');
+    expect(view.checklist[0].label).toBe('Received (auditor will check)');
+    expect(view.warnings).toEqual([]);
+
+    const normalized = normalizePortalView({
+      checklist: [{ id: 'S-01', status: 'unverified' }],
+    });
+    expect(normalized.checklist[0].status).toBe('unverified');
+    expect(normalized.checklist[0].label).toBe('Received (auditor will check)');
+  });
+
   test('maps every VouchStatus to its exact label', () => {
     const expected: Record<VouchStatus, string> = {
       requested: 'Requested',
