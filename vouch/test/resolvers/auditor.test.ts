@@ -449,6 +449,39 @@ describe('auditor resolvers', () => {
     expect(setStatus).toHaveBeenCalledWith('VCH-1', 'Waiting for customer');
   });
 
+  test('sendBack on an accepted request clears snapshot and transitions status to needs_changes', async () => {
+    const acceptedMeta: RequestMeta = {
+      ...makeMeta('VCH-1', 'accepted'),
+      snapshot: {
+        runId: 'run-VCH-1-3',
+        seq: 3,
+        acceptedBy: 'auditor-42',
+        acceptedAt: '2026-12-10T10:00:00.000Z',
+        fileHashes: { 'att-1': 'sha-att-1' },
+      },
+    };
+    const { deps, requests, saveRequest, postCustomerComment } = makeDeps({
+      requests: { 'VCH-1': acceptedMeta },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      runs: { 'VCH-1': makeRun('VCH-1', 'pass') },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.sendBack({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { note: 'Found an issue after acceptance, please re-upload.' },
+    });
+
+    expect('error' in res).toBe(false);
+    expect(postCustomerComment).toHaveBeenCalledTimes(1);
+    expect(saveRequest).toHaveBeenCalledTimes(1);
+    const saved = requests.get('VCH-1');
+    expect(saved?.status).toBe('needs_changes');
+    expect(saved?.snapshot).toBeUndefined();
+    expect('snapshot' in (saved ?? {})).toBe(false);
+    expect('snapshot' in res && res.snapshot).toBeNull();
+  });
+
   test('recheck enqueues recheck for the context issue key', async () => {
     const { deps, enqueue } = makeDeps({
       requests: { 'VCH-1': makeMeta('VCH-1') },

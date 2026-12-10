@@ -214,8 +214,9 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         return { error: `Failed to post comment (${commentRes.status})` };
       }
 
+      const { snapshot: _prevSnapshot, ...rest } = meta;
       const updated: RequestMeta = {
-        ...meta,
+        ...rest,
         status: 'needs_changes',
         changedAfterSubmit: false,
       };
