@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Stack, Text, useProductContext } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { SpikeResult } from '../lib/store';
+import { normalizeResult } from './normalizeResult';
 
 const PortalPanel = () => {
   const context = useProductContext();
@@ -11,11 +12,10 @@ const PortalPanel = () => {
 
   useEffect(() => {
     let active = true;
-    invoke<SpikeResult | null>('getSpikeResult')
+    invoke<unknown>('getSpikeResult')
       .then((res) => {
         if (!active) return;
-        const data = res && typeof res === 'object' && 'body' in res ? res.body : res;
-        setResult(data ?? null);
+        setResult(normalizeResult(res));
       })
       .catch((err: unknown) => {
         if (active) {
@@ -26,6 +26,8 @@ const PortalPanel = () => {
       active = false;
     };
   }, []);
+
+  const files = result && Array.isArray(result.files) ? result.files : [];
 
   return (
     <Stack space="space.100">
@@ -39,10 +41,10 @@ const PortalPanel = () => {
       ) : (
         <>
           <Text>{`Vouch check · checked ${result.checkedAt}`}</Text>
-          {result.files.length === 0 ? (
+          {files.length === 0 ? (
             <Text>No PDF files checked yet.</Text>
           ) : (
-            result.files.map((file) => (
+            files.map((file) => (
               <Text key={file.id}>
                 {`${file.name} — ${file.pages} ${file.pages === 1 ? 'page' : 'pages'} · ${
                   file.scanned ? 'scanned' : 'readable text'
