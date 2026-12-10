@@ -28,10 +28,6 @@ export function resultKey(issueKey: string): string {
   return `result:${issueKey}`;
 }
 
-function sequenceKey(issueKey: string): string {
-  return `seq:${issueKey}`;
-}
-
 function capPageText(text: string): string {
   if (Buffer.byteLength(text, 'utf8') <= MAX_PAGE_BYTES) {
     return text;
@@ -43,7 +39,6 @@ export interface VouchStore {
   savePages(attachmentId: string, pages: string[]): Promise<void>;
   saveResult(result: SpikeResult): Promise<void>;
   loadResult(issueKey: string): Promise<SpikeResult | undefined>;
-  nextSequence(issueKey: string): Promise<number>;
 }
 
 export function createStore(client: KvsLike): VouchStore {
@@ -61,13 +56,6 @@ export function createStore(client: KvsLike): VouchStore {
     async loadResult(issueKey: string): Promise<SpikeResult | undefined> {
       return client.get<SpikeResult>(resultKey(issueKey));
     },
-
-    async nextSequence(issueKey: string): Promise<number> {
-      const current = (await client.get<number>(sequenceKey(issueKey))) ?? 0;
-      const next = current + 1;
-      await client.set(sequenceKey(issueKey), next);
-      return next;
-    },
   };
 }
 
@@ -76,4 +64,3 @@ const defaultStore = createStore(kvs);
 export const savePages = defaultStore.savePages;
 export const saveResult = defaultStore.saveResult;
 export const loadResult = defaultStore.loadResult;
-export const nextSequence = defaultStore.nextSequence;

@@ -26,10 +26,8 @@ function makeMemoryKvs(): KvsLike & { data: Map<string, unknown> } {
 
 test('onUpload ignores other projects and self-generated events', async () => {
   const pushed: unknown[] = [];
-  const store = createStore(makeMemoryKvs());
   const deps = {
     projectKey: 'VCH',
-    store,
     pushJob: async (job: unknown) => {
       pushed.push(job);
     },
@@ -50,7 +48,6 @@ test('onUpload ignores other projects and self-generated events', async () => {
 
 test('onUpload resolves issueId on attachment event and enqueues job for VCH', async () => {
   const pushed: unknown[] = [];
-  const store = createStore(makeMemoryKvs());
 
   await handleUploadEvent(
     {
@@ -59,7 +56,6 @@ test('onUpload resolves issueId on attachment event and enqueues job for VCH', a
     },
     {
       projectKey: 'VCH',
-      store,
       pushJob: async (job: unknown) => {
         pushed.push(job);
       },
@@ -70,7 +66,7 @@ test('onUpload resolves issueId on attachment event and enqueues job for VCH', a
   expect(pushed).toEqual([
     {
       issueKey: 'VCH-1',
-      sequence: 1,
+      sequence: expect.any(Number),
       eventType: 'avi:jira:created:attachment',
     },
   ]);

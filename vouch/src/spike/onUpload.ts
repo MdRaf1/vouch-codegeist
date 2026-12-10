@@ -1,7 +1,6 @@
 import { Queue } from '@forge/events';
 import { shouldHandle } from '../lib/events';
 import { getIssueKeyById } from '../lib/jsm';
-import { nextSequence, type VouchStore } from '../lib/store';
 
 export const PROJECT_KEY = 'VCH';
 export const QUEUE_KEY = 'vouch-checks';
@@ -28,7 +27,6 @@ export type CheckJobBody = {
 
 export interface OnUploadDeps {
   projectKey: string;
-  store: Pick<VouchStore, 'nextSequence'>;
   pushJob: (body: CheckJobBody) => Promise<void>;
   getIssueKeyById: (issueId: string) => Promise<string | undefined>;
 }
@@ -63,7 +61,7 @@ export async function handleUploadEvent(
   }
 
   const resolvedKey = issueKey as string;
-  const sequence = await deps.store.nextSequence(resolvedKey);
+  const sequence = Date.now();
   await deps.pushJob({
     issueKey: resolvedKey,
     sequence,
@@ -81,7 +79,6 @@ const queue = new Queue<CheckJobBody>({ key: QUEUE_KEY });
 export async function handler(event: UploadTriggerEvent): Promise<void> {
   await handleUploadEvent(event, {
     projectKey: PROJECT_KEY,
-    store: { nextSequence },
     getIssueKeyById,
     pushJob: async (body) => {
       await queue.push({

@@ -60,12 +60,3 @@ test('saves and loads SpikeResult under result:{issueKey}', async () => {
   expect(resultKey('VCH-1')).toBe('result:VCH-1');
   expect(await store.loadResult('VCH-1')).toEqual(result);
 });
-
-test('increments sequence per issue', async () => {
-  const mem = makeMemoryKvs();
-  const store = createStore(mem);
-
-  expect(await store.nextSequence('VCH-1')).toBe(1);
-  expect(await store.nextSequence('VCH-1')).toBe(2);
-  expect(await store.nextSequence('VCH-2')).toBe(1);
-});

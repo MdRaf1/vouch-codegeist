@@ -1,0 +1,132 @@
+import { kvs } from '@forge/kvs';
+import type { CheckRun, FileRecord, RequestMeta, Settings } from '../domain/types';
+import {
+  REQUESTS_INDEX_KEY,
+  SETTINGS_KEY,
+  fileKey,
+  filesIndexKey,
+  latestRunKey,
+  pageKey,
+  requestKey,
+  runKey,
+} from './keys';
+
+export const MAX_PAGE_BYTES = 200 * 1024;
+
+export interface KvsLike {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+}
+
+function capPageText(text: string): string {
+  if (Buffer.byteLength(text, 'utf8') <= MAX_PAGE_BYTES) {
+    return text;
+  }
+  return Buffer.from(text, 'utf8').subarray(0, MAX_PAGE_BYTES).toString('utf8');
+}
+
+export interface VouchRepo {
+  getSettings(): Promise<Settings | null>;
+  saveSettings(settings: Settings): Promise<void>;
+  getRequest(issueKey: string): Promise<RequestMeta | null>;
+  saveRequest(meta: RequestMeta): Promise<void>;
+  listRequests(): Promise<RequestMeta[]>;
+  listFiles(issueKey: string): Promise<FileRecord[]>;
+  saveFile(file: FileRecord): Promise<void>;
+  savePages(attachmentId: string, pages: string[]): Promise<void>;
+  getLatestRun(issueKey: string): Promise<CheckRun | null>;
+  saveRun(run: CheckRun): Promise<'saved' | 'stale'>;
+}
+
+export function createRepo(client: KvsLike): VouchRepo {
+  return {
+    async getSettings(): Promise<Settings | null> {
+      const value = await client.get<Settings>(SETTINGS_KEY);
+      return value ?? null;
+    },
+
+    async saveSettings(settings: Settings): Promise<void> {
+      await client.set(SETTINGS_KEY, settings);
+    },
+
+    async getRequest(issueKey: string): Promise<RequestMeta | null> {
+      const value = await client.get<RequestMeta>(requestKey(issueKey));
+      return value ?? null;
+    },
+
+    async saveRequest(meta: RequestMeta): Promise<void> {
+      await client.set(requestKey(meta.issueKey), meta);
+      const index = (await client.get<string[]>(REQUESTS_INDEX_KEY)) ?? [];
+      if (!index.includes(meta.issueKey)) {
+        await client.set(REQUESTS_INDEX_KEY, [...index, meta.issueKey]);
+      }
+    },
+
+    async listRequests(): Promise<RequestMeta[]> {
+      const keys = (await client.get<string[]>(REQUESTS_INDEX_KEY)) ?? [];
+      const results: RequestMeta[] = [];
+      for (const issueKey of keys) {
+        const meta = await client.get<RequestMeta>(requestKey(issueKey));
+        if (meta) {
+          results.push(meta);
+        }
+      }
+      return results;
+    },
+
+    async listFiles(issueKey: string): Promise<FileRecord[]> {
+      const ids = (await client.get<string[]>(filesIndexKey(issueKey))) ?? [];
+      const files: FileRecord[] = [];
+      for (const attachmentId of ids) {
+        const record = await client.get<FileRecord>(fileKey(attachmentId));
+        if (record) {
+          files.push(record);
+        }
+      }
+      return files;
+    },
+
+    async saveFile(file: FileRecord): Promise<void> {
+      await client.set(fileKey(file.attachmentId), file);
+      const idxKey = filesIndexKey(file.issueKey);
+      const ids = (await client.get<string[]>(idxKey)) ?? [];
+      if (!ids.includes(file.attachmentId)) {
+        await client.set(idxKey, [...ids, file.attachmentId]);
+      }
+    },
+
+    async savePages(attachmentId: string, pages: string[]): Promise<void> {
+      for (let i = 0; i < pages.length; i += 1) {
+        await client.set(pageKey(attachmentId, i + 1), capPageText(pages[i]));
+      }
+    },
+
+    async getLatestRun(issueKey: string): Promise<CheckRun | null> {
+      const value = await client.get<CheckRun>(latestRunKey(issueKey));
+      return value ?? null;
+    },
+
+    async saveRun(run: CheckRun): Promise<'saved' | 'stale'> {
+      const latest = await client.get<CheckRun>(latestRunKey(run.issueKey));
+      if (latest && run.seq < latest.seq) {
+        return 'stale';
+      }
+      await client.set(runKey(run.issueKey, run.seq), run);
+      await client.set(latestRunKey(run.issueKey), run);
+      return 'saved';
+    },
+  };
+}
+
+const defaultRepo = createRepo(kvs);
+
+export const getSettings = defaultRepo.getSettings;
+export const saveSettings = defaultRepo.saveSettings;
+export const getRequest = defaultRepo.getRequest;
+export const saveRequest = defaultRepo.saveRequest;
+export const listRequests = defaultRepo.listRequests;
+export const listFiles = defaultRepo.listFiles;
+export const saveFile = defaultRepo.saveFile;
+export const savePages = defaultRepo.savePages;
+export const getLatestRun = defaultRepo.getLatestRun;
+export const saveRun = defaultRepo.saveRun;

@@ -1,0 +1,126 @@
+export type RequestKind = 'sample' | 'schedule' | 'document';
+export type VouchStatus =
+  | 'requested'
+  | 'submitted'
+  | 'needs_changes'
+  | 'ready_review'
+  | 'ready_manual'
+  | 'accepted';
+export type Verdict = 'pass' | 'fail' | 'review';
+export type DateOrder = 'DMY' | 'MDY';
+
+export interface Settings {
+  projectKey: string;
+  serviceDeskId: string;
+  requestTypeId: string;
+  entityName: string;
+  periodStart: string;
+  periodEnd: string;
+  currency: string;
+  amountToleranceMinor: number;
+  dateOrder: DateOrder;
+  statusMap: Partial<Record<VouchStatus, string>>; // Vouch status -> target Jira status name
+}
+
+export interface SampleLine {
+  id: string;
+  docNumber: string;
+  date: string;
+  amountMinor: number;
+  counterparty?: string;
+}
+
+export interface RequestMeta {
+  issueKey: string;
+  ref: string;
+  area: string;
+  kind: RequestKind;
+  title: string;
+  sampleLines: SampleLine[];
+  status: VouchStatus;
+  snapshot?: Snapshot;
+  lastPostedFingerprint?: string;
+}
+
+export interface ExtractedDoc {
+  pages: number[];
+  docNumber: string | null;
+  date: string | null;
+  dateAmbiguous: boolean;
+  amountMinor: number | null;
+  counterparty: string | null;
+  unreadable: boolean;
+}
+
+export type FileState = 'active' | 'withdrawn' | 'deleted';
+
+export interface FileRecord {
+  attachmentId: string;
+  issueKey: string;
+  displayName: string;
+  sha256: string;
+  mime: string;
+  size: number;
+  state: FileState;
+  uploadedAt: string;
+  parse?: {
+    pageCount: number;
+    scannedPages: number[];
+    docs: ExtractedDoc[];
+    error?: string;
+    parsedAt: string;
+  };
+}
+
+export interface Evidence {
+  attachmentId: string;
+  displayName: string;
+  pages?: number[];
+}
+
+export interface Reason {
+  code: string;
+  message: string;
+  lineId?: string;
+  evidence?: Evidence[];
+  audience: 'client' | 'auditor' | 'both';
+}
+
+export interface CheckResult {
+  check: 'linked' | 'complete';
+  verdict: Verdict;
+  reasons: Reason[];
+}
+
+export interface LineMatch {
+  lineId: string;
+  status: 'matched' | 'mismatch' | 'missing' | 'unknown';
+  evidence?: Evidence;
+  docNumber?: string | null;
+  amountMinor?: number | null;
+  date?: string | null;
+}
+
+export type Trigger = 'upload' | 'submit' | 'withdraw' | 'recheck';
+
+export interface CheckRun {
+  id: string;
+  issueKey: string;
+  seq: number;
+  trigger: Trigger;
+  at: string;
+  ruleVersion: string;
+  files: { attachmentId: string; sha256: string; state: FileState }[];
+  lines: LineMatch[];
+  results: CheckResult[];
+  warnings: Reason[];
+  overall: Verdict;
+}
+
+export interface Snapshot {
+  runId: string;
+  seq: number;
+  acceptedBy: string;
+  acceptedAt: string;
+  fileHashes: Record<string, string>;
+}
