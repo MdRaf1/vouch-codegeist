@@ -1,8 +1,6 @@
 import Resolver from '@forge/resolver';
+import type { SpikeResult } from '../frontend/normalizeResult';
 import { getSetup, loadDemoEngagement, saveSetup, type SetupInput } from '../lib/demo';
-import { extractPdfPages } from '../lib/pdf';
-import { loadResult, type SpikeResult } from '../lib/store';
-import { FIXTURE_INVOICE_BASE64 } from '../spike/fixtureInvoice';
 
 const resolver = new Resolver();
 
@@ -14,15 +12,9 @@ function readOptionalString(payload: unknown, key: string): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-resolver.define('parseFixture', async () => {
-  const bytes = new Uint8Array(Buffer.from(FIXTURE_INVOICE_BASE64, 'base64'));
-  const pages = await extractPdfPages(bytes);
-  return { pages: pages.length };
-});
-
 export async function getSpikeResult(
   req: { context?: { extension?: { request?: { key?: unknown } } } },
-  load: (issueKey: string) => Promise<SpikeResult | undefined> = loadResult
+  load: (issueKey: string) => Promise<SpikeResult | undefined> = async () => undefined
 ): Promise<SpikeResult | null> {
   const issueKey = req.context?.extension?.request?.key;
   if (typeof issueKey !== 'string' || !issueKey) {

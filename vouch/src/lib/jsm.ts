@@ -27,7 +27,12 @@ export type JiraRequestInit = {
 
 export type JiraFetch = (path: string, init?: JiraRequestInit) => Promise<JiraResponse>;
 
-type RouteRequester = (target: Route, init?: JiraRequestInit) => Promise<JiraResponse>;
+export type RouteRequester = (target: Route, init?: JiraRequestInit) => Promise<JiraResponse>;
+
+export interface PostCommentOptions {
+  asUser?: boolean;
+  requestJira?: RouteRequester;
+}
 
 const MAX_RETRIES = 3;
 
@@ -52,19 +57,6 @@ async function requestWithRetry(
   throw new Error('Unreachable retry state');
 }
 
-function buildAdfComment(text: string) {
-  return {
-    type: 'doc',
-    version: 1,
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text }],
-      },
-    ],
-  };
-}
-
 export interface JsmClient {
   getIssueKeyById(issueId: string): Promise<string | undefined>;
   listAttachments(issueKey: string): Promise<JiraAttachment[]>;
@@ -72,12 +64,15 @@ export interface JsmClient {
   postCustomerComment(
     issueKey: string,
     text: string,
-    commentRoute: 'servicedesk' | 'property'
+    opts?: PostCommentOptions
   ): Promise<{ ok: boolean; status: number }>;
-  setStatus(issueKey: string, statusName: string): Promise<void>;
+  setStatus(issueKey: string, targetStatusName: string): Promise<'done' | 'no-match'>;
 }
 
-function createClientFromRequester(requester: RouteRequester): JsmClient {
+function createClientFromRequester(
+  requester: RouteRequester,
+  userRequester: RouteRequester = requester
+): JsmClient {
   return {
     async getIssueKeyById(issueId: string): Promise<string | undefined> {
       const res = await requestWithRetry(
@@ -140,30 +135,12 @@ function createClientFromRequester(requester: RouteRequester): JsmClient {
     async postCustomerComment(
       issueKey: string,
       text: string,
-      commentRoute: 'servicedesk' | 'property'
+      opts?: PostCommentOptions
     ): Promise<{ ok: boolean; status: number }> {
-      if (commentRoute === 'servicedesk') {
-        const res = await requestWithRetry(
-          requester,
-          route`/rest/servicedeskapi/request/${issueKey}/comment`,
-          {
-            method: 'POST',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              body: text,
-              public: true,
-            }),
-          }
-        );
-        return { ok: res.ok, status: res.status };
-      }
-
+      const activeRequester = opts?.requestJira ?? (opts?.asUser ? userRequester : requester);
       const res = await requestWithRetry(
-        requester,
-        route`/rest/api/3/issue/${issueKey}/comment`,
+        activeRequester,
+        route`/rest/servicedeskapi/request/${issueKey}/comment`,
         {
           method: 'POST',
           headers: {
@@ -171,20 +148,15 @@ function createClientFromRequester(requester: RouteRequester): JsmClient {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            body: buildAdfComment(text),
-            properties: [
-              {
-                key: 'sd.public.comment',
-                value: { internal: false },
-              },
-            ],
+            body: text,
+            public: true,
           }),
         }
       );
       return { ok: res.ok, status: res.status };
     },
 
-    async setStatus(issueKey: string, statusName: string): Promise<void> {
+    async setStatus(issueKey: string, targetStatusName: string): Promise<'done' | 'no-match'> {
       const listRes = await requestWithRetry(
         requester,
         route`/rest/api/3/issue/${issueKey}/transitions`
@@ -198,17 +170,17 @@ function createClientFromRequester(requester: RouteRequester): JsmClient {
         transitions?: Array<{ id: string; name: string; to?: { name?: string } }>;
       };
       const transitions = data.transitions ?? [];
-      const target = statusName.toLowerCase();
+      const target = targetStatusName.toLowerCase();
       const match = transitions.find(
         (t) =>
           t.to?.name?.toLowerCase() === target || t.name.toLowerCase() === target
       );
       if (!match) {
         console.warn(
-          `[jsm] setStatus(${issueKey}, "${statusName}"): no matching transition. Available target statuses:`,
+          `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match. Available target statuses:`,
           transitions.map((t) => t.to?.name ?? t.name)
         );
-        return;
+        return 'no-match';
       }
 
       const postRes = await requestWithRetry(
@@ -228,16 +200,22 @@ function createClientFromRequester(requester: RouteRequester): JsmClient {
           `setStatus(${issueKey}) transition ${match.id} failed: ${postRes.status} ${await postRes.text()}`
         );
       }
+      return 'done';
     },
   };
 }
 
-export function createJsmClient(fetchJira: JiraFetch): JsmClient {
-  return createClientFromRequester((target, init) => fetchJira(target.value, init));
+export function createJsmClient(fetchJira: JiraFetch, fetchJiraAsUser?: JiraFetch): JsmClient {
+  const appReq: RouteRequester = (target, init) => fetchJira(target.value, init);
+  const userReq: RouteRequester = fetchJiraAsUser
+    ? (target, init) => fetchJiraAsUser(target.value, init)
+    : appReq;
+  return createClientFromRequester(appReq, userReq);
 }
 
-const defaultClient = createClientFromRequester((target, init) =>
-  api.asApp().requestJira(target, init)
+const defaultClient = createClientFromRequester(
+  (target, init) => api.asApp().requestJira(target, init),
+  (target, init) => api.asUser().requestJira(target, init)
 );
 
 export const getIssueKeyById = defaultClient.getIssueKeyById;

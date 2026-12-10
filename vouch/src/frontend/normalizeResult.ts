@@ -1,4 +1,15 @@
-import type { SpikeResult } from '../lib/store';
+export type SpikeFileResult = {
+  id: string;
+  name: string;
+  pages: number;
+  scanned: boolean;
+};
+
+export type SpikeResult = {
+  issueKey: string;
+  files: SpikeFileResult[];
+  checkedAt: string;
+};
 
 export function normalizeResult(raw: unknown): SpikeResult | null {
   const candidate =

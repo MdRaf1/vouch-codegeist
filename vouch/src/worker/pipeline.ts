@@ -1,0 +1,349 @@
+import { createHash } from 'node:crypto';
+import { RULE_VERSION, runSampleChecks } from '../domain/checks';
+import { extractDocs } from '../domain/extract';
+import { stripJiraDuplicateSuffix } from '../domain/parse';
+import type {
+  CheckRun,
+  FileRecord,
+  RequestMeta,
+  Settings,
+  Trigger,
+  VouchStatus,
+} from '../domain/types';
+import type { JiraAttachment } from '../lib/jsm';
+import { extractPdfPages as defaultExtractPdfPages, looksScanned } from '../lib/pdf';
+import type { VouchRepo } from '../store/repo';
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+const DEFAULT_SETTINGS: Settings = {
+  projectKey: 'VCH',
+  serviceDeskId: '',
+  requestTypeId: '',
+  entityName: '',
+  periodStart: '',
+  periodEnd: '',
+  currency: 'USD',
+  amountToleranceMinor: 0,
+  dateOrder: 'DMY',
+  statusMap: {},
+};
+
+export type CheckJob = {
+  issueKey: string;
+  seq: number;
+  trigger: Trigger;
+}
+
+export interface PipelineDeps {
+  repo: Pick<
+    VouchRepo,
+    'getSettings' | 'getRequest' | 'saveRequest' | 'listFiles' | 'saveFile' | 'savePages' | 'saveRun'
+  >;
+  listAttachments: (issueKey: string) => Promise<JiraAttachment[]>;
+  downloadAttachment: (id: string) => Promise<Uint8Array>;
+  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'no-match'>;
+  postCustomerComment: (
+    issueKey: string,
+    text: string
+  ) => Promise<{ ok: boolean; status: number }>;
+  extractPdfPages?: (bytes: Uint8Array) => Promise<string[]>;
+  now?: () => string;
+}
+
+function sha256Hex(data: Uint8Array | string): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function isPdfAttachment(filename: string, mimeType: string): boolean {
+  return (
+    mimeType.toLowerCase() === 'application/pdf' ||
+    filename.toLowerCase().endsWith('.pdf')
+  );
+}
+
+export function fingerprint(run: CheckRun): string {
+  const hashes = run.files
+    .filter((f) => f.state === 'active')
+    .map((f) => f.sha256)
+    .sort();
+  const codes = run.results
+    .flatMap((r) => r.reasons.map((reason) => reason.code))
+    .sort();
+  return sha256Hex(JSON.stringify({ hashes, codes, overall: run.overall }));
+}
+
+export function formatSubmitComment(run: CheckRun): string {
+  if (run.overall === 'pass') {
+    return 'Submitted. All checks passed. The auditor will review your files.';
+  }
+  if (run.overall === 'review') {
+    return 'Submitted. Some items need a manual check by the auditor.';
+  }
+  const reasons = run.results
+    .flatMap((r) => r.reasons)
+    .filter((r) => r.audience === 'client' || r.audience === 'both');
+  return (
+    `We checked your files and found ${reasons.length} thing(s) to fix:\n` +
+    reasons.map((r, i) => `${i + 1}. ${r.message}`).join('\n')
+  );
+}
+
+function hashesDifferFromSnapshot(
+  activeFiles: FileRecord[],
+  snapshotHashes: Record<string, string>
+): boolean {
+  const currentKeys = activeFiles.map((f) => f.attachmentId);
+  const snapKeys = Object.keys(snapshotHashes);
+  if (currentKeys.length !== snapKeys.length) {
+    return true;
+  }
+  for (const file of activeFiles) {
+    if (snapshotHashes[file.attachmentId] !== file.sha256) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function trySetStatus(
+  setStatusFn: PipelineDeps['setStatus'],
+  issueKey: string,
+  targetStatus: string | undefined
+): Promise<void> {
+  if (!targetStatus) return;
+  try {
+    const res = await setStatusFn(issueKey, targetStatus);
+    if (res === 'no-match') {
+      console.warn(`[worker] setStatus(${issueKey}, "${targetStatus}"): no-match`);
+    }
+  } catch (err) {
+    console.error(`[worker] setStatus(${issueKey}, "${targetStatus}") failed:`, err);
+  }
+}
+
+export async function processJob(
+  job: CheckJob,
+  deps: PipelineDeps
+): Promise<'saved' | 'stale' | 'ignored'> {
+  const now = deps.now ?? (() => new Date().toISOString());
+  const extractPages = deps.extractPdfPages ?? defaultExtractPdfPages;
+
+  const meta = await deps.repo.getRequest(job.issueKey);
+  if (!meta) {
+    return 'ignored';
+  }
+
+  const settings = (await deps.repo.getSettings()) ?? DEFAULT_SETTINGS;
+  const jiraAttachments = await deps.listAttachments(job.issueKey);
+  const existingFiles = await deps.repo.listFiles(job.issueKey);
+
+  const existingById = new Map<string, FileRecord>(
+    existingFiles.map((f) => [f.attachmentId, f])
+  );
+  const jiraIds = new Set(jiraAttachments.map((a) => a.id));
+
+  // Build sha256 parse cache from already-parsed records on this issue.
+  const parseCacheByHash = new Map<string, NonNullable<FileRecord['parse']>>();
+  for (const file of existingFiles) {
+    if (file.sha256 && file.parse && !file.parse.error) {
+      parseCacheByHash.set(file.sha256, file.parse);
+    }
+  }
+
+  // Mark records whose attachment no longer exists in Jira as deleted.
+  const updatedFiles: FileRecord[] = [];
+  for (const existing of existingFiles) {
+    if (!jiraIds.has(existing.attachmentId)) {
+      if (existing.state !== 'deleted') {
+        const deletedRecord: FileRecord = { ...existing, state: 'deleted' };
+        await deps.repo.saveFile(deletedRecord);
+        updatedFiles.push(deletedRecord);
+      } else {
+        updatedFiles.push(existing);
+      }
+    }
+  }
+
+  // Sync current Jira attachments and parse any active unparsed files.
+  for (const att of jiraAttachments) {
+    let record = existingById.get(att.id);
+    let dirty = false;
+
+    if (!record) {
+      record = {
+        attachmentId: att.id,
+        issueKey: job.issueKey,
+        displayName: stripJiraDuplicateSuffix(att.filename),
+        sha256: '',
+        mime: att.mimeType,
+        size: att.size,
+        state: 'active',
+        uploadedAt: now(),
+      };
+      dirty = true;
+    }
+
+    if (record.state === 'active' && !record.parse) {
+      if (record.size > MAX_FILE_BYTES) {
+        record = {
+          ...record,
+          parse: {
+            pageCount: 0,
+            scannedPages: [],
+            docs: [],
+            error: 'too large',
+            parsedAt: now(),
+          },
+        };
+        dirty = true;
+      } else if (!isPdfAttachment(att.filename, att.mimeType)) {
+        record = {
+          ...record,
+          parse: {
+            pageCount: 0,
+            scannedPages: [],
+            docs: [],
+            error: 'unsupported type',
+            parsedAt: now(),
+          },
+        };
+        dirty = true;
+      } else {
+        const bytes = await deps.downloadAttachment(att.id);
+        const hash = sha256Hex(bytes);
+        const cachedParse = parseCacheByHash.get(hash);
+
+        if (cachedParse) {
+          record = {
+            ...record,
+            sha256: hash,
+            parse: {
+              ...cachedParse,
+              parsedAt: now(),
+            },
+          };
+          dirty = true;
+        } else {
+          try {
+            const pages = await extractPages(bytes);
+            const scannedPages: number[] = [];
+            for (let i = 0; i < pages.length; i += 1) {
+              if (looksScanned(pages[i])) {
+                scannedPages.push(i + 1);
+              }
+            }
+            const docs = extractDocs(pages, scannedPages, settings.dateOrder);
+            await deps.repo.savePages(att.id, pages);
+            const parsed: NonNullable<FileRecord['parse']> = {
+              pageCount: pages.length,
+              scannedPages,
+              docs,
+              parsedAt: now(),
+            };
+            parseCacheByHash.set(hash, parsed);
+            record = {
+              ...record,
+              sha256: hash,
+              parse: parsed,
+            };
+          } catch (err) {
+            record = {
+              ...record,
+              sha256: hash,
+              parse: {
+                pageCount: 0,
+                scannedPages: [],
+                docs: [],
+                error: err instanceof Error ? err.message : 'parse failed',
+                parsedAt: now(),
+              },
+            };
+          }
+          dirty = true;
+        }
+      }
+    }
+
+    if (dirty) {
+      await deps.repo.saveFile(record);
+    }
+    updatedFiles.push(record);
+  }
+
+  const { lines, results, warnings, overall } = runSampleChecks(meta, updatedFiles, settings);
+
+  const run: CheckRun = {
+    id: `${job.issueKey}:${job.seq}`,
+    issueKey: job.issueKey,
+    seq: job.seq,
+    trigger: job.trigger,
+    at: now(),
+    ruleVersion: RULE_VERSION,
+    files: updatedFiles.map((f) => ({
+      attachmentId: f.attachmentId,
+      sha256: f.sha256,
+      state: f.state,
+    })),
+    lines,
+    results,
+    warnings,
+    overall,
+  };
+
+  const saveOutcome = await deps.repo.saveRun(run);
+  if (saveOutcome === 'stale') {
+    return 'stale';
+  }
+
+  if (job.trigger === 'submit') {
+    const nextStatus: VouchStatus =
+      run.overall === 'pass'
+        ? 'ready_review'
+        : run.overall === 'review'
+          ? 'ready_manual'
+          : 'needs_changes';
+
+    const fp = fingerprint(run);
+    const shouldPost = fp !== meta.lastPostedFingerprint;
+
+    let updatedMeta: RequestMeta = {
+      ...meta,
+      status: nextStatus,
+    };
+
+    if (shouldPost) {
+      const commentRes = await deps.postCustomerComment(job.issueKey, formatSubmitComment(run));
+      if (commentRes.ok) {
+        updatedMeta = {
+          ...updatedMeta,
+          lastPostedFingerprint: fp,
+        };
+      }
+    }
+
+    await deps.repo.saveRequest(updatedMeta);
+    await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
+    return 'saved';
+  }
+
+  // Trigger is upload / withdraw / recheck:
+  // Reopen only if already accepted and active file hashes differ from snapshot.
+  if (meta.status === 'accepted' && meta.snapshot) {
+    const activeFiles = updatedFiles.filter((f) => f.state === 'active');
+    if (hashesDifferFromSnapshot(activeFiles, meta.snapshot.fileHashes)) {
+      const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
+      await deps.repo.saveRequest({
+        ...meta,
+        status: nextStatus,
+      });
+      await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
+      await deps.postCustomerComment(
+        job.issueKey,
+        'New files arrived after acceptance. The auditor will review again.'
+      );
+    }
+  }
+
+  return 'saved';
+}

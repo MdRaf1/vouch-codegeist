@@ -37,12 +37,3 @@ test('looksScanned counts only 2+ char alphanumeric tokens with threshold 30', (
   expect(looksScanned(`${twentyNine} ${singleCharsAndPunct}`)).toBe(true);
   expect(looksScanned(thirty)).toBe(false);
 });
-
-test('parses base64 spike invoice fixture', async () => {
-  const { FIXTURE_INVOICE_BASE64 } = await import('../src/spike/fixtureInvoice');
-  const bytes = new Uint8Array(Buffer.from(FIXTURE_INVOICE_BASE64, 'base64'));
-  const pages = await extractPdfPages(bytes);
-  expect(pages).toHaveLength(2);
-  expect(pages[0]).toContain('INV-1001');
-  expect(pages[1]).toContain('12,500.00');
-});

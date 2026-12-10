@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { getSpikeResult } from '../src/resolvers/index';
 import { normalizeResult } from '../src/frontend/normalizeResult';
-import type { SpikeResult } from '../src/lib/store';
+import type { SpikeResult } from '../src/frontend/normalizeResult';
 
 test('getSpikeResult returns null when nothing is stored for the issue', async () => {
   const result = await getSpikeResult(

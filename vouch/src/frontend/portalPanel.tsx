@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Stack, Text, useProductContext } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import type { SpikeResult } from '../lib/store';
+import type { SpikeResult } from './normalizeResult';
 import { normalizeResult } from './normalizeResult';
 
 const PortalPanel = () => {

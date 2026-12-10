@@ -59,9 +59,9 @@ modules:
     - key: resolver
       handler: index.handler
     - key: on-upload
-      handler: spike/onUpload.handler
+      handler: worker/onEvent.handler
     - key: check-worker
-      handler: spike/checkWorker.handler
+      handler: worker/handler.handler
       timeoutSeconds: 900
     - key: get-request-summary-fn
       handler: rovo/actions.getRequestSummary

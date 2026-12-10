@@ -1,5 +1,6 @@
 import api, { route } from '@forge/api';
-import { loadResult, type SpikeResult } from '../lib/store';
+import type { FileRecord } from '../domain/types';
+import { listFiles } from '../store/repo';
 
 export type RequestSummaryResult =
   | { issueKey: string; files: number; pages: number }
@@ -7,7 +8,7 @@ export type RequestSummaryResult =
 
 export interface RovoActionDeps {
   requestJiraAsUser: (issueKey: string) => Promise<{ status: number }>;
-  loadResult: (issueKey: string) => Promise<SpikeResult | undefined>;
+  listFiles: (issueKey: string) => Promise<FileRecord[]>;
 }
 
 const NOT_FOUND_ERROR: RequestSummaryResult = { error: 'not found or no access' };
@@ -26,13 +27,13 @@ export async function handleGetRequestSummary(
     return NOT_FOUND_ERROR;
   }
 
-  const stored = await deps.loadResult(issueKey);
-  const files = stored && Array.isArray(stored.files) ? stored.files : [];
-  const pages = files.reduce((sum, file) => sum + file.pages, 0);
+  const allFiles = await deps.listFiles(issueKey);
+  const activeFiles = allFiles.filter((f) => f.state === 'active');
+  const pages = activeFiles.reduce((sum, file) => sum + (file.parse?.pageCount ?? 0), 0);
 
   return {
     issueKey,
-    files: files.length,
+    files: activeFiles.length,
     pages,
   };
 }
@@ -43,6 +44,6 @@ export async function getRequestSummary(
   return handleGetRequestSummary(payload, {
     requestJiraAsUser: (issueKey) =>
       api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary`),
-    loadResult,
+    listFiles,
   });
 }

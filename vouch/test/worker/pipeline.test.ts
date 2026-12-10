@@ -1,0 +1,443 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test, vi } from 'vitest';
+import type { RequestMeta, Settings } from '../../src/domain/types';
+import type { JiraAttachment } from '../../src/lib/jsm';
+import { createRepo, type KvsLike } from '../../src/store/repo';
+import { handleJiraEvent } from '../../src/worker/onEvent';
+import { fingerprint, processJob, type PipelineDeps } from '../../src/worker/pipeline';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function readGenFixture(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(resolve(__dirname, '..', 'fixtures', 'gen', name)));
+}
+
+const p01Bytes = readGenFixture('P-01.pdf'); // BILL-2026-101, 2026-03-19, 575000
+const p02Bytes = readGenFixture('P-02.pdf'); // BILL-2026-102, 2026-05-12, 1380000
+const scanBytes = readGenFixture('scan-watermark.pdf');
+
+function makeMemoryKvs(): KvsLike & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    async get<T>(key: string): Promise<T | undefined> {
+      return data.get(key) as T | undefined;
+    },
+    async set(key: string, value: unknown): Promise<void> {
+      data.set(key, value);
+    },
+  };
+}
+
+function makeSettings(overrides: Partial<Settings> = {}): Settings {
+  return {
+    projectKey: 'VCH',
+    serviceDeskId: '1',
+    requestTypeId: '10',
+    entityName: 'Acme Corp',
+    periodStart: '2026-01-01',
+    periodEnd: '2026-12-31',
+    currency: 'USD',
+    amountToleranceMinor: 0,
+    dateOrder: 'DMY',
+    statusMap: {
+      needs_changes: 'Waiting for customer',
+      ready_manual: 'In Review',
+      ready_review: 'In Review',
+      accepted: 'Done',
+    },
+    ...overrides,
+  };
+}
+
+function makeRequestMeta(overrides: Partial<RequestMeta> = {}): RequestMeta {
+  return {
+    issueKey: 'VCH-1',
+    ref: 'AP-01',
+    area: 'Purchases',
+    kind: 'sample',
+    title: 'Purchases sample',
+    sampleLines: [
+      { id: 'P-01', docNumber: 'BILL-2026-101', date: '2026-03-19', amountMinor: 575000 },
+      { id: 'P-02', docNumber: 'BILL-2026-102', date: '2026-05-12', amountMinor: 1380000 },
+    ],
+    status: 'requested',
+    ...overrides,
+  };
+}
+
+interface Harness {
+  mem: ReturnType<typeof makeMemoryKvs>;
+  repo: ReturnType<typeof createRepo>;
+  attachments: JiraAttachment[];
+  bytesById: Map<string, Uint8Array>;
+  downloads: string[];
+  comments: { issueKey: string; text: string }[];
+  statusCalls: { issueKey: string; statusName: string }[];
+  setStatusResult: 'done' | 'no-match';
+  deps: PipelineDeps;
+}
+
+async function createHarness(opts: {
+  meta?: RequestMeta | null;
+  settings?: Settings;
+  attachments?: JiraAttachment[];
+  bytesById?: Record<string, Uint8Array>;
+  setStatusResult?: 'done' | 'no-match';
+} = {}): Promise<Harness> {
+  const mem = makeMemoryKvs();
+  const repo = createRepo(mem);
+  await repo.saveSettings(opts.settings ?? makeSettings());
+  if (opts.meta !== null) {
+    await repo.saveRequest(opts.meta ?? makeRequestMeta());
+  }
+
+  const attachments: JiraAttachment[] = opts.attachments ?? [];
+  const bytesById = new Map<string, Uint8Array>(Object.entries(opts.bytesById ?? {}));
+  const downloads: string[] = [];
+  const comments: { issueKey: string; text: string }[] = [];
+  const statusCalls: { issueKey: string; statusName: string }[] = [];
+
+  const harness: Harness = {
+    mem,
+    repo,
+    attachments,
+    bytesById,
+    downloads,
+    comments,
+    statusCalls,
+    setStatusResult: opts.setStatusResult ?? 'done',
+    deps: {
+      repo,
+      listAttachments: async () => [...harness.attachments],
+      downloadAttachment: async (id: string) => {
+        downloads.push(id);
+        const bytes = bytesById.get(id);
+        if (!bytes) {
+          throw new Error(`Unexpected download for attachment ${id}`);
+        }
+        return bytes;
+      },
+      setStatus: async (issueKey: string, statusName: string) => {
+        statusCalls.push({ issueKey, statusName });
+        return harness.setStatusResult;
+      },
+      postCustomerComment: async (issueKey: string, text: string) => {
+        comments.push({ issueKey, text });
+        return { ok: true, status: 201 };
+      },
+    },
+  };
+
+  return harness;
+}
+
+describe('worker pipeline v2', () => {
+  test('1. upload job with 2 new PDFs parses both, saves 1 run, posts 0 comments, leaves status unchanged', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02 (12345678-1234-1234-1234-123456789abc).pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect(h.downloads).toEqual(['att-1', 'att-2']);
+    const files = await h.repo.listFiles('VCH-1');
+    expect(files).toHaveLength(2);
+    expect(files[0].displayName).toBe('P-01.pdf');
+    expect(files[1].displayName).toBe('P-02.pdf'); // Jira duplicate suffix stripped
+    expect(files[0].parse?.pageCount).toBe(1);
+    expect(files[1].parse?.pageCount).toBe(1);
+    expect(files[0].parse?.docs).toHaveLength(1);
+
+    const run = await h.repo.getLatestRun('VCH-1');
+    expect(run?.id).toBe('VCH-1:100');
+    expect(run?.overall).toBe('pass');
+    expect(h.comments).toHaveLength(0);
+    expect(h.statusCalls).toHaveLength(0);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('requested');
+  });
+
+  test('2. same job again hits parse cache with 0 downloads and saves new run', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+    h.downloads.length = 0;
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'recheck' }, h.deps);
+    expect(outcome).toBe('saved');
+    expect(h.downloads).toHaveLength(0);
+    expect((await h.repo.getLatestRun('VCH-1'))?.seq).toBe(200);
+  });
+
+  test('3. withdraw then re-upload same bytes reuses parse cache by sha256', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p01Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    // Withdraw att-1
+    const [att1] = await h.repo.listFiles('VCH-1');
+    await h.repo.saveFile({ ...att1, state: 'withdrawn' });
+
+    // Re-upload same bytes as att-2
+    h.attachments.push({
+      id: 'att-2',
+      filename: 'P-01.pdf',
+      mimeType: 'application/pdf',
+      size: p01Bytes.length,
+    });
+    const parseSpy = vi.fn();
+    const depsWithSpy: PipelineDeps = { ...h.deps, extractPdfPages: parseSpy };
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'upload' }, depsWithSpy);
+    expect(outcome).toBe('saved');
+    expect(parseSpy).not.toHaveBeenCalled(); // sha256 cache hit avoided re-parsing
+
+    const files = await h.repo.listFiles('VCH-1');
+    const att2 = files.find((f) => f.attachmentId === 'att-2');
+    expect(att2?.sha256).toBe(att1.sha256);
+    expect(att2?.parse?.docs).toEqual(att1.parse?.docs);
+  });
+
+  test('4. submit job with unparsed attachment parses first, updates status, and posts 1 comment', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect(h.downloads).toEqual(['att-1', 'att-2']);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_review');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(h.comments).toEqual([
+      {
+        issueKey: 'VCH-1',
+        text: 'Submitted. All checks passed. The auditor will review your files.',
+      },
+    ]);
+  });
+
+  test('4b. submit with missing line posts fail comment with numbered fixes and sets needs_changes', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('needs_changes');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'Waiting for customer' }]);
+    expect(h.comments).toHaveLength(1);
+    expect(h.comments[0].text).toContain('We checked your files and found 1 thing(s) to fix:\n1. ');
+    expect(h.comments[0].text).toContain('P-02');
+  });
+
+  test('4c. submit with scanned PDF sets ready_manual and posts manual check comment', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'scan.pdf', mimeType: 'application/pdf', size: scanBytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': scanBytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_manual');
+    expect(h.comments).toEqual([
+      {
+        issueKey: 'VCH-1',
+        text: 'Submitted. Some items need a manual check by the auditor.',
+      },
+    ]);
+  });
+
+  test('5. submit twice with the same files posts only 1 comment total', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+    await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'submit' }, h.deps);
+
+    expect(h.comments).toHaveLength(1);
+    const run = await h.repo.getLatestRun('VCH-1');
+    expect(run).not.toBeNull();
+    expect((await h.repo.getRequest('VCH-1'))?.lastPostedFingerprint).toBe(fingerprint(run!));
+  });
+
+  test('6. stale job (seq lower than latest) returns stale with 0 comments and no status change', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'upload' }, h.deps);
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 150, trigger: 'submit' }, h.deps);
+
+    expect(outcome).toBe('stale');
+    expect(h.comments).toHaveLength(0);
+    expect(h.statusCalls).toHaveLength(0);
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('requested');
+    expect((await h.repo.getLatestRun('VCH-1'))?.seq).toBe(200);
+  });
+
+  test('7. status accepted + new upload reopens to ready_review with 1 reopen comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        status: 'accepted',
+        snapshot: {
+          runId: 'VCH-1:50',
+          seq: 50,
+          acceptedBy: 'auditor-1',
+          acceptedAt: '2026-12-01T00:00:00.000Z',
+          fileHashes: { 'att-1': 'old-hash' },
+        },
+      }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_review');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(h.comments).toEqual([
+      {
+        issueKey: 'VCH-1',
+        text: 'New files arrived after acceptance. The auditor will review again.',
+      },
+    ]);
+  });
+
+  test('8. unreachable statusMap target saves KVS status, logs no-match, and does not throw', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const h = await createHarness({
+        setStatusResult: 'no-match',
+        attachments: [
+          { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+          { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+        ],
+        bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+      });
+
+      const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'submit' }, h.deps);
+
+      expect(outcome).toBe('saved');
+      expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_review');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('no-match'));
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test('9. non-Vouch issue without RequestMeta returns ignored', async () => {
+    const h = await createHarness({
+      meta: null,
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-999', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('ignored');
+    expect(h.downloads).toHaveLength(0);
+    expect(h.comments).toHaveLength(0);
+  });
+
+  test('10. >10 MB and unsupported non-PDF files record parse errors without downloading, and missing Jira attachments become deleted', async () => {
+    const h = await createHarness({
+      attachments: [
+        { id: 'att-big', filename: 'huge.pdf', mimeType: 'application/pdf', size: 11 * 1024 * 1024 },
+        { id: 'att-doc', filename: 'notes.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 4000 },
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(h.downloads).toEqual(['att-1']);
+    const files = await h.repo.listFiles('VCH-1');
+    const big = files.find((f) => f.attachmentId === 'att-big');
+    const doc = files.find((f) => f.attachmentId === 'att-doc');
+    expect(big?.parse?.error).toBe('too large');
+    expect(doc?.parse?.error).toBe('unsupported type');
+
+    // Remove att-doc from Jira and re-run
+    h.attachments = h.attachments.filter((a) => a.id !== 'att-doc');
+    await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'recheck' }, h.deps);
+
+    const updated = await h.repo.listFiles('VCH-1');
+    expect(updated.find((f) => f.attachmentId === 'att-doc')?.state).toBe('deleted');
+  });
+});
+
+describe('onEvent trigger handler', () => {
+  test('ignores self-generated and other-project events, enqueues upload for matching project', async () => {
+    const enqueued: { issueKey: string; trigger: string }[] = [];
+    const deps = {
+      getProjectKey: async () => 'VCH',
+      getIssueKeyById: async (id: string) => (id === '10001' ? 'VCH-5' : undefined),
+      enqueue: async (issueKey: string, trigger: 'upload' | 'submit' | 'withdraw' | 'recheck') => {
+        enqueued.push({ issueKey, trigger });
+        return { issueKey, seq: 1, trigger };
+      },
+    };
+
+    await handleJiraEvent(
+      { eventType: 'avi:jira:commented:issue', issue: { key: 'HR-1' } },
+      deps
+    );
+    await handleJiraEvent(
+      { eventType: 'avi:jira:commented:issue', issue: { key: 'VCH-5' }, selfGenerated: true },
+      deps
+    );
+    await handleJiraEvent(
+      { eventType: 'avi:jira:created:attachment', attachment: { id: '99', issueId: '10001' } },
+      deps
+    );
+
+    expect(enqueued).toEqual([{ issueKey: 'VCH-5', trigger: 'upload' }]);
+  });
+});

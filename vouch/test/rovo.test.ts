@@ -1,16 +1,33 @@
 import { expect, test } from 'vitest';
+import type { FileRecord } from '../src/domain/types';
 import { handleGetRequestSummary, type RovoActionDeps } from '../src/rovo/actions';
-import type { SpikeResult } from '../src/lib/store';
 
-test('returns file and page counts when calling user can view the issue', async () => {
-  const stored: SpikeResult = {
+function makeFile(overrides: Partial<FileRecord>): FileRecord {
+  return {
+    attachmentId: '1',
     issueKey: 'VCH-2',
-    checkedAt: '2026-12-10T06:13:28.000Z',
-    files: [
-      { id: '1', name: 'invoice.pdf', pages: 2, scanned: false },
-      { id: '2', name: 'scan.pdf', pages: 1, scanned: true },
-    ],
+    displayName: 'invoice.pdf',
+    sha256: 'abc',
+    mime: 'application/pdf',
+    size: 1000,
+    state: 'active',
+    uploadedAt: '2026-12-10T06:13:28.000Z',
+    parse: {
+      pageCount: 2,
+      scannedPages: [],
+      docs: [],
+      parsedAt: '2026-12-10T06:13:28.000Z',
+    },
+    ...overrides,
   };
+}
+
+test('returns active file and page counts when calling user can view the issue', async () => {
+  const stored: FileRecord[] = [
+    makeFile({ attachmentId: '1', displayName: 'invoice.pdf', parse: { pageCount: 2, scannedPages: [], docs: [], parsedAt: '2026-12-10T06:13:28.000Z' } }),
+    makeFile({ attachmentId: '2', displayName: 'scan.pdf', parse: { pageCount: 1, scannedPages: [1], docs: [], parsedAt: '2026-12-10T06:13:28.000Z' } }),
+    makeFile({ attachmentId: '3', displayName: 'old.pdf', state: 'withdrawn', parse: { pageCount: 5, scannedPages: [], docs: [], parsedAt: '2026-12-10T06:13:28.000Z' } }),
+  ];
 
   let requestedKey: string | undefined;
   const deps: RovoActionDeps = {
@@ -18,7 +35,7 @@ test('returns file and page counts when calling user can view the issue', async 
       requestedKey = issueKey;
       return { status: 200 };
     },
-    loadResult: async (issueKey) => (issueKey === 'VCH-2' ? stored : undefined),
+    listFiles: async (issueKey) => (issueKey === 'VCH-2' ? stored : []),
   };
 
   const out = await handleGetRequestSummary({ issueKey: ' VCH-2 ' }, deps);
@@ -31,7 +48,7 @@ test('returns file and page counts when calling user can view the issue', async 
 test('returns zero counts when calling user can view the issue but nothing is stored yet', async () => {
   const deps: RovoActionDeps = {
     requestJiraAsUser: async () => ({ status: 200 }),
-    loadResult: async () => undefined,
+    listFiles: async () => [],
   };
 
   const out = await handleGetRequestSummary({ issueKey: 'VCH-9' }, deps);
@@ -44,13 +61,9 @@ test('negative check: returns error without touching storage when user has no ac
     let storageTouched = false;
     const deps: RovoActionDeps = {
       requestJiraAsUser: async () => ({ status }),
-      loadResult: async () => {
+      listFiles: async () => {
         storageTouched = true;
-        return {
-          issueKey: 'SECRET-1',
-          checkedAt: '2026-12-10T06:13:28.000Z',
-          files: [{ id: '1', name: 'secret.pdf', pages: 5, scanned: false }],
-        };
+        return [makeFile({ issueKey: 'SECRET-1' })];
       },
     };
 
@@ -69,9 +82,9 @@ test('returns error without calling Jira or storage when issueKey is missing or 
       jiraCalled = true;
       return { status: 200 };
     },
-    loadResult: async () => {
+    listFiles: async () => {
       storageCalled = true;
-      return undefined;
+      return [];
     },
   };
 

@@ -65,35 +65,39 @@ test('falls back to follow-redirect download when redirect=false fails', async (
   ]);
 });
 
-test('posts public comment via servicedesk route and property route', async () => {
-  const requests: { path: string; body: unknown }[] = [];
-  const fetchJira: JiraFetch = async (path, init) => {
-    requests.push({ path, body: init?.body ? JSON.parse(init.body) : undefined });
+test('posts public comment via servicedesk route and supports asUser option', async () => {
+  const appRequests: { path: string; body: unknown }[] = [];
+  const userRequests: { path: string; body: unknown }[] = [];
+  const fetchApp: JiraFetch = async (path, init) => {
+    appRequests.push({ path, body: init?.body ? JSON.parse(init.body) : undefined });
     return makeResponse(201, { id: '99' });
   };
+  const fetchUser: JiraFetch = async (path, init) => {
+    userRequests.push({ path, body: init?.body ? JSON.parse(init.body) : undefined });
+    return makeResponse(201, { id: '100' });
+  };
 
-  const client = createJsmClient(fetchJira);
-  const r1 = await client.postCustomerComment('VCH-1', 'Hello client', 'servicedesk');
-  const r2 = await client.postCustomerComment('VCH-1', 'Hello client', 'property');
+  const client = createJsmClient(fetchApp, fetchUser);
+  const r1 = await client.postCustomerComment('VCH-1', 'Hello client');
+  const r2 = await client.postCustomerComment('VCH-1', 'Auditor note', { asUser: true });
 
   expect(r1).toEqual({ ok: true, status: 201 });
   expect(r2).toEqual({ ok: true, status: 201 });
-  expect(requests[0]).toEqual({
-    path: '/rest/servicedeskapi/request/VCH-1/comment',
-    body: { body: 'Hello client', public: true },
-  });
-  expect(requests[1].path).toBe('/rest/api/3/issue/VCH-1/comment');
-  expect(requests[1].body).toMatchObject({
-    body: {
-      type: 'doc',
-      version: 1,
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello client' }] }],
+  expect(appRequests).toEqual([
+    {
+      path: '/rest/servicedeskapi/request/VCH-1/comment',
+      body: { body: 'Hello client', public: true },
     },
-    properties: [{ key: 'sd.public.comment', value: { internal: false } }],
-  });
+  ]);
+  expect(userRequests).toEqual([
+    {
+      path: '/rest/servicedeskapi/request/VCH-1/comment',
+      body: { body: 'Auditor note', public: true },
+    },
+  ]);
 });
 
-test('setStatus transitions to matching target status name', async () => {
+test('setStatus transitions to matching target status name and returns done', async () => {
   const requests: { path: string; method?: string; body?: unknown }[] = [];
   const fetchJira: JiraFetch = async (path, init) => {
     requests.push({
@@ -113,8 +117,9 @@ test('setStatus transitions to matching target status name', async () => {
   };
 
   const client = createJsmClient(fetchJira);
-  await client.setStatus('VCH-2', 'Pending');
+  const result = await client.setStatus('VCH-2', 'Pending');
 
+  expect(result).toBe('done');
   expect(requests).toEqual([
     { path: '/rest/api/3/issue/VCH-2/transitions', method: undefined, body: undefined },
     {
@@ -125,7 +130,7 @@ test('setStatus transitions to matching target status name', async () => {
   ]);
 });
 
-test('setStatus does not throw when no transition matches target status', async () => {
+test('setStatus returns no-match without throwing when no transition matches target status', async () => {
   const requests: { path: string; method?: string }[] = [];
   const fetchJira: JiraFetch = async (path, init) => {
     requests.push({ path, method: init?.method });
@@ -135,6 +140,6 @@ test('setStatus does not throw when no transition matches target status', async 
   };
 
   const client = createJsmClient(fetchJira);
-  await expect(client.setStatus('VCH-2', 'Pending')).resolves.toBeUndefined();
+  await expect(client.setStatus('VCH-2', 'Pending')).resolves.toBe('no-match');
   expect(requests).toEqual([{ path: '/rest/api/3/issue/VCH-2/transitions', method: undefined }]);
 });
