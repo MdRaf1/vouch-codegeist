@@ -1,59 +1,242 @@
-import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Stack, Text, useProductContext } from '@forge/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import ForgeReconciler, {
+  Button,
+  Heading,
+  Inline,
+  Lozenge,
+  SectionMessage,
+  Stack,
+  Text,
+} from '@forge/react';
 import { invoke } from '@forge/bridge';
-import type { SpikeResult } from './normalizeResult';
-import { normalizeResult } from './normalizeResult';
+import { formatAmountMinor } from '../domain/messages';
+import { normalizePortalView, type PortalView } from './viewModel';
+
+const POLL_INTERVAL_MS = 5000;
+const POLL_MAX_MS = 60000;
+
+function extractError(raw: unknown): string | null {
+  const candidate =
+    raw && typeof raw === 'object' && 'body' in raw
+      ? (raw as { body?: unknown }).body
+      : raw;
+  if (
+    candidate &&
+    typeof candidate === 'object' &&
+    'error' in candidate &&
+    typeof (candidate as { error?: unknown }).error === 'string' &&
+    (candidate as { error: string }).error.trim()
+  ) {
+    return (candidate as { error: string }).error.trim();
+  }
+  return null;
+}
+
+function formatCheckedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleString();
+}
 
 const PortalPanel = () => {
-  const context = useProductContext();
-  const requestKey = context?.extension?.request?.key as string | undefined;
-  const [result, setResult] = useState<SpikeResult | null | undefined>(undefined);
+  const [view, setView] = useState<PortalView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    invoke<unknown>('getSpikeResult')
-      .then((res) => {
-        if (!active) return;
-        setResult(normalizeResult(res));
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      });
-    return () => {
-      active = false;
-    };
+  const mountedRef = useRef(true);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
   }, []);
 
-  const files = result && Array.isArray(result.files) ? result.files : [];
+  const fetchPortalView = useCallback(async () => {
+    try {
+      const res = await invoke<unknown>('getPortalView');
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        setView(normalizePortalView(res));
+        setError(null);
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  const startPolling = useCallback(() => {
+    stopPolling();
+    const startedAt = Date.now();
+    pollTimerRef.current = setInterval(() => {
+      if (!mountedRef.current || Date.now() - startedAt >= POLL_MAX_MS) {
+        stopPolling();
+        return;
+      }
+      void fetchPortalView();
+    }, POLL_INTERVAL_MS);
+  }, [fetchPortalView, stopPolling]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void fetchPortalView();
+    return () => {
+      mountedRef.current = false;
+      stopPolling();
+    };
+  }, [fetchPortalView, stopPolling]);
+
+  const handleSubmit = async () => {
+    setBusyAction('submit');
+    setError(null);
+    try {
+      const res = await invoke<unknown>('submitForReview');
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        setView(normalizePortalView(res));
+        startPolling();
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  const handleWithdraw = async (attachmentId: string) => {
+    setBusyAction(`withdraw:${attachmentId}`);
+    setError(null);
+    try {
+      const res = await invoke<unknown>('withdrawFile', { attachmentId });
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        setView(normalizePortalView(res));
+        startPolling();
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  if (loading && !view) {
+    return (
+      <Stack space="space.100">
+        <Text>Loading Vouch check…</Text>
+      </Stack>
+    );
+  }
+
+  const current = view ?? normalizePortalView(null);
+  const submitPending = current.isSubmitting || busyAction === 'submit';
 
   return (
-    <Stack space="space.100">
-      <Text>{requestKey ? `Request: ${requestKey}` : 'Loading request context...'}</Text>
-      {error ? (
-        <Text>{`Vouch check error: ${error}`}</Text>
-      ) : result === undefined ? (
-        <Text>Vouch check · loading...</Text>
-      ) : result === null ? (
-        <Text>Vouch check · no result yet</Text>
-      ) : (
-        <>
-          <Text>{`Vouch check · checked ${result.checkedAt}`}</Text>
-          {files.length === 0 ? (
-            <Text>No PDF files checked yet.</Text>
-          ) : (
-            files.map((file) => (
-              <Text key={file.id}>
-                {`${file.name} — ${file.pages} ${file.pages === 1 ? 'page' : 'pages'} · ${
-                  file.scanned ? 'scanned' : 'readable text'
-                }`}
-              </Text>
-            ))
-          )}
-        </>
+    <Stack space="space.200">
+      <Inline space="space.100" alignBlock="center">
+        <Lozenge appearance={current.statusAppearance}>{current.statusLabel}</Lozenge>
+        {current.lastCheckedAt && (
+          <Text>{`Last checked ${formatCheckedAt(current.lastCheckedAt)}`}</Text>
+        )}
+      </Inline>
+
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
       )}
+
+      {current.emptyMessage && <Text>{current.emptyMessage}</Text>}
+
+      {current.checklist.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h4">Checklist</Heading>
+          {current.checklist.map((row) => (
+            <Inline key={row.id} space="space.100" alignBlock="center">
+              <Text>
+                {`${row.id} · ${row.docNumber} · ${row.date} · ${formatAmountMinor(row.amountMinor)}`}
+              </Text>
+              <Lozenge appearance={row.appearance}>{row.label}</Lozenge>
+            </Inline>
+          ))}
+        </Stack>
+      )}
+
+      {current.files.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h4">Files</Heading>
+          {current.files.map((file) => {
+            const pageText =
+              file.pages === null
+                ? 'Checking pages…'
+                : `${file.pages} ${file.pages === 1 ? 'page' : 'pages'}`;
+            const withdrawing = busyAction === `withdraw:${file.attachmentId}`;
+            return (
+              <Inline key={file.attachmentId} space="space.100" alignBlock="center">
+                <Text>{`${file.name} (${pageText})`}</Text>
+                <Button
+                  appearance="subtle"
+                  isDisabled={busyAction !== null}
+                  onClick={() => {
+                    void handleWithdraw(file.attachmentId);
+                  }}
+                >
+                  {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+                </Button>
+              </Inline>
+            );
+          })}
+        </Stack>
+      )}
+
+      {current.warnings.length > 0 && (
+        <SectionMessage appearance="warning">
+          <Stack space="space.050">
+            {current.warnings.map((warning, idx) => (
+              <Text key={`${warning.code}-${warning.lineId ?? idx}`}>{warning.message}</Text>
+            ))}
+          </Stack>
+        </SectionMessage>
+      )}
+
+      <Inline space="space.100">
+        <Button
+          appearance="primary"
+          isDisabled={!current.canSubmit || busyAction !== null}
+          onClick={() => {
+            void handleSubmit();
+          }}
+        >
+          {submitPending ? 'Checking…' : 'Submit for review'}
+        </Button>
+      </Inline>
     </Stack>
   );
 };

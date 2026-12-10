@@ -1,8 +1,41 @@
 import Resolver from '@forge/resolver';
-import type { SpikeResult } from '../frontend/normalizeResult';
+import type { CheckRun, FileRecord, RequestMeta, Trigger } from '../domain/types';
+import { toPortalView, type PortalView } from '../frontend/viewModel';
 import { getSetup, loadDemoEngagement, saveSetup, type SetupInput } from '../lib/demo';
+import {
+  getLatestRun,
+  getRequest,
+  listFiles,
+  saveFile,
+  saveRequest,
+} from '../store/repo';
+import { enqueue } from '../worker/onEvent';
 
 const resolver = new Resolver();
+
+export interface PortalRequest {
+  context?: {
+    extension?: {
+      request?: {
+        key?: unknown;
+      };
+    };
+  };
+  payload?: unknown;
+}
+
+export interface PortalDeps {
+  getRequest: (issueKey: string) => Promise<RequestMeta | null>;
+  saveRequest: (meta: RequestMeta) => Promise<void>;
+  listFiles: (issueKey: string) => Promise<FileRecord[]>;
+  saveFile: (file: FileRecord) => Promise<void>;
+  getLatestRun: (issueKey: string) => Promise<CheckRun | null>;
+  enqueue: (issueKey: string, trigger: Trigger) => Promise<unknown>;
+}
+
+export interface PortalErrorResult {
+  error: string;
+}
 
 function readOptionalString(payload: unknown, key: string): string | undefined {
   if (!payload || typeof payload !== 'object') {
@@ -12,19 +45,85 @@ function readOptionalString(payload: unknown, key: string): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-export async function getSpikeResult(
-  req: { context?: { extension?: { request?: { key?: unknown } } } },
-  load: (issueKey: string) => Promise<SpikeResult | undefined> = async () => undefined
-): Promise<SpikeResult | null> {
-  const issueKey = req.context?.extension?.request?.key;
-  if (typeof issueKey !== 'string' || !issueKey) {
-    return null;
-  }
-  const result = await load(issueKey);
-  return result ?? null;
+function readContextKey(req: PortalRequest): string | null {
+  const key = req.context?.extension?.request?.key;
+  return typeof key === 'string' && key.trim() ? key.trim() : null;
 }
 
-resolver.define('getSpikeResult', (req) => getSpikeResult(req));
+export function createPortalHandlers(deps: PortalDeps) {
+  return {
+    async getPortalView(req: PortalRequest): Promise<PortalView> {
+      const contextKey = readContextKey(req);
+      if (!contextKey) {
+        return toPortalView(null, [], null);
+      }
+      const [meta, files, run] = await Promise.all([
+        deps.getRequest(contextKey),
+        deps.listFiles(contextKey),
+        deps.getLatestRun(contextKey),
+      ]);
+      return toPortalView(meta, files, run);
+    },
+
+    async submitForReview(req: PortalRequest): Promise<PortalView | PortalErrorResult> {
+      const contextKey = readContextKey(req);
+      if (!contextKey) {
+        return { error: 'Missing request context' };
+      }
+      const meta = await deps.getRequest(contextKey);
+      if (!meta) {
+        return { error: 'Request not found' };
+      }
+      const updated: RequestMeta = { ...meta, status: 'submitted' };
+      await deps.saveRequest(updated);
+      await deps.enqueue(contextKey, 'submit');
+      const [files, run] = await Promise.all([
+        deps.listFiles(contextKey),
+        deps.getLatestRun(contextKey),
+      ]);
+      return toPortalView(updated, files, run);
+    },
+
+    async withdrawFile(req: PortalRequest): Promise<PortalView | PortalErrorResult> {
+      const contextKey = readContextKey(req);
+      if (!contextKey) {
+        return { error: 'Missing request context' };
+      }
+      const attachmentId = readOptionalString(req.payload, 'attachmentId');
+      const files = await deps.listFiles(contextKey);
+      const target = attachmentId
+        ? files.find((f) => f.attachmentId === attachmentId)
+        : undefined;
+      if (!target) {
+        return { error: 'File not found on this request' };
+      }
+      const updatedFile: FileRecord = { ...target, state: 'withdrawn' };
+      await deps.saveFile(updatedFile);
+      await deps.enqueue(contextKey, 'withdraw');
+      const [meta, run] = await Promise.all([
+        deps.getRequest(contextKey),
+        deps.getLatestRun(contextKey),
+      ]);
+      const updatedFiles = files.map((f) =>
+        f.attachmentId === target.attachmentId ? updatedFile : f
+      );
+      return toPortalView(meta, updatedFiles, run);
+    },
+  };
+}
+
+const portalHandlers = createPortalHandlers({
+  getRequest,
+  saveRequest,
+  listFiles,
+  saveFile,
+  getLatestRun,
+  enqueue,
+});
+
+resolver.define('getPortalView', (req) => portalHandlers.getPortalView(req));
+resolver.define('submitForReview', (req) => portalHandlers.submitForReview(req));
+resolver.define('withdrawFile', (req) => portalHandlers.withdrawFile(req));
 
 resolver.define('getSetup', async () => {
   return getSetup();
