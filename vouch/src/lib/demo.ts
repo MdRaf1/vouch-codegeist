@@ -2,6 +2,8 @@ import api, { route } from '@forge/api';
 
 const DEFAULT_PROJECT_KEY = 'VCH';
 const DEFAULT_REQUEST_TYPE_NAME = 'Questions for finance';
+const ALLOWED_REQUIRED_FIELDS = new Set(['summary', 'description', 'duedate']);
+const DUE_DATE_OFFSET_DAYS = 7;
 
 export interface DemoJiraResponse {
   ok: boolean;
@@ -20,6 +22,7 @@ export interface DemoRequestDeps {
   accountId: string;
   projectKey?: string;
   requestTypeName?: string;
+  now?: () => Date;
   requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>;
 }
 
@@ -36,10 +39,19 @@ type RequestTypeList = {
   values?: Array<{ id?: string; name?: string }>;
 };
 
+type RequestTypeFieldList = {
+  requestTypeFields?: Array<{ fieldId?: string; name?: string; required?: boolean }>;
+};
+
 type CreatedRequestResponse = {
   issueKey?: string;
   _links?: { web?: string };
 };
+
+function formatDatePlusDays(base: Date, days: number): string {
+  const target = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+  return target.toISOString().slice(0, 10);
+}
 
 export async function createDemoRequestWithDeps(
   summary: string,
@@ -52,6 +64,7 @@ export async function createDemoRequestWithDeps(
 
   const projectKey = deps.projectKey ?? DEFAULT_PROJECT_KEY;
   const requestTypeName = deps.requestTypeName ?? DEFAULT_REQUEST_TYPE_NAME;
+  const now = deps.now ?? (() => new Date());
 
   const desksRes = await deps.requestJira('/rest/servicedeskapi/servicedesk');
   if (!desksRes.ok) {
@@ -79,6 +92,25 @@ export async function createDemoRequestWithDeps(
     );
   }
 
+  const fieldsRes = await deps.requestJira(
+    `/rest/servicedeskapi/servicedesk/${desk.id}/requesttype/${reqType.id}/field`
+  );
+  if (!fieldsRes.ok) {
+    throw new Error(
+      `Failed to list request type fields for ${desk.id}/${reqType.id} (${fieldsRes.status}): ${await fieldsRes.text()}`
+    );
+  }
+  const fieldsData = (await fieldsRes.json()) as RequestTypeFieldList;
+  const unsupportedRequired = (fieldsData.requestTypeFields ?? [])
+    .filter((f) => f.required === true && !ALLOWED_REQUIRED_FIELDS.has(f.fieldId ?? ''))
+    .map((f) => (f.name && f.name.trim() ? f.name.trim() : f.fieldId ?? 'unknown'));
+
+  if (unsupportedRequired.length > 0) {
+    throw new Error(
+      `Demo request type needs fields Vouch can't fill: ${unsupportedRequired.join(', ')}`
+    );
+  }
+
   const createRes = await deps.requestJira('/rest/servicedeskapi/request', {
     method: 'POST',
     headers: {
@@ -91,6 +123,7 @@ export async function createDemoRequestWithDeps(
       requestFieldValues: {
         summary,
         description,
+        duedate: formatDatePlusDays(now(), DUE_DATE_OFFSET_DAYS),
       },
       raiseOnBehalfOf: deps.accountId,
     }),
@@ -126,9 +159,20 @@ export async function createDemoRequest(
       if (path === '/rest/servicedeskapi/request') {
         return api.asUser().requestJira(route`/rest/servicedeskapi/request`, init);
       }
-      const match = /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype$/.exec(path);
-      if (match) {
-        const serviceDeskId = match[1];
+      const fieldMatch =
+        /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype\/([^/]+)\/field$/.exec(path);
+      if (fieldMatch) {
+        const [, serviceDeskId, requestTypeId] = fieldMatch;
+        return api
+          .asUser()
+          .requestJira(
+            route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype/${requestTypeId}/field`,
+            init
+          );
+      }
+      const typeMatch = /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype$/.exec(path);
+      if (typeMatch) {
+        const serviceDeskId = typeMatch[1];
         return api
           .asUser()
           .requestJira(

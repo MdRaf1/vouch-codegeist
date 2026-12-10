@@ -10,11 +10,12 @@ function jsonResponse(body: unknown, status = 200) {
   };
 }
 
-test('createDemoRequest looks up VCH service desk and Questions for finance type, then POSTs request', async () => {
+test('createDemoRequest inspects fields, sends duedate = today + 7 days, and returns issueKey + portalUrl', async () => {
   const calls: Array<{ path: string; method: string; body?: unknown }> = [];
 
   const deps: DemoRequestDeps = {
     accountId: 'acc-judge-123',
+    now: () => new Date('2026-12-10T12:00:00.000Z'),
     requestJira: async (path, init) => {
       const method = init?.method ?? 'GET';
       const parsedBody = init?.body ? JSON.parse(init.body) : undefined;
@@ -34,6 +35,17 @@ test('createDemoRequest looks up VCH service desk and Questions for finance type
           values: [
             { id: '100', name: 'General request' },
             { id: '205', name: 'Questions for finance' },
+          ],
+        });
+      }
+
+      if (path === '/rest/servicedeskapi/servicedesk/42/requesttype/205/field' && method === 'GET') {
+        return jsonResponse({
+          requestTypeFields: [
+            { fieldId: 'summary', name: 'Summary', required: true },
+            { fieldId: 'description', name: 'Description', required: true },
+            { fieldId: 'duedate', name: 'Due date', required: true },
+            { fieldId: 'attachment', name: 'Attachment', required: false },
           ],
         });
       }
@@ -69,6 +81,11 @@ test('createDemoRequest looks up VCH service desk and Questions for finance type
     { path: '/rest/servicedeskapi/servicedesk', method: 'GET', body: undefined },
     { path: '/rest/servicedeskapi/servicedesk/42/requesttype', method: 'GET', body: undefined },
     {
+      path: '/rest/servicedeskapi/servicedesk/42/requesttype/205/field',
+      method: 'GET',
+      body: undefined,
+    },
+    {
       path: '/rest/servicedeskapi/request',
       method: 'POST',
       body: {
@@ -77,11 +94,51 @@ test('createDemoRequest looks up VCH service desk and Questions for finance type
         requestFieldValues: {
           summary: 'Q4 Invoice Evidence',
           description: 'Please upload the Q4 invoice PDF.',
+          duedate: '2026-12-17',
         },
         raiseOnBehalfOf: 'acc-judge-123',
       },
     },
   ]);
+});
+
+test('createDemoRequest throws and does not POST when unsupported required fields exist', async () => {
+  let posted = false;
+
+  const deps: DemoRequestDeps = {
+    accountId: 'acc-judge-123',
+    requestJira: async (path, init) => {
+      const method = init?.method ?? 'GET';
+      if (path === '/rest/servicedeskapi/servicedesk' && method === 'GET') {
+        return jsonResponse({ values: [{ id: '42', projectKey: 'VCH' }] });
+      }
+      if (path === '/rest/servicedeskapi/servicedesk/42/requesttype' && method === 'GET') {
+        return jsonResponse({ values: [{ id: '205', name: 'Questions for finance' }] });
+      }
+      if (path === '/rest/servicedeskapi/servicedesk/42/requesttype/205/field' && method === 'GET') {
+        return jsonResponse({
+          requestTypeFields: [
+            { fieldId: 'summary', name: 'Summary', required: true },
+            { fieldId: 'description', name: 'Description', required: true },
+            { fieldId: 'duedate', name: 'Due date', required: true },
+            { fieldId: 'customfield_10010', name: 'Cost center', required: true },
+            { fieldId: 'customfield_10011', name: 'Approver', required: true },
+            { fieldId: 'customfield_10012', name: 'Optional note', required: false },
+          ],
+        });
+      }
+      if (path === '/rest/servicedeskapi/request' && method === 'POST') {
+        posted = true;
+        return jsonResponse({ issueKey: 'VCH-99', _links: { web: 'https://example.com' } }, 201);
+      }
+      throw new Error(`Unexpected request: ${method} ${path}`);
+    },
+  };
+
+  await expect(createDemoRequestWithDeps('Test', 'Desc', deps)).rejects.toThrow(
+    "Demo request type needs fields Vouch can't fill: Cost center, Approver"
+  );
+  expect(posted).toBe(false);
 });
 
 test('createDemoRequest throws when VCH service desk is not found', async () => {

@@ -3,6 +3,8 @@ import ForgeReconciler, { Button, Link, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { DemoRequestResult } from '../lib/demo';
 
+type DemoResolverResponse = DemoRequestResult | { error: string };
+
 const AdminPage = () => {
   const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<DemoRequestResult | null>(null);
@@ -13,12 +15,16 @@ const AdminPage = () => {
     setError(null);
     setResult(null);
     try {
-      const res = await invoke<DemoRequestResult>('createDemoRequest');
+      const res = await invoke<DemoResolverResponse>('createDemoRequest');
       const data =
         res && typeof res === 'object' && 'body' in res
-          ? (res as { body: DemoRequestResult }).body
+          ? (res as { body: DemoResolverResponse }).body
           : res;
-      setResult(data);
+      if (data && typeof data === 'object' && 'error' in data) {
+        setError(data.error);
+      } else {
+        setResult(data);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

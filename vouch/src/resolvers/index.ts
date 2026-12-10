@@ -36,7 +36,11 @@ resolver.define('createDemoRequest', async (req) => {
     typeof req.payload?.description === 'string' && req.payload.description.trim()
       ? req.payload.description.trim()
       : 'Demo request created from Vouch setup. Reply with a PDF attachment to run Vouch check.';
-  return createDemoRequest(summary, description, accountId);
+  try {
+    return await createDemoRequest(summary, description, accountId);
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
 });
 
 export const handler = resolver.getDefinitions();
