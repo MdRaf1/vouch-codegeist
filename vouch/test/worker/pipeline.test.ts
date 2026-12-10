@@ -404,6 +404,13 @@ describe('worker pipeline v2', () => {
     expect(big?.parse?.error).toBe('too large');
     expect(doc?.parse?.error).toBe('unsupported type');
 
+    const run = await h.repo.getLatestRun('VCH-1');
+    expect(run?.warnings.some((w) => w.code === 'DUPLICATE_FILE')).toBe(false);
+    const completeReasons = run?.results.find((r) => r.check === 'complete')?.reasons ?? [];
+    expect(completeReasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toContain(
+      "2 file(s) couldn't be read"
+    );
+
     // Remove att-doc from Jira and re-run
     h.attachments = h.attachments.filter((a) => a.id !== 'att-doc');
     await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'recheck' }, h.deps);

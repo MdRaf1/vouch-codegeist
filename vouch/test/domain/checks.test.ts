@@ -515,4 +515,53 @@ describe('runSampleChecks', () => {
     expect(complete?.reasons.some((r) => r.code === 'SCANNED_PDF')).toBe(true);
     expect(complete?.reasons.some((r) => r.code === 'NOT_FOUND_YET')).toBe(false);
   });
+
+  test('multiple undownloaded error files with empty sha256 produce no DUPLICATE_FILE warning and count all as unreadable', () => {
+    const meta = makeMeta('PBC-002');
+    const files: FileRecord[] = [
+      {
+        attachmentId: 'att-big',
+        issueKey: meta.issueKey,
+        displayName: 'huge.pdf',
+        sha256: '',
+        mime: 'application/pdf',
+        size: 11 * 1024 * 1024,
+        state: 'active',
+        uploadedAt: '2026-12-10T00:00:00.000Z',
+        parse: {
+          pageCount: 0,
+          scannedPages: [],
+          docs: [],
+          error: 'too large',
+          parsedAt: '2026-12-10T00:00:00.000Z',
+        },
+      },
+      {
+        attachmentId: 'att-doc',
+        issueKey: meta.issueKey,
+        displayName: 'notes.docx',
+        sha256: '',
+        mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        size: 4000,
+        state: 'active',
+        uploadedAt: '2026-12-10T00:00:00.000Z',
+        parse: {
+          pageCount: 0,
+          scannedPages: [],
+          docs: [],
+          error: 'unsupported type',
+          parsedAt: '2026-12-10T00:00:00.000Z',
+        },
+      },
+    ];
+
+    const out = runSampleChecks(meta, files, baseSettings);
+
+    expect(out.warnings.some((w) => w.code === 'DUPLICATE_FILE')).toBe(false);
+    const complete = out.results.find((r) => r.check === 'complete');
+    expect(complete?.verdict).toBe('review');
+    expect(complete?.reasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toContain(
+      "2 file(s) couldn't be read"
+    );
+  });
 });

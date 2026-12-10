@@ -65,20 +65,22 @@ export function runSampleChecks(
 
   for (const file of files) {
     if (file.state !== 'active') continue;
-    const earlier = seenByHash.get(file.sha256);
-    if (earlier) {
-      warnings.push({
-        code: 'DUPLICATE_FILE',
-        message: duplicateFileMessage(file.displayName, earlier.displayName),
-        evidence: [
-          { attachmentId: file.attachmentId, displayName: file.displayName },
-          { attachmentId: earlier.attachmentId, displayName: earlier.displayName },
-        ],
-        audience: 'both',
-      });
-      continue;
+    if (file.sha256) {
+      const earlier = seenByHash.get(file.sha256);
+      if (earlier) {
+        warnings.push({
+          code: 'DUPLICATE_FILE',
+          message: duplicateFileMessage(file.displayName, earlier.displayName),
+          evidence: [
+            { attachmentId: file.attachmentId, displayName: file.displayName },
+            { attachmentId: earlier.attachmentId, displayName: earlier.displayName },
+          ],
+          audience: 'both',
+        });
+        continue;
+      }
+      seenByHash.set(file.sha256, file);
     }
-    seenByHash.set(file.sha256, file);
     effectiveFiles.push(file);
   }
 
