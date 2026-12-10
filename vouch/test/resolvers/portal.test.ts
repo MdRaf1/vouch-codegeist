@@ -166,4 +166,19 @@ describe('portal resolvers', () => {
     expect(view.status).toBe('ready_review');
     expect(view.statusLabel).toBe('Ready for review');
   });
+  test('submitForReview rejects already accepted requests without mutating status or enqueuing', async () => {
+    const { deps, requests, saveRequest, enqueue } = makeDeps({
+      requests: { 'VCH-3': makeMeta('VCH-3', 'accepted') },
+    });
+    const handlers = createPortalHandlers(deps);
+
+    const result = await handlers.submitForReview({
+      context: { extension: { request: { key: 'VCH-3' } } },
+    });
+
+    expect(result).toEqual({ error: 'This request has already been accepted' });
+    expect(requests.get('VCH-3')?.status).toBe('accepted');
+    expect(saveRequest).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 });

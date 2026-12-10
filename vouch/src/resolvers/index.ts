@@ -74,6 +74,9 @@ export function createPortalHandlers(deps: PortalDeps) {
       if (!meta) {
         return { error: 'Request not found' };
       }
+      if (meta.status === 'accepted') {
+        return { error: 'This request has already been accepted' };
+      }
       const updated: RequestMeta = { ...meta, status: 'submitted' };
       await deps.saveRequest(updated);
       await deps.enqueue(contextKey, 'submit');
