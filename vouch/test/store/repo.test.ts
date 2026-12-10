@@ -171,3 +171,21 @@ test('savePages stores 1-indexed pages and caps each value below 240 KiB', async
   expect(Buffer.byteLength(savedHuge, 'utf8')).toBeLessThanOrEqual(MAX_PAGE_BYTES);
   expect(Buffer.byteLength(savedHuge, 'utf8')).toBeLessThan(240 * 1024);
 });
+
+test('loadPages and savePagesByHash/loadPagesByHash round-trip and cap below 240 KiB', async () => {
+  const mem = makeMemoryKvs();
+  const repo = createRepo(mem);
+  const huge = 'y'.repeat(300 * 1024);
+
+  await repo.savePages('att-10', ['p1', 'p2']);
+  expect(await repo.loadPages('att-10', 2)).toEqual(['p1', 'p2']);
+  expect(await repo.loadPages('att-missing', 2)).toBeNull();
+
+  await repo.savePagesByHash('sha-abc', ['page one', huge]);
+  const loaded = await repo.loadPagesByHash('sha-abc');
+  expect(loaded).not.toBeNull();
+  expect(loaded![0]).toBe('page one');
+  expect(Buffer.byteLength(loaded![1], 'utf8')).toBeLessThanOrEqual(MAX_PAGE_BYTES);
+  expect(Buffer.byteLength(loaded![1], 'utf8')).toBeLessThan(240 * 1024);
+  expect(await repo.loadPagesByHash('sha-missing')).toBeNull();
+});

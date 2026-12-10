@@ -5,6 +5,8 @@ import {
   SETTINGS_KEY,
   fileKey,
   filesIndexKey,
+  hashPageKey,
+  hashPagesCountKey,
   latestRunKey,
   pageKey,
   requestKey,
@@ -34,6 +36,9 @@ export interface VouchRepo {
   listFiles(issueKey: string): Promise<FileRecord[]>;
   saveFile(file: FileRecord): Promise<void>;
   savePages(attachmentId: string, pages: string[]): Promise<void>;
+  loadPages(attachmentId: string, pageCount: number): Promise<string[] | null>;
+  savePagesByHash(sha256: string, pages: string[]): Promise<void>;
+  loadPagesByHash(sha256: string): Promise<string[] | null>;
   getLatestRun(issueKey: string): Promise<CheckRun | null>;
   saveRun(run: CheckRun): Promise<'saved' | 'stale'>;
 }
@@ -101,6 +106,37 @@ export function createRepo(client: KvsLike): VouchRepo {
       }
     },
 
+    async loadPages(attachmentId: string, pageCount: number): Promise<string[] | null> {
+      if (pageCount <= 0) return [];
+      const pages: string[] = [];
+      for (let i = 1; i <= pageCount; i += 1) {
+        const text = await client.get<string>(pageKey(attachmentId, i));
+        if (text === undefined) return null;
+        pages.push(text);
+      }
+      return pages;
+    },
+
+    async savePagesByHash(sha256: string, pages: string[]): Promise<void> {
+      for (let i = 0; i < pages.length; i += 1) {
+        await client.set(hashPageKey(sha256, i + 1), capPageText(pages[i]));
+      }
+      await client.set(hashPagesCountKey(sha256), pages.length);
+    },
+
+    async loadPagesByHash(sha256: string): Promise<string[] | null> {
+      const count = await client.get<number>(hashPagesCountKey(sha256));
+      if (typeof count !== 'number') return null;
+      if (count <= 0) return [];
+      const pages: string[] = [];
+      for (let i = 1; i <= count; i += 1) {
+        const text = await client.get<string>(hashPageKey(sha256, i));
+        if (text === undefined) return null;
+        pages.push(text);
+      }
+      return pages;
+    },
+
     async getLatestRun(issueKey: string): Promise<CheckRun | null> {
       const value = await client.get<CheckRun>(latestRunKey(issueKey));
       return value ?? null;
@@ -128,5 +164,8 @@ export const listRequests = defaultRepo.listRequests;
 export const listFiles = defaultRepo.listFiles;
 export const saveFile = defaultRepo.saveFile;
 export const savePages = defaultRepo.savePages;
+export const loadPages = defaultRepo.loadPages;
+export const savePagesByHash = defaultRepo.savePagesByHash;
+export const loadPagesByHash = defaultRepo.loadPagesByHash;
 export const getLatestRun = defaultRepo.getLatestRun;
 export const saveRun = defaultRepo.saveRun;

@@ -13,6 +13,14 @@ export function pageKey(attachmentId: string, pageNumber: number): string {
   return `file:${attachmentId}:page:${pageNumber}`;
 }
 
+export function hashPagesCountKey(sha256: string): string {
+  return `pages:${sha256}:count`;
+}
+
+export function hashPageKey(sha256: string, pageNumber: number): string {
+  return `pages:${sha256}:page:${pageNumber}`;
+}
+
 export function filesIndexKey(issueKey: string): string {
   return `files:${issueKey}`;
 }

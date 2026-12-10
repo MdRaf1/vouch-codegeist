@@ -11,6 +11,7 @@ import type {
   Trigger,
   VouchStatus,
 } from '../domain/types';
+import { vouchDocs, type DocEvidence } from '../domain/vouch';
 import type { JiraAttachment } from '../lib/jsm';
 import { extractPdfPages as defaultExtractPdfPages, looksScanned } from '../lib/pdf';
 import type { VouchRepo } from '../store/repo';
@@ -39,7 +40,17 @@ export type CheckJob = {
 export interface PipelineDeps {
   repo: Pick<
     VouchRepo,
-    'getSettings' | 'getRequest' | 'getLatestRun' | 'saveRequest' | 'listFiles' | 'saveFile' | 'savePages' | 'saveRun'
+    | 'getSettings'
+    | 'getRequest'
+    | 'getLatestRun'
+    | 'saveRequest'
+    | 'listFiles'
+    | 'saveFile'
+    | 'savePages'
+    | 'loadPages'
+    | 'savePagesByHash'
+    | 'loadPagesByHash'
+    | 'saveRun'
   >;
   listAttachments: (issueKey: string) => Promise<JiraAttachment[]>;
   downloadAttachment: (id: string) => Promise<Uint8Array>;
@@ -168,6 +179,7 @@ export async function processJob(
       parseCacheByHash.set(file.sha256, file.parse);
     }
   }
+  const inMemoryPagesByHash = new Map<string, string[]>();
 
   // Mark records whose attachment no longer exists in Jira as deleted.
   const updatedFiles: FileRecord[] = [];
@@ -253,6 +265,8 @@ export async function processJob(
             }
             const docs = extractDocs(pages, scannedPages, settings.dateOrder);
             await deps.repo.savePages(att.id, pages);
+            await deps.repo.savePagesByHash(hash, pages);
+            inMemoryPagesByHash.set(hash, pages);
             const parsed: NonNullable<FileRecord['parse']> = {
               pageCount: pages.length,
               scannedPages,
@@ -289,7 +303,47 @@ export async function processJob(
     updatedFiles.push(record);
   }
 
-  const { lines, results, warnings, overall } = runSampleChecks(meta, updatedFiles, settings);
+  // Load cached page text per active parsed file and run ledger-guided vouching.
+  const evidenceByFile: Record<string, DocEvidence[]> = {};
+  for (const file of updatedFiles) {
+    if (file.state !== 'active') continue;
+    if (!file.parse || file.parse.error) continue;
+
+    let pages: string[] | null = file.sha256 ? (inMemoryPagesByHash.get(file.sha256) ?? null) : null;
+    if (pages === null && file.sha256) {
+      pages = await deps.repo.loadPagesByHash(file.sha256);
+    }
+    if (pages === null) {
+      pages = await deps.repo.loadPages(file.attachmentId, file.parse.pageCount);
+    }
+
+    if (pages !== null) {
+      evidenceByFile[file.attachmentId] = vouchDocs(
+        pages,
+        file.parse.scannedPages,
+        meta.sampleLines,
+        settings
+      );
+    } else {
+      evidenceByFile[file.attachmentId] = [
+        {
+          pages: [1],
+          lineId: null,
+          amount: { status: 'unread', foundMinor: null },
+          date: { status: 'unread', foundIso: null },
+          otherDocNumbers: [],
+          readable: false,
+        },
+      ];
+    }
+  }
+
+  const { lines, results, warnings, overall } = runSampleChecks(
+    meta,
+    updatedFiles,
+    settings,
+    evidenceByFile
+  );
 
   const run: CheckRun = {
     id: `${job.issueKey}:${job.seq}`,

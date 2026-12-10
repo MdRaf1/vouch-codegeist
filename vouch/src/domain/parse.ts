@@ -11,9 +11,9 @@ const TRAILING_CURRENCY_RE = new RegExp(
 const NUMERIC_AMOUNT_RE = /^(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?$/;
 
 const ISO_DATE_RE = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/;
-const NUMERIC_DATE_RE = /^(\d{1,2})([/\-.])(\d{1,2})\2(\d{4})$/;
-const DMY_NAMED_RE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})$/;
-const MDY_NAMED_RE = /^([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/;
+const NUMERIC_DATE_RE = /^(\d{1,2})([/\-.])(\d{1,2})\2(\d{2}|\d{4})$/;
+const DMY_NAMED_RE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{2}|\d{4})$/;
+const MDY_NAMED_RE = /^([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2}|\d{4})$/;
 
 const MONTHS: Record<string, number> = {
   jan: 1,
@@ -101,6 +101,23 @@ export function parseAmount(s: string): number | null {
   return isParenNeg || isSignNeg ? -minor : minor;
 }
 
+function expandYear(rawYear: string, referenceYear = 2026): number {
+  const num = Number(rawYear);
+  if (rawYear.length === 4) return num;
+  const baseCentury = Math.floor(referenceYear / 100) * 100;
+  const candidates = [baseCentury - 100 + num, baseCentury + num, baseCentury + 100 + num];
+  let best = candidates[1];
+  let bestDiff = Math.abs(best - referenceYear);
+  for (const c of candidates) {
+    const diff = Math.abs(c - referenceYear);
+    if (diff < bestDiff) {
+      best = c;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
 function toIsoIfValid(year: number, month: number, day: number): string | null {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const d = new Date(Date.UTC(year, month - 1, day));
@@ -116,7 +133,8 @@ function toIsoIfValid(year: number, month: number, day: number): string | null {
 
 export function parseDate(
   s: string,
-  order: DateOrder
+  order: DateOrder,
+  referenceYear = 2026
 ): { iso: string; ambiguous: boolean } | null {
   const trimmed = s.trim();
   if (!trimmed) return null;
@@ -131,7 +149,7 @@ export function parseDate(
   if (numMatch) {
     const a = Number(numMatch[1]);
     const b = Number(numMatch[3]);
-    const year = Number(numMatch[4]);
+    const year = expandYear(numMatch[4], referenceYear);
 
     let day: number;
     let month: number;
@@ -160,7 +178,8 @@ export function parseDate(
   if (dmyNamed) {
     const month = MONTHS[dmyNamed[2].toLowerCase()];
     if (!month) return null;
-    const iso = toIsoIfValid(Number(dmyNamed[3]), month, Number(dmyNamed[1]));
+    const year = expandYear(dmyNamed[3], referenceYear);
+    const iso = toIsoIfValid(year, month, Number(dmyNamed[1]));
     return iso ? { iso, ambiguous: false } : null;
   }
 
@@ -168,7 +187,8 @@ export function parseDate(
   if (mdyNamed) {
     const month = MONTHS[mdyNamed[1].toLowerCase()];
     if (!month) return null;
-    const iso = toIsoIfValid(Number(mdyNamed[3]), month, Number(mdyNamed[2]));
+    const year = expandYear(mdyNamed[3], referenceYear);
+    const iso = toIsoIfValid(year, month, Number(mdyNamed[2]));
     return iso ? { iso, ambiguous: false } : null;
   }
 

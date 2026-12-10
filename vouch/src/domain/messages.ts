@@ -72,3 +72,7 @@ export function missingLinesMessage(
 ): string {
   return `${received} of ${total} received. Missing: ${missingIds.join(', ')}. Upload the invoices for these items.`;
 }
+
+export function unreadableFileMessage(name: string): string {
+  return `We couldn't read ${name}. The auditor will check it.`;
+}

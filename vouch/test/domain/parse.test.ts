@@ -94,6 +94,16 @@ describe('parseDate', () => {
     expect(parseDate('2026/03/19', 'DMY')).toEqual({ iso: '2026-03-19', ambiguous: false });
   });
 
+  test('parses 2-digit year dates using referenceYear century', () => {
+    expect(parseDate('28-Aug-26', 'DMY')).toEqual({ iso: '2026-08-28', ambiguous: false });
+    expect(parseDate('28 Aug 26', 'DMY')).toEqual({ iso: '2026-08-28', ambiguous: false });
+    expect(parseDate('28/08/26', 'DMY')).toEqual({ iso: '2026-08-28', ambiguous: false });
+    expect(parseDate('28.08.26', 'DMY')).toEqual({ iso: '2026-08-28', ambiguous: false });
+    expect(parseDate('Aug 28, 26', 'MDY')).toEqual({ iso: '2026-08-28', ambiguous: false });
+    expect(parseDate('05/11/26', 'DMY', 2026)).toEqual({ iso: '2026-11-05', ambiguous: true });
+    expect(parseDate('28-Aug-99', 'DMY', 2026)).toEqual({ iso: '1999-08-28', ambiguous: false });
+  });
+
   test('validates calendar dates including leap years', () => {
     expect(parseDate('31/02/2026', 'DMY')).toBeNull();
     expect(parseDate('29/02/2026', 'DMY')).toBeNull();

@@ -521,6 +521,70 @@ describe('worker pipeline v2', () => {
     expect(meta?.changedAfterSubmit).toBe(true);
     expect(h.statusCalls).toHaveLength(0);
   });
+
+  test('vouchDocs integration: handles unseen layouts and loads cached pages by sha256 on recheck', async () => {
+    const fakeBytes1 = new Uint8Array([1, 2, 3, 4]);
+    const fakeBytes2 = new Uint8Array([5, 6, 7, 8]);
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        sampleLines: [
+          { id: 'L1', docNumber: 'INV-2026-012', date: '2026-08-28', amountMinor: 5420000 },
+          { id: 'L2', docNumber: 'INV-2026-013', date: '2026-08-28', amountMinor: 1932000 },
+        ],
+      }),
+      attachments: [
+        { id: 'att-1', filename: 'erp.pdf', mimeType: 'application/pdf', size: fakeBytes1.length },
+        { id: 'att-2', filename: 'stacked.pdf', mimeType: 'application/pdf', size: fakeBytes2.length },
+      ],
+      bytesById: { 'att-1': fakeBytes1, 'att-2': fakeBytes2 },
+    });
+
+    let extractCalls = 0;
+    const depsWithSyntheticPdf: PipelineDeps = {
+      ...h.deps,
+      extractPdfPages: async (bytes) => {
+        extractCalls += 1;
+        if (bytes[0] === 1) {
+          return [[
+            'COMMERCIAL TAX INVOICE — Acme Industrial Supplies Ltd., Gulshan Avenue, Dhaka, Bangladesh',
+            'Bill To: Beacon Manufacturing Co., Plot 14, Industrial Area, Gazipur, Bangladesh',
+            'Invoice No.  Dated',
+            'INV-2026-012  28-Aug-26',
+            'Description: Industrial Packaging Units delivered under annual supply contract',
+            'Total  75 Nos  Tk 54,200.00',
+          ].join('\n')];
+        }
+        return [[
+            'TAX INVOICE — Zenith Logistics and Freight Services Ltd., Motijheel Commercial Area, Dhaka',
+            'Bill To: Beacon Manufacturing Co., Plot 14, Industrial Area, Gazipur, Bangladesh',
+            'INV-2026-013',
+            'Date: 28-Aug-26',
+            'Description: Monthly customs clearance and inland freight handling charges',
+            'Amount due',
+            'BDT 19,230.00',
+          ].join('\n')];
+      },
+    };
+
+    const outcome1 = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, depsWithSyntheticPdf);
+    expect(outcome1).toBe('saved');
+    expect(extractCalls).toBe(2);
+
+    const run1 = await h.repo.getLatestRun('VCH-1');
+    expect(run1?.overall).toBe('fail');
+    expect(run1?.lines.find((l) => l.lineId === 'L1')?.status).toBe('matched');
+    expect(run1?.lines.find((l) => l.lineId === 'L2')?.status).toBe('mismatch');
+    expect(run1?.lines.find((l) => l.lineId === 'L2')?.amountMinor).toBe(1923000);
+
+    // Recheck loads page text from sha256 cache without re-downloading or re-extracting PDF
+    const outcome2 = await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'recheck' }, depsWithSyntheticPdf);
+    expect(outcome2).toBe('saved');
+    expect(extractCalls).toBe(2);
+    expect(h.downloads).toEqual(['att-1', 'att-2']);
+    const run2 = await h.repo.getLatestRun('VCH-1');
+    expect(run2?.lines.find((l) => l.lineId === 'L1')?.status).toBe('matched');
+    expect(run2?.lines.find((l) => l.lineId === 'L2')?.status).toBe('mismatch');
+  });
 });
 
 describe('onEvent trigger handler', () => {

@@ -9,6 +9,7 @@ import {
   scannedPdfMessage,
   twoDocsOneLineMessage,
   unmatchedDocMessage,
+  unreadableFileMessage,
 } from './messages';
 import { normalizeDocNumber } from './parse';
 import type {
@@ -24,6 +25,7 @@ import type {
   Settings,
   Verdict,
 } from './types';
+import type { DocEvidence } from './vouch';
 
 export const RULE_VERSION = 'sample-1';
 
@@ -32,11 +34,16 @@ interface MatchedDoc {
   doc: ExtractedDoc;
 }
 
-function docEvidence(file: FileRecord, doc: ExtractedDoc): Evidence {
+interface MatchedEvidence {
+  file: FileRecord;
+  doc: DocEvidence;
+}
+
+function docEvidence(file: FileRecord, pages: number[]): Evidence {
   return {
     attachmentId: file.attachmentId,
     displayName: file.displayName,
-    pages: doc.pages,
+    pages,
   };
 }
 
@@ -53,14 +60,10 @@ function worstVerdict(verdicts: Verdict[]): Verdict {
   return 'pass';
 }
 
-export function runSampleChecks(
-  meta: RequestMeta,
+function deduplicateActiveFiles(
   files: FileRecord[],
-  settings: Settings
-): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
-  const warnings: Reason[] = [];
-
-  // 1. Only active files count; deduplicate by sha256.
+  warnings: Reason[]
+): FileRecord[] {
   const seenByHash = new Map<string, FileRecord>();
   const effectiveFiles: FileRecord[] = [];
 
@@ -85,7 +88,225 @@ export function runSampleChecks(
     effectiveFiles.push(file);
   }
 
-  // 2. Track unreadable and scanned active files.
+  return effectiveFiles;
+}
+
+function runSampleChecksWithEvidence(
+  meta: RequestMeta,
+  effectiveFiles: FileRecord[],
+  evidenceByFile: Record<string, DocEvidence[]>,
+  warnings: Reason[]
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  let unreadableFileCount = 0;
+  const scannedFiles: FileRecord[] = [];
+  const nonScannedUnreadableFiles: FileRecord[] = [];
+
+  for (const file of effectiveFiles) {
+    const fileEvidence = evidenceByFile[file.attachmentId] ?? [];
+    const hasParseError = !file.parse || Boolean(file.parse.error);
+    const isScanned = Boolean(file.parse && file.parse.scannedPages.length > 0);
+    const hasUnreadableDoc = fileEvidence.some((d) => !d.readable);
+
+    if (hasParseError || isScanned || hasUnreadableDoc) {
+      unreadableFileCount += 1;
+    }
+    if (isScanned) {
+      scannedFiles.push(file);
+    } else if (hasParseError || hasUnreadableDoc) {
+      nonScannedUnreadableFiles.push(file);
+    }
+  }
+
+  const matchesByLineId = new Map<string, MatchedEvidence[]>();
+  const addMatch = (lineId: string, entry: MatchedEvidence) => {
+    const existing = matchesByLineId.get(lineId);
+    if (existing) {
+      existing.push(entry);
+    } else {
+      matchesByLineId.set(lineId, [entry]);
+    }
+  };
+
+  for (const file of effectiveFiles) {
+    if (!file.parse || file.parse.error) continue;
+    const docs = evidenceByFile[file.attachmentId] ?? [];
+    for (const doc of docs) {
+      if (doc.lineId !== null) {
+        addMatch(doc.lineId, { file, doc });
+      } else if (doc.readable && doc.otherDocNumbers.length > 0) {
+        warnings.push({
+          code: 'UNMATCHED_DOC',
+          message: unmatchedDocMessage(file.displayName, doc.pages),
+          evidence: [docEvidence(file, doc.pages)],
+          audience: 'both',
+        });
+      }
+    }
+  }
+
+  const lines: LineMatch[] = [];
+  const linkedReasons: Reason[] = [];
+  let linkedVerdict: Verdict = 'pass';
+  const unmatchedLineIds: string[] = [];
+
+  for (const line of meta.sampleLines) {
+    const matches = matchesByLineId.get(line.id) ?? [];
+
+    if (matches.length === 0) {
+      unmatchedLineIds.push(line.id);
+      lines.push({
+        lineId: line.id,
+        status: unreadableFileCount > 0 ? 'unknown' : 'missing',
+      });
+      continue;
+    }
+
+    if (matches.length > 1) {
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'TWO_DOCS_ONE_LINE',
+        message: twoDocsOneLineMessage(line.id, line.docNumber),
+        lineId: line.id,
+        evidence: matches.map((m) => docEvidence(m.file, m.doc.pages)),
+        audience: 'both',
+      });
+      const first = matches[0];
+      lines.push({
+        lineId: line.id,
+        status: 'mismatch',
+        evidence: docEvidence(first.file, first.doc.pages),
+        docNumber: line.docNumber,
+        amountMinor: first.doc.amount.foundMinor,
+        date: first.doc.date.foundIso,
+      });
+      continue;
+    }
+
+    const { file, doc } = matches[0];
+    const ev = docEvidence(file, doc.pages);
+    let hasMismatch = false;
+    let hasUnreadAmount = false;
+
+    if (doc.amount.status === 'mismatch' && doc.amount.foundMinor !== null) {
+      hasMismatch = true;
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'AMOUNT_MISMATCH',
+        message: amountMismatchMessage(line.docNumber, doc.amount.foundMinor, line.amountMinor, line.id),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'both',
+      });
+    } else if (doc.amount.status === 'unread') {
+      hasUnreadAmount = true;
+      if (linkedVerdict === 'pass') linkedVerdict = 'review';
+      linkedReasons.push({
+        code: 'AMOUNT_UNREAD',
+        message: amountUnreadMessage(line.docNumber, line.id, line.amountMinor),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'auditor',
+      });
+    }
+
+    if (doc.date.status === 'mismatch' && doc.date.foundIso !== null) {
+      hasMismatch = true;
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'DATE_MISMATCH',
+        message: dateMismatchMessage(line.docNumber, doc.date.foundIso, line.date, line.id),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'both',
+      });
+    }
+
+    lines.push({
+      lineId: line.id,
+      status: hasMismatch ? 'mismatch' : hasUnreadAmount ? 'unverified' : 'matched',
+      evidence: ev,
+      docNumber: line.docNumber,
+      amountMinor: doc.amount.foundMinor,
+      date: doc.date.foundIso,
+    });
+  }
+
+  const completeReasons: Reason[] = [];
+  let completeVerdict: Verdict = 'pass';
+
+  if (unmatchedLineIds.length > 0) {
+    if (unreadableFileCount > 0) {
+      completeVerdict = 'review';
+      completeReasons.push({
+        code: 'NOT_FOUND_YET',
+        message: notFoundYetMessage(unreadableFileCount),
+        audience: 'both',
+      });
+    } else {
+      completeVerdict = 'fail';
+      const total = meta.sampleLines.length;
+      const received = total - unmatchedLineIds.length;
+      completeReasons.push({
+        code: 'MISSING_LINES',
+        message: missingLinesMessage(received, total, unmatchedLineIds),
+        audience: 'both',
+      });
+    }
+  }
+
+  for (const file of scannedFiles) {
+    completeReasons.push({
+      code: 'SCANNED_PDF',
+      message: scannedPdfMessage(file.displayName),
+      evidence: [
+        {
+          attachmentId: file.attachmentId,
+          displayName: file.displayName,
+          pages: file.parse!.scannedPages,
+        },
+      ],
+      audience: 'client',
+    });
+  }
+
+  for (const file of nonScannedUnreadableFiles) {
+    completeReasons.push({
+      code: 'UNREADABLE_FILE',
+      message: unreadableFileMessage(file.displayName),
+      evidence: [
+        {
+          attachmentId: file.attachmentId,
+          displayName: file.displayName,
+        },
+      ],
+      audience: 'client',
+    });
+  }
+
+  const results: CheckResult[] = [
+    { check: 'linked', verdict: linkedVerdict, reasons: linkedReasons },
+    { check: 'complete', verdict: completeVerdict, reasons: completeReasons },
+  ];
+
+  const overall = worstVerdict([linkedVerdict, completeVerdict]);
+
+  return { lines, results, warnings, overall };
+}
+
+export function runSampleChecks(
+  meta: RequestMeta,
+  files: FileRecord[],
+  settings: Settings,
+  evidenceByFile?: Record<string, DocEvidence[]>
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  const warnings: Reason[] = [];
+  const effectiveFiles = deduplicateActiveFiles(files, warnings);
+
+  if (evidenceByFile !== undefined) {
+    return runSampleChecksWithEvidence(meta, effectiveFiles, evidenceByFile, warnings);
+  }
+
+  // Legacy path when evidenceByFile is omitted (used by legacy unit tests).
   let unreadableFileCount = 0;
   const scannedFiles: FileRecord[] = [];
   for (const file of effectiveFiles) {
@@ -97,7 +318,6 @@ export function runSampleChecks(
     }
   }
 
-  // 3. Index sample lines by normalized docNumber.
   const lineByNormDoc = new Map<string, SampleLine>();
   for (const line of meta.sampleLines) {
     const norm = normalizeDocNumber(line.docNumber);
@@ -106,7 +326,6 @@ export function runSampleChecks(
     }
   }
 
-  // 4. Match readable docs to sample lines.
   const matchesByLineId = new Map<string, MatchedDoc[]>();
   const addMatch = (lineId: string, entry: MatchedDoc) => {
     const existing = matchesByLineId.get(lineId);
@@ -142,14 +361,13 @@ export function runSampleChecks(
         warnings.push({
           code: 'UNMATCHED_DOC',
           message: unmatchedDocMessage(file.displayName, doc.pages),
-          evidence: [docEvidence(file, doc)],
+          evidence: [docEvidence(file, doc.pages)],
           audience: 'both',
         });
       }
     }
   }
 
-  // 5. Evaluate Linked check & build LineMatch list.
   const lines: LineMatch[] = [];
   const linkedReasons: Reason[] = [];
   let linkedVerdict: Verdict = 'pass';
@@ -173,14 +391,14 @@ export function runSampleChecks(
         code: 'TWO_DOCS_ONE_LINE',
         message: twoDocsOneLineMessage(line.id, line.docNumber),
         lineId: line.id,
-        evidence: matches.map((m) => docEvidence(m.file, m.doc)),
+        evidence: matches.map((m) => docEvidence(m.file, m.doc.pages)),
         audience: 'both',
       });
       const first = matches[0];
       lines.push({
         lineId: line.id,
         status: 'mismatch',
-        evidence: docEvidence(first.file, first.doc),
+        evidence: docEvidence(first.file, first.doc.pages),
         docNumber: first.doc.docNumber,
         amountMinor: first.doc.amountMinor,
         date: first.doc.date,
@@ -189,7 +407,7 @@ export function runSampleChecks(
     }
 
     const { file, doc } = matches[0];
-    const ev = docEvidence(file, doc);
+    const ev = docEvidence(file, doc.pages);
     const displayDocNum = doc.docNumber ?? line.docNumber;
     let hasMismatch = false;
     let hasUnreadAmount = false;
@@ -249,7 +467,6 @@ export function runSampleChecks(
     });
   }
 
-  // 6. Evaluate Complete check.
   const completeReasons: Reason[] = [];
   let completeVerdict: Verdict = 'pass';
 
