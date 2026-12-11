@@ -76,23 +76,42 @@ Follow **[TESTING.md](./TESTING.md)** for a step-by-step walkthrough covering:
 
 ## Evaluation
 
-Results on the 82-case deterministic evaluation suite (`EVAL-RESULTS.md`):
+Every number below comes from `npm run eval`, which runs the same checks code that runs in Forge.
+
+### Development set
+
+`vouch/eval/cases`: 131 labelled cases written alongside the rules (70 with one planted defect, 61 clean).
 
 ```text
-Cases: 82 (50 with a defect, 32 clean)
-Defects caught automatically: 50/50 (100%)
-False bounces on clean files: 0/32
-Needs-review (abstentions): 7/82 (9%)
-Wrong reason (failed, but not with the expected code): 0
-Per kind: sample 16/16 caught · schedule 18/18 caught · document 16/16 caught
-
-No cases differed from expected.
+Defects caught automatically: 70/70 (100%)
+False bounces on clean files: 0/61
+Needs-review (abstentions): 13/131 (10%)
 ```
 
-Held-out evaluation:
+These cases shaped the rules. They show the rules work as designed, not how well they generalise.
 
-{HELD_OUT_RESULTS}
+### Sealed held-out rounds
 
+The lead generated six rounds of 30–40 cases (220 in total). They use invoice, schedule and bank-statement layouts the parsers were not built against: lakh grouping, "/=" amounts, credit notes, merged PDFs, prior-year comparative columns, '000 schedules, split statements, columnar statement headers, foreign-currency invoices and more. The builder never saw these files. Each round ran once on the code as it stood. The failure classes it exposed were then fixed with new fixtures of the builder's own, and the next round used new layouts.
+
+| Round | Cases | Defects caught | Clean files bounced | Sent to manual review |
+|---|---|---|---|---|
+| 1 | 30 | 6/16 (38%) | 0/14 | 19/30 (63%) |
+| 2 | 30 | 13/16 (81%) | 0/14 | 5/30 (17%) |
+| 3 | 30 | 10/15 (67%) | 1/15 | 8/30 (27%) |
+| 4 | 40 | 18/20 (90%) | 3/20 | 4/40 (10%) |
+| 5 | 40 | 14/20 (70%) | 2/20 | 5/40 (13%) |
+| **6 (final)** | **40** | **12/20 (60%)** | **1/20** | **13/40 (33%)** |
+
+**Round 6 is our honest estimate for layouts Vouch has never seen.** About 60% of planted defects were bounced automatically, a third of submissions went to the auditor's manual check, and 1 clean file in 20 was wrongly bounced. That file was a US-dollar invoice checked against a taka ledger amount; foreign-currency documents now go to review.
+
+Re-run on the submitted code (these rounds are no longer held out, because their failures were fixed):
+- rounds 1–5: every defect caught, 0 false bounces, 0% manual review
+- round 6: 17/20 caught, 0/20 false bounces, 4/40 manual review
+
+The rounds shaped the design. Vouch now refuses to bounce when its own reading is uncertain: an ambiguous amount column, a schedule total it had to infer, a difference of exactly ×1,000, a document in another currency, a page marker it can't place. Those go to the auditor instead. "Manual review" is never counted as a defect caught.
+
+Reproduce the development set: `cd vouch && npm run eval -- --dir eval/cases`
 ---
 
 ## Architecture
