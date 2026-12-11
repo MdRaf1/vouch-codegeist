@@ -1,3 +1,4 @@
+import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
 import type {
   CheckResult,
   CheckRun,
@@ -5,6 +6,7 @@ import type {
   LineMatch,
   Override,
   Reason,
+  ReopenedInfo,
   RequestKind,
   RequestMeta,
   Snapshot,
@@ -104,6 +106,9 @@ export interface AuditorView {
   warnings: AuditorReason[];
   runs: AuditorRunSummary[];
   snapshot: Snapshot | null;
+  snapshotHistory: Snapshot[];
+  reopened: ReopenedInfo | null;
+  reopenedBanner: string | null;
   acceptedOverride: Override | null;
   canAccept: boolean;
   canOverride: boolean;
@@ -123,6 +128,7 @@ const VALID_TRIGGERS: ReadonlySet<Trigger> = new Set([
   'submit',
   'withdraw',
   'recheck',
+  'reopen',
 ]);
 
 const VALID_STATUSES: ReadonlySet<VouchStatus> = new Set([
@@ -294,6 +300,9 @@ export function toAuditorView(
       warnings: [],
       runs: [],
       snapshot: null,
+      snapshotHistory: [],
+      reopened: null,
+      reopenedBanner: null,
       acceptedOverride: null,
       canAccept: false,
       canOverride: false,
@@ -382,6 +391,9 @@ export function toAuditorView(
     }));
 
   const snapshot = safeMeta.snapshot ?? null;
+  const snapshotHistory = Array.isArray(safeMeta.snapshotHistory) ? safeMeta.snapshotHistory : [];
+  const reopened = safeMeta.reopened ?? null;
+  const reopenedBanner = formatReopenedBanner(reopened);
   const acceptedOverride = findAcceptedOverride(snapshot, safeMeta.overrides);
   const canAccept = overall !== null && overall !== 'fail' && status !== 'accepted';
   const canOverride = overall === 'fail' && status !== 'accepted';
@@ -407,6 +419,9 @@ export function toAuditorView(
     warnings,
     runs,
     snapshot,
+    snapshotHistory,
+    reopened,
+    reopenedBanner,
     acceptedOverride,
     canAccept,
     canOverride,
@@ -432,6 +447,44 @@ function normalizeReasons(raw: unknown): AuditorReason[] {
       audience: isAudience(item.audience) ? item.audience : 'both',
       ...(typeof item.lineId === 'string' ? { lineId: item.lineId } : {}),
     }));
+}
+
+export function formatReopenedBanner(reopened: ReopenedInfo | null | undefined): string | null {
+  if (!reopened) {
+    return null;
+  }
+  const filesText = reopened.files.length > 0 ? reopened.files.join(', ') : 'Evidence';
+  const verb = reopened.reason === 'deleted_file' ? 'deleted' : 'added';
+  const trimmedAt = reopened.at.trim();
+  const dateText = /^\d{4}-\d{2}-\d{2}/.test(trimmedAt)
+    ? formatDisplayDate(trimmedAt.slice(0, 10))
+    : formatDisplayDateTime(trimmedAt);
+  return `Changed after acceptance: ${filesText} ${verb} on ${dateText}. Review again before accepting.`;
+}
+
+function normalizeReopened(raw: unknown): ReopenedInfo | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const rec = raw as Record<string, unknown>;
+  const at = typeof rec.at === 'string' && rec.at.trim() ? rec.at.trim() : null;
+  const reason = rec.reason === 'new_file' || rec.reason === 'deleted_file' ? rec.reason : null;
+  if (!at || !reason) {
+    return null;
+  }
+  const files = Array.isArray(rec.files)
+    ? rec.files.filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+    : [];
+  return { at, reason, files };
+}
+
+function normalizeSnapshotHistory(raw: unknown): Snapshot[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .map((item) => normalizeSnapshot(item))
+    .filter((item): item is Snapshot => item !== null);
 }
 
 function normalizeSnapshot(raw: unknown): Snapshot | null {
@@ -614,6 +667,12 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
   const warnings = normalizeReasons(rec.warnings);
   const runs = normalizeRuns(rec.runs);
   const snapshot = normalizeSnapshot(rec.snapshot);
+  const snapshotHistory = normalizeSnapshotHistory(rec.snapshotHistory);
+  const reopened = normalizeReopened(rec.reopened);
+  const reopenedBanner =
+    typeof rec.reopenedBanner === 'string' && rec.reopenedBanner.trim()
+      ? rec.reopenedBanner.trim()
+      : formatReopenedBanner(reopened);
   const acceptedOverride = normalizeOverride(rec.acceptedOverride);
   const scheduleEvidence = normalizeScheduleEvidence(rec.scheduleEvidence);
   const documentEvidence = normalizeDocumentEvidence(rec.documentEvidence);
@@ -650,6 +709,9 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
     warnings,
     runs,
     snapshot,
+    snapshotHistory,
+    reopened,
+    reopenedBanner,
     acceptedOverride,
     canAccept,
     canOverride,

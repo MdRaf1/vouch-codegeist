@@ -50,6 +50,8 @@ export interface RequestMeta {
   sampleLines: SampleLine[];
   status: VouchStatus;
   snapshot?: Snapshot;
+  snapshotHistory?: Snapshot[];
+  reopened?: ReopenedInfo;
   lastPostedFingerprint?: string;
   changedAfterSubmit?: boolean;
   owner?: string;
@@ -125,7 +127,13 @@ export interface LineMatch {
   date?: string | null;
 }
 
-export type Trigger = 'upload' | 'submit' | 'withdraw' | 'recheck';
+export type Trigger = 'upload' | 'submit' | 'withdraw' | 'recheck' | 'reopen';
+
+export interface ReopenedInfo {
+  at: string;
+  reason: 'new_file' | 'deleted_file';
+  files: string[];
+}
 
 export interface CheckRun {
   id: string;

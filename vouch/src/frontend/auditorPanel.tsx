@@ -13,7 +13,7 @@ import ForgeReconciler, {
   User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { formatAmountMinor } from '../domain/messages';
+import { formatAmountMinor, formatDisplayDateTime } from '../domain/messages';
 import {
   AUDITOR_EVIDENCE_COLUMNS,
   formatAuditorFileLabel,
@@ -72,6 +72,7 @@ const AuditorPanel = () => {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
+  const [showEarlierAcceptances, setShowEarlierAcceptances] = useState(false);
 
   const mountedRef = useRef(true);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -406,6 +407,47 @@ const AuditorPanel = () => {
         <SectionMessage appearance="error">
           <Text>{error}</Text>
         </SectionMessage>
+      )}
+
+      {current.reopenedBanner && (
+        <SectionMessage appearance="warning">
+          <Text>{current.reopenedBanner}</Text>
+        </SectionMessage>
+      )}
+
+      {current.snapshotHistory.length > 0 && (
+        <Stack space="space.100">
+          <Inline>
+            <Button
+              appearance="subtle"
+              onClick={() => setShowEarlierAcceptances((prev) => !prev)}
+            >
+              {`Earlier acceptances (${current.snapshotHistory.length})`}
+            </Button>
+          </Inline>
+          {showEarlierAcceptances && (
+            <Stack space="space.050">
+              {current.snapshotHistory.map((snap, idx) => (
+                <Inline
+                  key={`${snap.runId}-${snap.acceptedAt}-${idx}`}
+                  space="space.050"
+                  alignBlock="center"
+                >
+                  {snap.acceptedBy &&
+                  snap.acceptedBy.trim() &&
+                  snap.acceptedBy.trim() !== 'unknown' ? (
+                    <User accountId={snap.acceptedBy.trim()} />
+                  ) : (
+                    <Text>an auditor</Text>
+                  )}
+                  <Text>
+                    {`· ${formatDisplayDateTime(snap.acceptedAt)} · run ${snap.runId} (seq ${snap.seq})`}
+                  </Text>
+                </Inline>
+              ))}
+            </Stack>
+          )}
+        </Stack>
       )}
 
       {current.status === 'accepted' && current.snapshot && (

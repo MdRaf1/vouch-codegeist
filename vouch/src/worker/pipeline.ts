@@ -372,11 +372,40 @@ export async function processJob(
     settings
   );
 
+  let reopenChange: { reason: 'new_file' | 'deleted_file'; files: string[] } | null = null;
+  if (meta.status === 'accepted' && meta.snapshot) {
+    const snapshotHashes = meta.snapshot.fileHashes;
+    const newActiveFiles = updatedFiles.filter(
+      (f) =>
+        f.state === 'active' &&
+        (!Object.prototype.hasOwnProperty.call(snapshotHashes, f.attachmentId) ||
+          snapshotHashes[f.attachmentId] !== f.sha256)
+    );
+    const deletedSnapshotFiles: string[] = [];
+    for (const snapshotAttId of Object.keys(snapshotHashes)) {
+      if (!jiraIds.has(snapshotAttId)) {
+        const fileRec = updatedFiles.find((f) => f.attachmentId === snapshotAttId);
+        deletedSnapshotFiles.push(fileRec?.displayName ?? snapshotAttId);
+      }
+    }
+    if (newActiveFiles.length > 0) {
+      reopenChange = {
+        reason: 'new_file',
+        files: newActiveFiles.map((f) => f.displayName),
+      };
+    } else if (deletedSnapshotFiles.length > 0) {
+      reopenChange = {
+        reason: 'deleted_file',
+        files: deletedSnapshotFiles,
+      };
+    }
+  }
+
   const run: CheckRun = {
     id: `${job.issueKey}:${job.seq}`,
     issueKey: job.issueKey,
     seq: job.seq,
-    trigger: job.trigger,
+    trigger: reopenChange ? 'reopen' : job.trigger,
     at: now(),
     ruleVersion: RULE_VERSION,
     files: updatedFiles.map((f) => ({
@@ -394,6 +423,25 @@ export async function processJob(
   const saveOutcome = await deps.repo.saveRun(run);
   if (saveOutcome === 'stale') {
     return 'stale';
+  }
+
+  if (reopenChange && meta.snapshot) {
+    const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
+    const { snapshot: prevSnapshot, ...restMeta } = meta;
+    const updatedMeta: RequestMeta = {
+      ...restMeta,
+      status: nextStatus,
+      snapshotHistory: [...(meta.snapshotHistory ?? []), prevSnapshot],
+      reopened: {
+        at: now(),
+        reason: reopenChange.reason,
+        files: reopenChange.files,
+      },
+      changedAfterSubmit: false,
+    };
+    await deps.repo.saveRequest(updatedMeta);
+    await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
+    return 'saved';
   }
 
   if (job.trigger === 'submit' && meta.status !== 'accepted') {

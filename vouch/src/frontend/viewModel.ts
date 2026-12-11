@@ -15,6 +15,9 @@ export const CHANGED_AFTER_SUBMIT_NOTICE =
 
 export const ACCEPTED_NOTICE = 'Accepted by your auditor. No action needed.';
 
+export const REOPENED_NOTICE =
+  "You added a file after your auditor accepted this request. They'll review it again.";
+
 export function formatLastChecked(lastCheckedAt: string | null): string | null {
   if (!lastCheckedAt || !lastCheckedAt.trim()) {
     return null;
@@ -75,6 +78,7 @@ export interface PortalView {
   warnings: PortalWarning[];
   changedAfterSubmit: boolean;
   notice: string | null;
+  reopenedNotice: string | null;
   acceptedMessage: string | null;
   canWithdraw: boolean;
   canSubmit: boolean;
@@ -518,6 +522,7 @@ export function toPortalView(
   const warnings = collectClientWarnings(safeRun);
   const changedAfterSubmit = Boolean(safeMeta?.changedAfterSubmit) && status === 'requested';
   const notice = changedAfterSubmit ? CHANGED_AFTER_SUBMIT_NOTICE : null;
+  const reopenedNotice = safeMeta?.reopened && status !== 'accepted' ? REOPENED_NOTICE : null;
   const acceptedMessage = status === 'accepted' ? ACCEPTED_NOTICE : null;
   const isSubmitting = status === 'submitted';
   const canWithdraw = status !== 'accepted';
@@ -540,6 +545,7 @@ export function toPortalView(
     warnings,
     changedAfterSubmit,
     notice,
+    reopenedNotice,
     acceptedMessage,
     canWithdraw,
     canSubmit,
@@ -699,6 +705,13 @@ export function normalizePortalView(raw: unknown): PortalView {
         ? CHANGED_AFTER_SUBMIT_NOTICE
         : null;
 
+  const reopenedNotice =
+    status !== 'accepted' &&
+    typeof record.reopenedNotice === 'string' &&
+    record.reopenedNotice.trim()
+      ? record.reopenedNotice.trim()
+      : null;
+
   const acceptedMessage =
     status === 'accepted'
       ? typeof record.acceptedMessage === 'string' && record.acceptedMessage.trim()
@@ -737,6 +750,7 @@ export function normalizePortalView(raw: unknown): PortalView {
     warnings,
     changedAfterSubmit,
     notice,
+    reopenedNotice,
     acceptedMessage,
     canWithdraw,
     canSubmit,

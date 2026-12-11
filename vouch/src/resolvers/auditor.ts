@@ -261,8 +261,9 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         fileHashes: buildActiveFileHashes(files),
       };
 
+      const { reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
-        ...meta,
+        ...rest,
         status: 'accepted',
         snapshot,
         changedAfterSubmit: false,
@@ -318,8 +319,9 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         checks: failedChecks,
       };
 
+      const { reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
-        ...meta,
+        ...rest,
         status: 'accepted',
         snapshot,
         overrides: [...(meta.overrides ?? []), override],
@@ -355,7 +357,7 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         return { error: `Failed to post comment (${commentRes.status})` };
       }
 
-      const { snapshot: _prevSnapshot, ...rest } = meta;
+      const { snapshot: _prevSnapshot, reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
         ...rest,
         status: 'needs_changes',

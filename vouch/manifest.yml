@@ -63,6 +63,7 @@ modules:
       function: on-upload
       events:
         - avi:jira:created:attachment
+        - avi:jira:deleted:attachment
         - avi:jira:commented:issue
       filter:
         ignoreSelf: true

@@ -1006,4 +1006,126 @@ describe('auditor resolvers', () => {
     expect(formatAuditorFileLabel('multi_tab.xlsx', view.files)).toBe('multi_tab.xlsx (2 sheets)');
     expect(formatAuditorFileLabel('erp_report.pdf', view.files)).toBe('erp_report.pdf (3 pages)');
   });
+
+  test('auditorViewModel shows exact reopened banner for added and deleted files and preserves snapshotHistory', () => {
+    const earlierSnapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T09:15:00.000Z',
+      fileHashes: { 'att-1': 'hash-1' },
+    };
+    const reopenedAddedMeta: RequestMeta = {
+      ...makeMeta('VCH-1', 'ready_review'),
+      snapshotHistory: [earlierSnapshot],
+      reopened: {
+        at: '2026-12-11T10:30:00.000Z',
+        reason: 'new_file',
+        files: ['P-02.pdf'],
+      },
+    };
+    const reopenRun: CheckRun = {
+      ...makeRun('VCH-1', 'pass'),
+      trigger: 'reopen',
+    };
+
+    const viewAdded = toAuditorView(reopenedAddedMeta, [], reopenRun);
+    expect(viewAdded.reopenedBanner).toBe(
+      'Changed after acceptance: P-02.pdf added on 11 Dec 2026. Review again before accepting.'
+    );
+    expect(viewAdded.snapshotHistory).toEqual([earlierSnapshot]);
+    expect(viewAdded.runs[0]?.trigger).toBe('reopen');
+
+    const normalizedAdded = normalizeAuditorView({ body: viewAdded });
+    expect(normalizedAdded.reopenedBanner).toBe(
+      'Changed after acceptance: P-02.pdf added on 11 Dec 2026. Review again before accepting.'
+    );
+    expect(normalizedAdded.snapshotHistory).toEqual([earlierSnapshot]);
+    expect(normalizedAdded.runs[0]?.trigger).toBe('reopen');
+
+    const reopenedDeletedMeta: RequestMeta = {
+      ...makeMeta('VCH-1', 'ready_manual'),
+      snapshotHistory: [earlierSnapshot],
+      reopened: {
+        at: '2026-12-11T10:30:00.000Z',
+        reason: 'deleted_file',
+        files: ['P-01.pdf'],
+      },
+    };
+    const viewDeleted = normalizeAuditorView({
+      body: toAuditorView(reopenedDeletedMeta, [], reopenRun),
+    });
+    expect(viewDeleted.reopenedBanner).toBe(
+      'Changed after acceptance: P-01.pdf deleted on 11 Dec 2026. Review again before accepting.'
+    );
+  });
+
+  test('acceptEvidence, overrideAndAccept, and sendBack clear reopened while preserving snapshotHistory', async () => {
+    const earlierSnapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T09:15:00.000Z',
+      fileHashes: { 'att-1': 'hash-1' },
+    };
+    const reopenedInfo = {
+      at: '2026-12-11T10:30:00.000Z',
+      reason: 'new_file' as const,
+      files: ['P-02.pdf'],
+    };
+
+    // acceptEvidence
+    const hAccept = makeDeps({
+      requests: {
+        'VCH-1': {
+          ...makeMeta('VCH-1', 'ready_review'),
+          snapshotHistory: [earlierSnapshot],
+          reopened: reopenedInfo,
+        },
+      },
+      runs: { 'VCH-1': makeRun('VCH-1', 'pass') },
+    });
+    const acceptHandlers = createAuditorHandlers(hAccept.deps);
+    await acceptHandlers.acceptEvidence({ context: { accountId: 'auditor-7', extension: { issue: { key: 'VCH-1' } } } });
+    expect(hAccept.requests.get('VCH-1')?.reopened).toBeUndefined();
+    expect(hAccept.requests.get('VCH-1')?.snapshotHistory).toEqual([earlierSnapshot]);
+
+    // overrideAndAccept
+    const hOverride = makeDeps({
+      requests: {
+        'VCH-1': {
+          ...makeMeta('VCH-1', 'ready_manual'),
+          snapshotHistory: [earlierSnapshot],
+          reopened: reopenedInfo,
+        },
+      },
+      runs: { 'VCH-1': makeRun('VCH-1', 'fail') },
+    });
+    const overrideHandlers = createAuditorHandlers(hOverride.deps);
+    await overrideHandlers.overrideAndAccept({
+      context: { accountId: 'auditor-7', extension: { issue: { key: 'VCH-1' } } },
+      payload: { reason: 'Manually verified replacement invoice' },
+    });
+    expect(hOverride.requests.get('VCH-1')?.reopened).toBeUndefined();
+    expect(hOverride.requests.get('VCH-1')?.snapshotHistory).toEqual([earlierSnapshot]);
+
+    // sendBack
+    const hSendBack = makeDeps({
+      requests: {
+        'VCH-1': {
+          ...makeMeta('VCH-1', 'ready_manual'),
+          snapshotHistory: [earlierSnapshot],
+          reopened: reopenedInfo,
+        },
+      },
+      runs: { 'VCH-1': makeRun('VCH-1', 'fail') },
+    });
+    const sendBackHandlers = createAuditorHandlers(hSendBack.deps);
+    await sendBackHandlers.sendBack({
+      context: { accountId: 'auditor-7', extension: { issue: { key: 'VCH-1' } } },
+      payload: { note: 'Please re-upload the signed invoice' },
+    });
+    expect(hSendBack.requests.get('VCH-1')?.reopened).toBeUndefined();
+    expect(hSendBack.requests.get('VCH-1')?.snapshotHistory).toEqual([earlierSnapshot]);
+  });
 });
