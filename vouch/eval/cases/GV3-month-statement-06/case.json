@@ -1,0 +1,39 @@
+{
+  "id": "GV3-month-statement-06",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV3-06",
+    "ref": "PBC-GV3-06",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with month-only period header",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-dec-month.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

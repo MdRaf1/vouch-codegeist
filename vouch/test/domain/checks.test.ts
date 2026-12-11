@@ -727,4 +727,111 @@ describe('runSampleChecks', () => {
     const matchOut = runChecks(matchMeta, [file], { "att-mr-1": [receiptText] }, baseSettings);
     expect(matchOut.overall).toBe("pass");
   });
+
+  test("hotel folio Departure: 20-11-2026 vs ledger 2026-11-02 returns DATE_MISMATCH (fail)", () => {
+    const folioText = [
+      "GRAND HOTEL FOLIO",
+      "Invoice No: FOLIO-884",
+      "Departure: 20-11-2026",
+      "Total Due: 4,200.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-hf-1",
+      displayName: "hotel-folio.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-hf-1",
+      uploadedAt: "2026-11-25T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-200",
+      ref: "PBC-200",
+      area: "Travel",
+      kind: "sample",
+      title: "Travel expenses",
+      sampleLines: [
+        { id: "HF-01", docNumber: "FOLIO-884", date: "2026-11-02", amountMinor: 420000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-hf-1": [folioText] }, baseSettings);
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.reasons.some((r) => r.code === "DATE_MISMATCH")).toBe(true);
+  });
+
+  test("matched document with no readable date returns review (DATE_UNREAD), not pass", () => {
+    const invText = [
+      "TAX INVOICE",
+      "Invoice No: INV-NODATE-01",
+      "Grand Total: 15,000.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-nd-1",
+      displayName: "inv-nodate.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-nd-1",
+      uploadedAt: "2026-11-25T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-201",
+      ref: "PBC-201",
+      area: "Purchases",
+      kind: "sample",
+      title: "Purchases sample",
+      sampleLines: [
+        { id: "L-ND", docNumber: "INV-NODATE-01", date: "2026-11-02", amountMinor: 1500000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-nd-1": [invText] }, baseSettings);
+    expect(out.overall).toBe("review");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    const reason = linked.reasons.find((r) => r.code === "DATE_UNREAD");
+    expect(reason).toBeDefined();
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe(
+      "INV-NODATE-01 matched L-ND, but its date couldn't be read. Check it against 2 Nov 2026."
+    );
+    expect(out.lines[0].status).toBe("unverified");
+  });
+
+  test("debit note Amount debited: 12,600.00 vs ledger 16,200.00 returns AMOUNT_MISMATCH (fail)", () => {
+    const dnText = [
+      "DEBIT NOTE",
+      "Debit Note No: DN-2026-09",
+      "Date: 15/09/2026",
+      "Amount debited: 12,600.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-dn-1",
+      displayName: "dn-2026-09.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-dn-1",
+      uploadedAt: "2026-09-20T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-202",
+      ref: "PBC-202",
+      area: "Purchases",
+      kind: "sample",
+      title: "Debit notes",
+      sampleLines: [
+        { id: "DN-01", docNumber: "DN-2026-09", date: "2026-09-15", amountMinor: 1620000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-dn-1": [dnText] }, baseSettings);
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(true);
+  });
 });

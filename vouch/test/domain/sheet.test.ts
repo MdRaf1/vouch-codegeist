@@ -311,4 +311,60 @@ describe('spreadsheet summary and parsing', () => {
     expect(mismatched.headerRow).toBeNull();
     expect(mismatched.sumMinor).toBeNull();
   });
+
+  test("excludes Total prepayments row from sum and sets labelledTotalMinor", () => {
+    const rows: string[][] = [
+      ["Description", "Amount"],
+      ["Insurance", "12,000.00"],
+      ["Rent", "8,000.00"],
+      ["Total prepayments", "20,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.dataRows).toBe(2);
+    expect(summary.sumMinor).toBe(2000000);
+    expect(summary.labelledTotalMinor).toBe(2000000);
+  });
+
+  test("running-total guard treats last unlabelled row equal to sum above as labelledTotalMinor", () => {
+    const rows: string[][] = [
+      ["Description", "Amount"],
+      ["Insurance", "12,000.00"],
+      ["Rent", "8,000.00"],
+      ["", "20,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.dataRows).toBe(2);
+    expect(summary.sumMinor).toBe(2000000);
+    expect(summary.labelledTotalMinor).toBe(2000000);
+  });
+
+  test("extracts unambiguous schedule title date in first 3 rows as labelled as-at", () => {
+    const rows: string[][] = [
+      ["Prepayments schedule - 30.06.2026"],
+      ["Description", "Amount"],
+      ["Insurance", "12,000.00"],
+      ["Total prepayments", "12,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.metaDates).toContainEqual({
+      label: "as at",
+      iso: "2026-06-30",
+      ambiguous: false,
+    });
+  });
+
+  test("extracts ambiguous schedule title date in first 3 rows with ambiguous flag", () => {
+    const rows: string[][] = [
+      ["Prepayments schedule - 06.05.2026"],
+      ["Description", "Amount"],
+      ["Insurance", "12,000.00"],
+      ["Total prepayments", "12,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.metaDates).toContainEqual({
+      label: "as at",
+      iso: "2026-05-06",
+      ambiguous: true,
+    });
+  });
 });

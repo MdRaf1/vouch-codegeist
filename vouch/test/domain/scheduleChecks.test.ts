@@ -880,4 +880,109 @@ describe('formatDisplayDate and client-facing date messages', () => {
     expect(complete.reasons.some((r) => r.code === "ROW_COUNT_DIFFERS")).toBe(false);
     expect(out.overall).toBe("pass");
   });
+
+  test("mismatch with computed sum only (no labelled total) returns review (SCHEDULE_TOTAL_UNCONFIRMED), not fail", () => {
+    const reportText = [
+      "Acme Trading Ltd — AR Ageing Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 25,000.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 2500000 }),
+      [
+        makeScheduleFile({
+          dataRows: 2,
+          sumMinor: 2000000,
+          labelledTotalMinor: null,
+        }),
+        makeReportFile(),
+      ],
+      { "rep-1": [reportText] },
+      baseSettings
+    );
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.verdict).toBe("review");
+    const reason = source.reasons.find((r) => r.code === "SCHEDULE_TOTAL_UNCONFIRMED");
+    expect(reason).toBeDefined();
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe(
+      "Couldn't find the schedule's total row. The rows add up to 20,000.00; the trial balance shows 25,000.00. Check it manually."
+    );
+    expect(source.reasons.some((r) => r.code === "SCHEDULE_TB_MISMATCH")).toBe(false);
+    expect(out.overall).toBe("review");
+  });
+
+  test("schedule title date 30.06.2026 vs request 2026-12-31 returns WRONG_AS_AT citing the schedule", () => {
+    const csvText = [
+      "Prepayments schedule - 30.06.2026",
+      "Description,Amount",
+      "Insurance,12500.00",
+      "Total prepayments,12500.00",
+    ].join("\n");
+    const sched: FileRecord = {
+      ...makeScheduleFile(),
+      displayName: "prepayments.csv",
+      mime: "text/csv",
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [],
+      },
+    };
+    const reportText = [
+      "Acme Trading Ltd — Prepayments Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 12,500.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 1250000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [csvText], "rep-1": [reportText] },
+      baseSettings
+    );
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("fail");
+    const reason = linked.reasons.find((r) => r.code === "WRONG_AS_AT");
+    expect(reason).toBeDefined();
+    expect(reason?.evidence?.[0].attachmentId).toBe(sched.attachmentId);
+  });
+
+  test("ambiguous schedule title date 06.05.2026 vs request 2026-12-31 returns review (AS_AT_UNREAD)", () => {
+    const csvText = [
+      "Prepayments schedule - 06.05.2026",
+      "Description,Amount",
+      "Insurance,12500.00",
+      "Total prepayments,12500.00",
+    ].join("\n");
+    const sched: FileRecord = {
+      ...makeScheduleFile(),
+      displayName: "prepayments.csv",
+      mime: "text/csv",
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [],
+      },
+    };
+    const reportText = [
+      "Acme Trading Ltd — Prepayments Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 12,500.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 1250000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [csvText], "rep-1": [reportText] },
+      baseSettings
+    );
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("review");
+    expect(linked.reasons.some((r) => r.code === "AS_AT_UNREAD")).toBe(true);
+    expect(linked.reasons.some((r) => r.code === "WRONG_AS_AT")).toBe(false);
+  });
 });

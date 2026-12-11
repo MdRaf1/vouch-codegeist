@@ -88,6 +88,14 @@ export function dateMismatchMessage(
   return `${docNumber} shows ${formatDisplayDate(docDate)}, but the ledger records ${formatDisplayDate(lineDate)} for ${lineId}. Upload the correct invoice or explain the difference in a reply.`;
 }
 
+export function dateUnreadMessage(
+  docNumber: string,
+  lineId: string,
+  ledgerDateIso: string
+): string {
+  return `${docNumber} matched ${lineId}, but its date couldn't be read. Check it against ${formatDisplayDate(ledgerDateIso)}.`;
+}
+
 export function dateUncertainMessage(
   docNumber: string,
   docDate: string,
@@ -160,6 +168,14 @@ export function reportTbMismatchMessage(
 
 export function reportTotalUnreadMessage(expectedMinor: number): string {
   return `Couldn't read the report's total. Check it against ${formatAmountMinor(expectedMinor)}.`;
+}
+
+export function scheduleTotalUnconfirmedMessage(
+  sumMinor: number,
+  otherMinor: number,
+  sourceLabel: "trial balance" | "report"
+): string {
+  return `Couldn't find the schedule's total row. The rows add up to ${formatAmountMinor(sumMinor)}; the ${sourceLabel} shows ${formatAmountMinor(otherMinor)}. Check it manually.`;
 }
 
 export function scheduleReportMismatchMessage(
@@ -237,6 +253,7 @@ export const REASON_LABELS: Record<string, string> = {
   AMOUNT_UNREAD: 'Amount unreadable',
   DATE_MISMATCH: 'Date differs',
   DATE_UNCERTAIN: 'Date unclear',
+  DATE_UNREAD: 'Date unreadable',
   NOT_FOUND_YET: 'Not found yet',
   MISSING_LINES: 'Missing items',
   SCANNED_PDF: 'Scanned PDF',
@@ -246,6 +263,7 @@ export const REASON_LABELS: Record<string, string> = {
   REPORT_UNCONFIRMED: 'Report unconfirmed',
   SCHEDULE_UNCONFIRMED: 'Schedule unconfirmed',
   SCHEDULE_TB_MISMATCH: 'Schedule differs from trial balance',
+  SCHEDULE_TOTAL_UNCONFIRMED: 'Schedule total unconfirmed',
   REPORT_TB_MISMATCH: 'Report differs from trial balance',
   REPORT_TOTAL_UNREAD: 'Report total unreadable',
   SCHEDULE_REPORT_MISMATCH: 'Schedule differs from report',

@@ -3,6 +3,7 @@ import {
   amountUnreadMessage,
   dateMismatchMessage,
   dateUncertainMessage,
+  dateUnreadMessage,
   duplicateFileMessage,
   missingLinesMessage,
   notFoundYetMessage,
@@ -193,7 +194,7 @@ function runSampleChecksWithEvidence(
     const { file, doc } = matches[0];
     const ev = docEvidence(file, doc.pages);
     let hasMismatch = false;
-    let hasUnreadAmount = false;
+    let hasUnreadField = false;
 
     if (doc.amount.status === 'mismatch' && doc.amount.foundMinor !== null) {
       hasMismatch = true;
@@ -206,7 +207,7 @@ function runSampleChecksWithEvidence(
         audience: 'both',
       });
     } else if (doc.amount.status === 'unread') {
-      hasUnreadAmount = true;
+      hasUnreadField = true;
       if (linkedVerdict === 'pass') linkedVerdict = 'review';
       linkedReasons.push({
         code: 'AMOUNT_UNREAD',
@@ -227,11 +228,21 @@ function runSampleChecksWithEvidence(
         evidence: [ev],
         audience: 'both',
       });
+    } else if (doc.date.status === 'unread') {
+      hasUnreadField = true;
+      if (linkedVerdict === 'pass') linkedVerdict = 'review';
+      linkedReasons.push({
+        code: 'DATE_UNREAD',
+        message: dateUnreadMessage(line.docNumber, line.id, line.date),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'auditor',
+      });
     }
 
     lines.push({
       lineId: line.id,
-      status: hasMismatch ? 'mismatch' : hasUnreadAmount ? 'unverified' : 'matched',
+      status: hasMismatch ? 'mismatch' : hasUnreadField ? 'unverified' : 'matched',
       evidence: ev,
       docNumber: line.docNumber,
       amountMinor: doc.amount.foundMinor,
@@ -418,10 +429,10 @@ export function runSampleChecks(
     const ev = docEvidence(file, doc.pages);
     const displayDocNum = doc.docNumber ?? line.docNumber;
     let hasMismatch = false;
-    let hasUnreadAmount = false;
+    let hasUnreadField = false;
 
     if (doc.amountMinor === null) {
-      hasUnreadAmount = true;
+      hasUnreadField = true;
       if (linkedVerdict === 'pass') linkedVerdict = 'review';
       linkedReasons.push({
         code: 'AMOUNT_UNREAD',
@@ -442,7 +453,17 @@ export function runSampleChecks(
       });
     }
 
-    if (doc.date !== null && doc.date !== line.date) {
+    if (doc.date === null) {
+      hasUnreadField = true;
+      if (linkedVerdict === 'pass') linkedVerdict = 'review';
+      linkedReasons.push({
+        code: 'DATE_UNREAD',
+        message: dateUnreadMessage(displayDocNum, line.id, line.date),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'auditor',
+      });
+    } else if (doc.date !== line.date) {
       if (doc.dateAmbiguous) {
         if (linkedVerdict === 'pass') linkedVerdict = 'review';
         linkedReasons.push({
@@ -467,7 +488,7 @@ export function runSampleChecks(
 
     lines.push({
       lineId: line.id,
-      status: hasMismatch ? 'mismatch' : hasUnreadAmount ? 'unverified' : 'matched',
+      status: hasMismatch ? 'mismatch' : hasUnreadField ? 'unverified' : 'matched',
       evidence: ev,
       docNumber: doc.docNumber,
       amountMinor: doc.amountMinor,

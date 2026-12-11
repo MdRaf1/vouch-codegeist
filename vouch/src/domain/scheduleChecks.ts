@@ -13,6 +13,7 @@ import {
   rowCountDiffersMessage,
   scheduleReportMismatchMessage,
   scheduleTbMismatchMessage,
+  scheduleTotalUnconfirmedMessage,
   scheduleUnconfirmedMessage,
   wrongAsAtMessage,
 } from './messages';
@@ -237,6 +238,13 @@ function findFirstValidDate(
     return parseDate(head, order, refYear);
   }
   return null;
+}
+
+function hasConfirmedOrLabelledScheduleTotal(entry: ClassifiedEntry): boolean {
+  return (
+    entry.file.confirmedFields?.fields.total !== undefined ||
+    (entry.sheet !== null && entry.sheet.labelledTotalMinor !== null)
+  );
 }
 
 function getEntryScheduleTotal(entry: ClassifiedEntry | null): number | null {
@@ -615,13 +623,27 @@ export function runScheduleChecks(
       } else if (
         !amountsMatch(scheduleTotal, tbAmountMinor, settings.amountToleranceMinor)
       ) {
-        sourceVerdict = 'fail';
-        sourceReasons.push({
-          code: 'SCHEDULE_TB_MISMATCH',
-          message: scheduleTbMismatchMessage(scheduleTotal, tbAmountMinor),
-          evidence: [fileEvidence(primarySchedule.file)],
-          audience: 'both',
-        });
+        if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
+          sourceVerdict = 'fail';
+          sourceReasons.push({
+            code: 'SCHEDULE_TB_MISMATCH',
+            message: scheduleTbMismatchMessage(scheduleTotal, tbAmountMinor),
+            evidence: [fileEvidence(primarySchedule.file)],
+            audience: 'both',
+          });
+        } else {
+          sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+          sourceReasons.push({
+            code: 'SCHEDULE_TOTAL_UNCONFIRMED',
+            message: scheduleTotalUnconfirmedMessage(
+              scheduleTotal,
+              tbAmountMinor,
+              'trial balance'
+            ),
+            evidence: [fileEvidence(primarySchedule.file)],
+            audience: 'auditor',
+          });
+        }
       }
     }
 
@@ -659,16 +681,33 @@ export function runScheduleChecks(
         settings.amountToleranceMinor
       );
       if (repCheck.status === 'mismatch' && repCheck.foundMinor !== null) {
-        sourceVerdict = 'fail';
-        sourceReasons.push({
-          code: 'SCHEDULE_REPORT_MISMATCH',
-          message: scheduleReportMismatchMessage(scheduleTotal, repCheck.foundMinor),
-          evidence: [
-            fileEvidence(primarySchedule.file),
-            fileEvidence(primaryReport.file),
-          ],
-          audience: 'both',
-        });
+        if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
+          sourceVerdict = 'fail';
+          sourceReasons.push({
+            code: 'SCHEDULE_REPORT_MISMATCH',
+            message: scheduleReportMismatchMessage(scheduleTotal, repCheck.foundMinor),
+            evidence: [
+              fileEvidence(primarySchedule.file),
+              fileEvidence(primaryReport.file),
+            ],
+            audience: 'both',
+          });
+        } else {
+          sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+          sourceReasons.push({
+            code: 'SCHEDULE_TOTAL_UNCONFIRMED',
+            message: scheduleTotalUnconfirmedMessage(
+              scheduleTotal,
+              repCheck.foundMinor,
+              'report'
+            ),
+            evidence: [
+              fileEvidence(primarySchedule.file),
+              fileEvidence(primaryReport.file),
+            ],
+            audience: 'auditor',
+          });
+        }
       } else if (repCheck.status === 'unread') {
         sourceVerdict = bumpVerdict(sourceVerdict, 'review');
         sourceReasons.push({

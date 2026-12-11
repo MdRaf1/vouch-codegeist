@@ -364,4 +364,29 @@ describe('extractDocs unit edge cases', () => {
     expect(docs2).toHaveLength(1);
     expect(docs2[0].amountMinor).toBe(2450000);
   });
+
+  test("extracts Debit Note number and Amount debited / Amount credited", () => {
+    const dn = [
+      "DEBIT NOTE",
+      "Debit Note No: DN-2026-09",
+      "Date of issue: 15/09/2026",
+      "Amount debited: 12,600.00",
+    ].join("\n");
+    const docs1 = extractDocs([dn], [], "DMY");
+    expect(docs1).toHaveLength(1);
+    expect(docs1[0].docNumber).toBe("DN-2026-09");
+    expect(docs1[0].date).toBe("2026-09-15");
+    expect(docs1[0].amountMinor).toBe(1260000);
+
+    const cn = [
+      "CREDIT NOTE",
+      "Credit Note No: CN-2026-11",
+      "Date: 18/09/2026",
+      "Amount credited: 8,400.00",
+    ].join("\n");
+    const docs2 = extractDocs([cn], [], "DMY");
+    expect(docs2).toHaveLength(1);
+    expect(docs2[0].docNumber).toBe("CN-2026-11");
+    expect(docs2[0].amountMinor).toBe(840000);
+  });
 });

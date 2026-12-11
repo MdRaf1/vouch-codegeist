@@ -1,0 +1,37 @@
+{
+  "id": "GV3-total-prepayments-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV3-01",
+    "ref": "PBC-GV3-01",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments schedule with Total prepayments row",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "prepayments.xlsx",
+    "prepayments-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

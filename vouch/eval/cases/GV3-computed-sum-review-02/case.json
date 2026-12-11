@@ -1,0 +1,39 @@
+{
+  "id": "GV3-computed-sum-review-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV3-02",
+    "ref": "PBC-GV3-02",
+    "area": "Accruals",
+    "kind": "schedule",
+    "title": "Accruals schedule without labelled total differing from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "accruals-nototal.xlsx",
+    "accruals-report.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "SCHEDULE_TOTAL_UNCONFIRMED"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

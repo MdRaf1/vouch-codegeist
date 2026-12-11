@@ -26,13 +26,13 @@ const SPACED_DOC_TOKEN_RE =
   /(?<![A-Za-z0-9])([A-Za-z]{1,6} \d[A-Za-z0-9]*(?:[-/.][A-Za-z0-9]+)*)(?![A-Za-z0-9])/g;
 
 const LABELED_DOC_NUMBER_RE =
-  /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|invoice|inv|bill|cn|document|voucher|receipt|ref)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/.]*|[A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)(?![A-Za-z0-9])/gi;
+  /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|debit\s+note|invoice|inv|bill|cn|dn|document|voucher|receipt|ref)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/.]*|[A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)(?![A-Za-z0-9])/gi;
 
 export const DATE_TOKEN_RE =
   /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|\d{2}))(?![A-Za-z0-9-])/gi;
 
 const PRIMARY_LABELED_DATE_RE =
-  /\b(?:(?:invoice|bill|credit\s+note|document|issue|tax\s+point)\s+date|dated)\s*[:|]?\s*([^\n|]*)/gi;
+  /\b(?:(?:invoice|bill|credit\s+note|document|issue|tax\s+point)\s+date|date\s+of\s+issue|dated|departure|arrival|check[\s-]?out)\s*[:|]?\s*([^\n|]*)/gi;
 
 const GENERIC_LABELED_DATE_RE =
   /(?<!\b(?:due|delivery|po|p\.o\.|purchase\s+order|order)\s+)\bdate\s*[:|]?\s*([^\n|]*)/gi;
@@ -46,7 +46,7 @@ const TAX_ONLY_LINE_RE =
   /^(?:(?:total\s+)?(?:vat|gst|sales\s+tax|tax)|(?:vat|gst|sales\s+tax|tax)\s+total)\b/i;
 
 const STRONG_TOTAL_RE =
-  /\b(?:grand\s+total|invoice\s+total|bill\s+total|credit\s+total|total\s+amount\s+due|amount\s+due|total\s+due|balance\s+due|amount\s+payable|total\s+payable|net\s+payable)\b/i;
+  /\b(?:grand\s+total|invoice\s+total|bill\s+total|credit\s+total|total\s+amount\s+due|amount\s+due|total\s+due|balance\s+due|amount\s+payable|total\s+payable|net\s+payable|amount\s+debited|amount\s+credited)\b/i;
 
 const PLAIN_TOTAL_RE =
   /(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal(?:\s+amount)?\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)/i;

@@ -1,0 +1,39 @@
+{
+  "id": "GV3-title-date-09",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV3-09",
+    "ref": "PBC-GV3-09",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments schedule with wrong title date",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "prepayments-jun.xlsx",
+    "prepayments-dec-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v3"
+  ]
+}

@@ -514,4 +514,182 @@ describe('runDocumentChecks', () => {
     );
     expect(out.overall).toBe("pass");
   });
+
+  test("parses compact period range with no spaces around separator (Period: 01/12/2026-31/12/2026 and standalone)", () => {
+    const stmt1 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Period: 01/12/2026-31/12/2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const out1 = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-1", "stmt1.pdf")],
+      { "f-1": [stmt1] },
+      baseSettings
+    );
+    expect(out1.overall).toBe("pass");
+
+    const stmt2 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "01/12/2026–31/12/2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const out2 = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-2", "stmt2.pdf")],
+      { "f-2": [stmt2] },
+      baseSettings
+    );
+    expect(out2.overall).toBe("pass");
+
+    const stmt3 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "01/12/2026 to 31/12/2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const out3 = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-3", "stmt3.pdf")],
+      { "f-3": [stmt3] },
+      baseSettings
+    );
+    expect(out3.overall).toBe("pass");
+  });
+
+  test("parses month-only statements including leap years", () => {
+    const stmt1 = [
+      "Harbour Commercial Bank",
+      "Statement for the month of December 2026",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Page 1 of 1",
+    ].join("\n");
+    const out1 = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-1", "dec-stmt.pdf")],
+      { "f-1": [stmt1] },
+      baseSettings
+    );
+    expect(out1.overall).toBe("pass");
+
+    const stmtLeap = [
+      "Harbour Commercial Bank",
+      "February 2024",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Page 1 of 1",
+    ].join("\n");
+    const outLeap = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2024-02-01",
+        periodEnd: "2024-02-29",
+        monthly: false,
+      }),
+      [makeFile("f-2", "feb-2024.pdf")],
+      { "f-2": [stmtLeap] },
+      baseSettings
+    );
+    expect(outLeap.overall).toBe("pass");
+  });
+
+  test("multi-file period coverage passes when split files cover full range and duplicate month counts once", () => {
+    const part1 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Period: 01/12/2026-15/12/2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const part2 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Period: 16/12/2026-31/12/2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const outSplit = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-1", "dec-part1.pdf"), makeFile("f-2", "dec-part2.pdf")],
+      { "f-1": [part1], "f-2": [part2] },
+      baseSettings
+    );
+    expect(outSplit.overall).toBe("pass");
+
+    const nov1 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Statement for the month of November 2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const nov2 = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Statement for November 2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const dec = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "Statement for the month of December 2026",
+      "Page 1 of 1",
+    ].join("\n");
+    const outDupMonth = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-11-01",
+        periodEnd: "2026-12-31",
+        monthly: true,
+      }),
+      [
+        makeFile("f-nov1", "nov-a.pdf"),
+        makeFile("f-nov2", "nov-b.pdf"),
+        makeFile("f-dec", "dec.pdf"),
+      ],
+      { "f-nov1": [nov1], "f-nov2": [nov2], "f-dec": [dec] },
+      baseSettings
+    );
+    expect(outDupMonth.overall).toBe("pass");
+  });
 });

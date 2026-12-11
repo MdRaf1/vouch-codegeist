@@ -1,0 +1,40 @@
+{
+  "id": "GV3-split-period-07",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV3-07",
+    "ref": "PBC-GV3-07",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Two split bank statements covering full month",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-dec-part1.pdf",
+    "bank-dec-part2.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

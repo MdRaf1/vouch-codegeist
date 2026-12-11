@@ -4138,6 +4138,415 @@ export async function generateAllEvalCases(
     });
   }
 
+
+  // --- Held-out v3 gap cases (9 cases, tagged "gap-v3") ---
+  {
+    const makeLinesPdf = async (
+      lines: { text: string; bold?: boolean; size?: number }[]
+    ): Promise<Buffer> => {
+      const { doc, font, bold } = await createDeterministicPdf();
+      const page = doc.addPage([595, 842]);
+      drawLines(page, lines, font, bold);
+      return Buffer.from(await doc.save());
+    };
+    // GV3-total-prepayments-01: clean schedule with "Total prepayments" row -> pass
+    addCase({
+      caseJson: {
+        id: "GV3-total-prepayments-01",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV3-01",
+          ref: "PBC-GV3-01",
+          area: "Prepayments",
+          kind: "schedule",
+          title: "Prepayments schedule with Total prepayments row",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 2000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["prepayments.xlsx", "prepayments-report.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "prepayments.xlsx",
+          data: buildScheduleXlsx({
+            title: "Prepayments Schedule",
+            asAtDisplay: "31 Dec 2026",
+            headers: ["Description", "Closing Balance"],
+            rows: [
+              ["Annual Insurance", 12000],
+              ["Office Rent", 8000],
+            ],
+            grandTotalLabel: "Total prepayments",
+            grandTotalMinor: 2000000,
+          }),
+        },
+        {
+          name: "prepayments-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Prepayments Summary Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Annual Insurance    12,000.00" },
+            { text: "Office Rent          8,000.00" },
+            { text: "Grand Total         20,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-computed-sum-review-02: schedule without labelled total whose computed sum differs from TB -> review (SCHEDULE_TOTAL_UNCONFIRMED)
+    addCase({
+      caseJson: {
+        id: "GV3-computed-sum-review-02",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV3-02",
+          ref: "PBC-GV3-02",
+          area: "Accruals",
+          kind: "schedule",
+          title: "Accruals schedule without labelled total differing from TB",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 2500000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["accruals-nototal.xlsx", "accruals-report.pdf"],
+        expected: { overall: "review", codes: ["SCHEDULE_TOTAL_UNCONFIRMED"] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "accruals-nototal.xlsx",
+          data: buildScheduleXlsx({
+            title: "Accruals Schedule",
+            asAtDisplay: "31 Dec 2026",
+            headers: ["Description", "Amount"],
+            rows: [
+              ["Audit fee", 12000],
+              ["Utilities", 8000],
+            ],
+            grandTotalMinor: null,
+          }),
+        },
+        {
+          name: "accruals-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Accruals Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Audit fee           15,000.00" },
+            { text: "Utilities           10,000.00" },
+            { text: "Grand Total         25,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-hotel-folio-date-03: hotel folio with "Departure: 20-11-2026" vs ledger 2026-11-02 -> fail (DATE_MISMATCH)
+    addCase({
+      caseJson: {
+        id: "GV3-hotel-folio-date-03",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV3-03",
+          ref: "PBC-GV3-03",
+          area: "Travel",
+          kind: "sample",
+          title: "Hotel folio departure date mismatch",
+          sampleLines: [
+            { id: "TRV-01", docNumber: "FOLIO-884", date: "2026-11-02", amountMinor: 420000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["hotel-folio.pdf"],
+        expected: { overall: "fail", codes: ["DATE_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "hotel-folio.pdf",
+          data: await makeLinesPdf([
+            { text: "GRAND HARBOUR HOTEL — GUEST FOLIO", bold: true },
+            { text: "Document No: FOLIO-884" },
+            { text: "Guest: Acme Trading Ltd" },
+            { text: "Departure: 20-11-2026" },
+            { text: "Room & Board Charges    4,200.00" },
+            { text: "Total Due: 4,200.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-date-unread-04: matched invoice with no readable date -> review (DATE_UNREAD)
+    addCase({
+      caseJson: {
+        id: "GV3-date-unread-04",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV3-04",
+          ref: "PBC-GV3-04",
+          area: "Purchases",
+          kind: "sample",
+          title: "Matched invoice with no readable date",
+          sampleLines: [
+            { id: "PUR-01", docNumber: "INV-ND-401", date: "2026-10-15", amountMinor: 1500000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["inv-nodate.pdf"],
+        expected: { overall: "review", codes: ["DATE_UNREAD"] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "inv-nodate.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV-ND-401" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Consulting Services    15,000.00" },
+            { text: "Grand Total: 15,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-compact-period-05: bank statement with "Period: 01/12/2026-31/12/2026" -> pass
+    addCase({
+      caseJson: {
+        id: "GV3-compact-period-05",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV3-05",
+          ref: "PBC-GV3-05",
+          area: "Cash",
+          kind: "document",
+          title: "Bank statement with compact hyphenated period",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["bank-compact.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "bank-compact.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank — Account Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "Period: 01/12/2026-31/12/2026" },
+            { text: "Opening Balance: 50,000.00" },
+            { text: "Closing Balance: 62,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-month-statement-06: bank statement with "Statement for the month of December 2026" -> pass
+    addCase({
+      caseJson: {
+        id: "GV3-month-statement-06",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV3-06",
+          ref: "PBC-GV3-06",
+          area: "Cash",
+          kind: "document",
+          title: "Bank statement with month-only period header",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["bank-dec-month.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "bank-dec-month.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank", bold: true },
+            { text: "Statement for the month of December 2026" },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "Opening Balance: 50,000.00" },
+            { text: "Closing Balance: 62,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-split-period-07: two bank statements covering 01-15 Dec + 16-31 Dec -> pass
+    addCase({
+      caseJson: {
+        id: "GV3-split-period-07",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV3-07",
+          ref: "PBC-GV3-07",
+          area: "Cash",
+          kind: "document",
+          title: "Two split bank statements covering full month",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["bank-dec-part1.pdf", "bank-dec-part2.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "bank-dec-part1.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank — Account Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "Period: 01/12/2026-15/12/2026" },
+            { text: "Closing Balance: 55,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+        {
+          name: "bank-dec-part2.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank — Account Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "Period: 16/12/2026-31/12/2026" },
+            { text: "Closing Balance: 62,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-debit-note-08: debit note with "Amount debited: 12,600.00" vs ledger 16,200.00 -> fail (AMOUNT_MISMATCH)
+    addCase({
+      caseJson: {
+        id: "GV3-debit-note-08",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV3-08",
+          ref: "PBC-GV3-08",
+          area: "Purchases",
+          kind: "sample",
+          title: "Debit note amount debited mismatch",
+          sampleLines: [
+            { id: "DN-01", docNumber: "DN-2026-09", date: "2026-09-15", amountMinor: 1620000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["debit-note-09.pdf"],
+        expected: { overall: "fail", codes: ["AMOUNT_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "debit-note-09.pdf",
+          data: await makeLinesPdf([
+            { text: "DEBIT NOTE", bold: true },
+            { text: "Debit Note No: DN-2026-09" },
+            { text: "Date: 15/09/2026" },
+            { text: "To: Acme Trading Ltd" },
+            { text: "Price adjustment on shipment #42" },
+            { text: "Amount debited: 12,600.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV3-title-date-09: schedule with "Prepayments schedule - 30.06.2026" vs request 2026-12-31 -> fail (WRONG_AS_AT)
+    addCase({
+      caseJson: {
+        id: "GV3-title-date-09",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV3-09",
+          ref: "PBC-GV3-09",
+          area: "Prepayments",
+          kind: "schedule",
+          title: "Prepayments schedule with wrong title date",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 2000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["prepayments-jun.xlsx", "prepayments-dec-report.pdf"],
+        expected: { overall: "fail", codes: ["WRONG_AS_AT"] },
+        defect: "linked",
+        tags: ["gap-v3"],
+      },
+      blobs: [
+        {
+          name: "prepayments-jun.xlsx",
+          data: buildScheduleXlsx({
+            title: "Prepayments schedule - 30.06.2026",
+            headers: ["Description", "Closing Balance"],
+            rows: [
+              ["Annual Insurance", 12000],
+              ["Office Rent", 8000],
+            ],
+            grandTotalLabel: "Total prepayments",
+            grandTotalMinor: 2000000,
+          }),
+        },
+        {
+          name: "prepayments-dec-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Prepayments Summary Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Annual Insurance    12,000.00" },
+            { text: "Office Rent          8,000.00" },
+            { text: "Grand Total         20,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+  }
+
   // Write all cases deterministically
   const written: EvalCaseJson[] = [];
   for (const entry of cases) {
