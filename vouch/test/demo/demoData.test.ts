@@ -306,7 +306,7 @@ describe('DEMO_ENGAGEMENT v2 end-to-end real pipeline verification', () => {
     const pbc021Codes = pbc021Run?.results.flatMap((r) => r.reasons.map((x) => x.code)) ?? [];
     expect(pbc021Codes).toContain('AMOUNT_UNREAD');
     const pbc021Files = await repo.listFiles(pbc021.issueKey);
-    const p22File = pbc021Files.find((f) => f.displayName.includes('P-22'))!;
+    const p22File = pbc021Files.find((f) => f.displayName === 'Emerald_Freight_bill_Jul2026.pdf')!;
     const p22Pages = await repo.loadPages(p22File.attachmentId, p22File.parse?.pageCount ?? 1);
     expect(p22Pages?.join('\n')).toContain('One Hundred Twenty-Five Thousand Taka Only');
 

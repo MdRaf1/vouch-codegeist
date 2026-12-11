@@ -7,8 +7,10 @@ import {
 } from '../../src/domain/engagement';
 import { formatDisplayDateTime } from '../../src/domain/messages';
 import {
+  AREA_COLOR_PALETTE,
   dashboardViewModel,
   EMPTY_DASHBOARD_MESSAGE,
+  STATUS_COLOR_PALETTE,
   type DashboardData,
 } from '../../src/frontend/dashboardViewModel';
 
@@ -153,6 +155,7 @@ describe('dashboardViewModel', () => {
       { status: 'ready_review', label: STATUS_LABELS.ready_review, value: 1 },
       { status: 'accepted', label: STATUS_LABELS.accepted, value: 2 },
     ]);
+    expect(vm.statusChart.colorPalette).toEqual(STATUS_COLOR_PALETTE);
 
     // HorizontalStackBarChart "By audit area"
     // Cash: total 3, accepted 0, open 3, withAuditor 0
@@ -165,6 +168,11 @@ describe('dashboardViewModel', () => {
       { area: 'Revenue', stack: 'Open', count: 0 },
       { area: 'Revenue', stack: 'With auditor', count: 1 },
       { area: 'Revenue', stack: 'Accepted', count: 2 },
+    ]);
+    expect(vm.areaChart.colorPalette).toEqual(AREA_COLOR_PALETTE);
+    expect(vm.areaRows).toEqual([
+      { area: 'Cash', open: 3, withAuditor: 0, accepted: 0, total: 3 },
+      { area: 'Revenue', open: 0, withAuditor: 1, accepted: 2, total: 3 },
     ]);
 
     // Who to chase: overdue desc, then open desc (Alice has 0 open so excluded)
@@ -251,5 +259,44 @@ describe('dashboardViewModel', () => {
     );
     expect('statusChart' in vm).toBe(false);
     expect('areaChart' in vm).toBe(false);
+  });
+
+  test('orders status slices Requested, Needs changes, Ready for review, Manual check needed, Accepted (and Submitted last if non-zero) with fixed ADS hex palettes', () => {
+    const summaries: RequestSummary[] = [
+      makeSummary({ issueKey: 'VCH-1', ref: 'PBC-001', status: 'accepted' }),
+      makeSummary({ issueKey: 'VCH-2', ref: 'PBC-002', status: 'submitted' }),
+      makeSummary({ issueKey: 'VCH-3', ref: 'PBC-003', status: 'ready_manual' }),
+      makeSummary({ issueKey: 'VCH-4', ref: 'PBC-004', status: 'ready_review' }),
+      makeSummary({ issueKey: 'VCH-5', ref: 'PBC-005', status: 'needs_changes' }),
+      makeSummary({ issueKey: 'VCH-6', ref: 'PBC-006', status: 'requested' }),
+    ];
+
+    const vm = dashboardViewModel(makeDashboardData(summaries), TODAY);
+    expect(vm.isEmpty).toBe(false);
+    if (vm.isEmpty) return;
+
+    expect(vm.statusChart.data.map((s) => s.label)).toEqual([
+      'Requested',
+      'Needs changes',
+      'Ready for review',
+      'Manual check needed',
+      'Accepted',
+      'Submitted',
+    ]);
+
+    expect(STATUS_COLOR_PALETTE).toEqual([
+      { key: 'Requested', value: '#8C8F97' },
+      { key: 'Needs changes', value: '#E2483D' },
+      { key: 'Ready for review', value: '#357DE8' },
+      { key: 'Manual check needed', value: '#E06C00' },
+      { key: 'Accepted', value: '#22A06B' },
+      { key: 'Submitted', value: '#4688EC' },
+    ]);
+
+    expect(AREA_COLOR_PALETTE).toEqual([
+      { key: 'Open', value: '#8C8F97' },
+      { key: 'With auditor', value: '#357DE8' },
+      { key: 'Accepted', value: '#22A06B' },
+    ]);
   });
 });

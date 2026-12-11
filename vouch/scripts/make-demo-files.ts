@@ -302,7 +302,7 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
 
   if (req.ref === 'PBC-001') {
     out.push({
-      filename: 'PBC-001-bank-stmt-4471.pdf',
+      filename: 'Bank_stmt_4471_Dec2026.pdf',
       mime: 'application/pdf',
       bytes: await buildBankStatementPdf({
         bankName: 'Harbour Commercial Bank',
@@ -333,7 +333,7 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
 
   if (req.ref === 'PBC-002') {
     out.push({
-      filename: 'PBC-002-bank-stmt-8812-short.pdf',
+      filename: 'Bank_stmt_8812_Dec2026.pdf',
       mime: 'application/pdf',
       bytes: await buildBankStatementPdf({
         bankName: 'Crescent National Bank',
@@ -357,7 +357,7 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
 
   if (req.ref === 'PBC-003') {
     out.push({
-      filename: 'PBC-003-bank-stmt-3309-missing-page.pdf',
+      filename: 'Bank_stmt_3309_Dec2026.pdf',
       mime: 'application/pdf',
       bytes: await buildBankStatementPdf({
         bankName: 'Metro Trust Bank',
@@ -387,7 +387,7 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
 
   if (req.ref === 'PBC-027') {
     out.push({
-      filename: 'PBC-027-wht-statement-7710.pdf',
+      filename: 'WHT_filing_7710_Dec2026.pdf',
       mime: 'application/pdf',
       bytes: await buildBankStatementPdf({
         bankName: 'National Revenue Portal — Tax Filing',
@@ -448,7 +448,7 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
 
   if (req.kind === 'sample' && req.seed.files.length > 0) {
     for (const filename of req.seed.files) {
-      if (filename.endsWith('-scanned.pdf')) {
+      if (req.ref === 'PBC-026' && filename === 'scan0042.pdf') {
         out.push({
           filename,
           mime: 'application/pdf',
@@ -457,21 +457,25 @@ async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedF
         continue;
       }
 
-      const matchedLine = req.sampleLines.find((l) => filename.includes(`-${l.id}`));
-      if (!matchedLine) {
-        throw new Error(`Could not match sample line for file ${filename} in ${req.ref}`);
-      }
-
-      if (filename.includes('-words-only.pdf')) {
+      if (req.ref === 'PBC-021' && filename === 'Emerald_Freight_bill_Jul2026.pdf') {
+        const p22Line = req.sampleLines.find((l) => l.id === 'P-22');
+        if (!p22Line) {
+          throw new Error(`Missing P-22 line in ${req.ref}`);
+        }
         out.push({
           filename,
           mime: 'application/pdf',
-          bytes: await buildRovoWordsOnlyBillPdf(matchedLine),
+          bytes: await buildRovoWordsOnlyBillPdf(p22Line),
         });
         continue;
       }
 
-      if (filename.includes('-wrong-amount.pdf')) {
+      const matchedLine = req.sampleLines.find((l) => `${l.docNumber}.pdf` === filename);
+      if (!matchedLine) {
+        throw new Error(`Could not match sample line for file ${filename} in ${req.ref}`);
+      }
+
+      if (req.ref === 'PBC-020' && matchedLine.id === 'P-05') {
         out.push({
           filename,
           mime: 'application/pdf',
@@ -525,7 +529,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       const good = await generateSeedFilesForRequest(req);
       const bad: GeneratedFile[] = [
         {
-          filename: 'PBC-001-bank-stmt-4471-short.pdf',
+          filename: 'Bank_stmt_4471_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Harbour Commercial Bank',
@@ -559,7 +563,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       const bad = await generateSeedFilesForRequest(req);
       const good: GeneratedFile[] = [
         {
-          filename: 'PBC-002-bank-stmt-8812.pdf',
+          filename: 'Bank_stmt_8812_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Crescent National Bank',
@@ -594,7 +598,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       const bad = await generateSeedFilesForRequest(req);
       const good: GeneratedFile[] = [
         {
-          filename: 'PBC-003-bank-stmt-3309.pdf',
+          filename: 'Bank_stmt_3309_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Metro Trust Bank',
@@ -641,7 +645,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     if (req.ref === 'PBC-005') {
       const good: GeneratedFile[] = [
         {
-          filename: 'PBC-005-bank-conf-4471.pdf',
+          filename: 'Bank_confirmation_4471_FY2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Harbour Commercial Bank',
@@ -662,7 +666,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       ];
       const bad: GeneratedFile[] = [
         {
-          filename: 'PBC-005-bank-conf-wrong-account.pdf',
+          filename: 'Bank_confirmation_4471_FY2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Harbour Commercial Bank',
@@ -695,7 +699,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     if (req.ref === 'PBC-006') {
       const good: GeneratedFile[] = [
         {
-          filename: 'PBC-006-petty-cash-1010.pdf',
+          filename: 'Petty_cash_certificate_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Acme Treasury — Petty Cash Custodian',
@@ -716,7 +720,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       ];
       const bad: GeneratedFile[] = [
         {
-          filename: 'PBC-006-petty-cash-1010-short.pdf',
+          filename: 'Petty_cash_certificate_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Acme Treasury — Petty Cash Custodian',
@@ -750,7 +754,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       const good = await generateSeedFilesForRequest(req);
       const bad: GeneratedFile[] = [
         {
-          filename: 'PBC-027-wht-statement-7710-short.pdf',
+          filename: 'WHT_filing_7710_Dec2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'National Revenue Portal — Tax Filing',
@@ -779,7 +783,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
 
     if (req.ref === 'PBC-029') {
       const oct: GeneratedFile = {
-        filename: 'PBC-029-pf-oct-2026.pdf',
+        filename: 'PF_remittance_Oct2026.pdf',
         mime: 'application/pdf',
         bytes: await buildBankStatementPdf({
           bankName: 'Acme Employees Provident Fund Trust',
@@ -795,7 +799,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
         }),
       };
       const nov: GeneratedFile = {
-        filename: 'PBC-029-pf-nov-2026.pdf',
+        filename: 'PF_remittance_Nov2026.pdf',
         mime: 'application/pdf',
         bytes: await buildBankStatementPdf({
           bankName: 'Acme Employees Provident Fund Trust',
@@ -811,7 +815,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
         }),
       };
       const dec: GeneratedFile = {
-        filename: 'PBC-029-pf-dec-2026.pdf',
+        filename: 'PF_remittance_Dec2026.pdf',
         mime: 'application/pdf',
         bytes: await buildBankStatementPdf({
           bankName: 'Acme Employees Provident Fund Trust',
@@ -840,7 +844,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     if (req.ref === 'PBC-030') {
       const good: GeneratedFile[] = [
         {
-          filename: 'PBC-030-headcount-6600.pdf',
+          filename: 'HR_headcount_letter_FY2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Acme Human Resources Directorate',
@@ -861,7 +865,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
       ];
       const bad: GeneratedFile[] = [
         {
-          filename: 'PBC-030-headcount-6600-short.pdf',
+          filename: 'HR_headcount_letter_FY2026.pdf',
           mime: 'application/pdf',
           bytes: await buildBankStatementPdf({
             bankName: 'Acme Human Resources Directorate',
@@ -892,7 +896,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     const acc = req.document?.accountRef ?? '9100';
     const good: GeneratedFile[] = [
       {
-        filename: `${req.ref}-capex-lease-${acc}.pdf`,
+        filename: 'Capex_lease_register_FY2026.pdf',
         mime: 'application/pdf',
         bytes: await buildBankStatementPdf({
           bankName: 'Acme Asset & Lease Registry',
@@ -914,7 +918,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     ];
     const bad: GeneratedFile[] = [
       {
-        filename: `${req.ref}-capex-lease-${acc}-missing-page.pdf`,
+        filename: 'Capex_lease_register_FY2026.pdf',
         mime: 'application/pdf',
         bytes: await buildBankStatementPdf({
           bankName: 'Acme Asset & Lease Registry',
@@ -946,12 +950,11 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     const tb = req.schedule?.tbAmountMinor ?? 10000000;
     const asAtGood = formatDisplayDate(req.schedule?.asAt ?? '2026-12-31');
     const prefix = req.title.split(' at ')[0].split(' as at ')[0];
-    const slug = req.ref.toLowerCase();
     const xlsxName =
-      req.seed.files.find((f) => f.endsWith('.xlsx')) ?? `${req.ref}-${slug}-schedule.xlsx`;
+      req.seed.files.find((f) => f.endsWith('.xlsx')) ?? 'Schedule_Dec2026.xlsx';
     const pdfName =
       req.seed.files.find((f) => f.endsWith('.pdf')) ??
-      xlsxName.replace(/-schedule\.xlsx$/, '-report.pdf').replace(/\.xlsx$/, '-report.pdf');
+      `ERP_${xlsxName.replace(/\.xlsx$/, '.pdf')}`;
 
     const goodRows = splitTotalIntoRows(prefix, tb);
     const good: GeneratedFile[] = [
@@ -1022,7 +1025,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     const badRows = splitTotalIntoRows(prefix, badTotal);
     const bad: GeneratedFile[] = [
       {
-        filename: xlsxName.replace(/\.xlsx$/, '-wrong-total.xlsx'),
+        filename: xlsxName,
         mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         bytes: buildScheduleXlsx({
           title: req.title,
@@ -1032,7 +1035,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
         }),
       },
       {
-        filename: pdfName.replace(/\.pdf$/, '-wrong-total.pdf'),
+        filename: pdfName,
         mime: 'application/pdf',
         bytes: await buildSystemReportPdf({
           reportName: `${req.area} System Report`,
@@ -1058,7 +1061,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
   const good: GeneratedFile[] = [];
   for (const line of req.sampleLines) {
     good.push({
-      filename: `${req.ref}-${line.id}.pdf`,
+      filename: `${line.docNumber}.pdf`,
       mime: 'application/pdf',
       bytes: await buildSampleInvoicePdf(line, {
         area: req.area,
@@ -1139,7 +1142,7 @@ async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesB
     const line = req.sampleLines[i];
     if (i === req.sampleLines.length - 1) {
       bad.push({
-        filename: `${req.ref}-${line.id}-wrong-amount.pdf`,
+        filename: `${line.docNumber}.pdf`,
         mime: 'application/pdf',
         bytes: await buildSampleInvoicePdf(line, {
           area: req.area,

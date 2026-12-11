@@ -104,6 +104,41 @@ describe('make-demo-files v3 generator and judges zip', () => {
       expect(readme, `README.txt missing ${req.ref}`).toContain(req.ref);
     }
   });
+
+  test('no filename in demoFiles/ or vouch-demo-files.zip has a PBC- prefix or defect-hint substring', () => {
+    const forbiddenSubstrings = [
+      'wrong',
+      'bad',
+      'missing',
+      'short',
+      'words-only',
+      'scanned',
+      'mismatch',
+      'defect',
+      'fail',
+      'override',
+      'ambiguous',
+      'good',
+    ];
+
+    const demoFilesDir = resolve(__dirname, '../../src/demo/demoFiles');
+    const diskNames = readdirSync(demoFilesDir).filter((n) => n !== 'index.ts');
+    expect(diskNames.length).toBeGreaterThan(20);
+
+    const { names: zipEntries } = listZipEntries(committedZipPath);
+    const zipBasenames = zipEntries
+      .filter((n) => n !== 'README.txt' && !n.endsWith('/'))
+      .map((n) => n.split('/').pop()!);
+    expect(zipBasenames.length).toBeGreaterThan(50);
+
+    for (const filename of [...diskNames, ...zipBasenames]) {
+      expect(filename, `PBC- prefix in ${filename}`).not.toMatch(/^PBC-/i);
+      const lower = filename.toLowerCase();
+      for (const hint of forbiddenSubstrings) {
+        expect(lower, `defect hint "${hint}" in ${filename}`).not.toContain(hint);
+      }
+    }
+  });
 });
 
 import { createRepo, type KvsLike } from '../../src/store/repo';

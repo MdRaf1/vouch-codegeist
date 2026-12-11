@@ -27,10 +27,38 @@ export interface StatusChartSlice {
   value: number;
 }
 
+export interface ChartColorEntry {
+  key: string;
+  value: string;
+}
+
+export const STATUS_COLOR_PALETTE: ChartColorEntry[] = [
+  { key: 'Requested', value: '#8C8F97' },
+  { key: 'Needs changes', value: '#E2483D' },
+  { key: 'Ready for review', value: '#357DE8' },
+  { key: 'Manual check needed', value: '#E06C00' },
+  { key: 'Accepted', value: '#22A06B' },
+  { key: 'Submitted', value: '#4688EC' },
+];
+
+export const AREA_COLOR_PALETTE: ChartColorEntry[] = [
+  { key: 'Open', value: '#8C8F97' },
+  { key: 'With auditor', value: '#357DE8' },
+  { key: 'Accepted', value: '#22A06B' },
+];
+
 export interface AreaChartDatum {
   area: string;
   stack: 'Open' | 'With auditor' | 'Accepted';
   count: number;
+}
+
+export interface AreaRow {
+  area: string;
+  open: number;
+  withAuditor: number;
+  accepted: number;
+  total: number;
 }
 
 export interface WhoToChaseRow {
@@ -77,11 +105,14 @@ export interface PopulatedDashboardViewModel {
   statusChart: {
     title: 'Status';
     data: StatusChartSlice[];
+    colorPalette: ChartColorEntry[];
   };
   areaChart: {
     title: 'By audit area';
     data: AreaChartDatum[];
+    colorPalette: ChartColorEntry[];
   };
+  areaRows: AreaRow[];
   whoToChase: WhoToChaseRow[];
   topReasons: TopReasonRow[];
   overdue: OverdueRow[];
@@ -92,10 +123,10 @@ export type DashboardViewModel = EmptyDashboardViewModel | PopulatedDashboardVie
 const STATUS_ORDER: VouchStatus[] = [
   'requested',
   'needs_changes',
-  'submitted',
   'ready_review',
   'ready_manual',
   'accepted',
+  'submitted',
 ];
 
 export function dashboardViewModel(
@@ -138,6 +169,7 @@ export function dashboardViewModel(
   }
 
   const areaData: AreaChartDatum[] = [];
+  const areaRows: AreaRow[] = [];
   for (const entry of data.status.byArea) {
     const withAuditor = Math.max(0, entry.total - entry.accepted - entry.open);
     areaData.push(
@@ -145,6 +177,13 @@ export function dashboardViewModel(
       { area: entry.area, stack: 'With auditor', count: withAuditor },
       { area: entry.area, stack: 'Accepted', count: entry.accepted }
     );
+    areaRows.push({
+      area: entry.area,
+      open: entry.open,
+      withAuditor,
+      accepted: entry.accepted,
+      total: entry.total,
+    });
   }
 
   const whoToChase: WhoToChaseRow[] = data.status.byOwner
@@ -192,11 +231,14 @@ export function dashboardViewModel(
     statusChart: {
       title: 'Status',
       data: statusData,
+      colorPalette: STATUS_COLOR_PALETTE,
     },
     areaChart: {
       title: 'By audit area',
       data: areaData,
+      colorPalette: AREA_COLOR_PALETTE,
     },
+    areaRows,
     whoToChase,
     topReasons,
     overdue: overdueRows,

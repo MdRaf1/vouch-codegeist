@@ -29,6 +29,16 @@ const tileStyle = xcss({
   minWidth: '160px',
 });
 
+const AREA_TABLE_HEAD = {
+  cells: [
+    { key: 'area', content: 'Area' },
+    { key: 'open', content: 'Open' },
+    { key: 'withAuditor', content: 'With auditor' },
+    { key: 'accepted', content: 'Accepted' },
+    { key: 'total', content: 'Total' },
+  ],
+};
+
 const WHO_TO_CHASE_HEAD = {
   cells: [
     { key: 'owner', content: 'Owner' },
@@ -182,6 +192,17 @@ export const DashboardTab = () => {
     vm.tiles.needsChanges,
   ];
 
+  const areaTableRows = vm.areaRows.map((row) => ({
+    key: row.area,
+    cells: [
+      { key: 'area', content: row.area },
+      { key: 'open', content: String(row.open) },
+      { key: 'withAuditor', content: String(row.withAuditor) },
+      { key: 'accepted', content: String(row.accepted) },
+      { key: 'total', content: String(row.total) },
+    ],
+  }));
+
   const whoToChaseRows = vm.whoToChase.map((row) => ({
     key: row.owner,
     cells: [
@@ -251,17 +272,22 @@ export const DashboardTab = () => {
             colorAccessor="label"
             labelAccessor="label"
             valueAccessor="value"
+            colorPalette={vm.statusChart.colorPalette}
           />
         )}
 
         {vm.areaChart.data.length > 0 && (
-          <HorizontalStackBarChart
-            title={vm.areaChart.title}
-            data={vm.areaChart.data}
-            xAccessor="area"
-            yAccessor="count"
-            colorAccessor="stack"
-          />
+          <Stack space="space.100">
+            <HorizontalStackBarChart
+              title={vm.areaChart.title}
+              data={vm.areaChart.data}
+              xAccessor="area"
+              yAccessor="count"
+              colorAccessor="stack"
+              colorPalette={vm.areaChart.colorPalette}
+            />
+            <DynamicTable head={AREA_TABLE_HEAD} rows={areaTableRows} />
+          </Stack>
         )}
 
         <Stack space="space.100">

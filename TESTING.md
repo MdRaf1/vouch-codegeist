@@ -72,7 +72,7 @@ If you already have a JSM project you want to test in, you can reuse it and skip
 2. Open **Rovo Chat** (top right) and select the **Vouch assistant** agent.
 3. Ask:
    > `Read the unread file on this request and propose its fields`
-4. The **Vouch assistant** reads the stored text of the unread bill (`PBC-021-P-22-words-only.pdf`), extracts the amount (`125,000.00`), and saves a pending field proposal (it never auto-accepts).
+4. The **Vouch assistant** reads the stored text of the unread bill (`Emerald_Freight_bill_Jul2026.pdf`), extracts the amount (`125,000.00`), and saves a pending field proposal (it never auto-accepts).
 5. Look at the **Vouch evidence** panel on PBC-021, review the proposed fields, and click **Confirm**.
 6. Vouch re-runs the deterministic rules with the auditor-confirmed value and moves PBC-021 to **Ready for review**.
 

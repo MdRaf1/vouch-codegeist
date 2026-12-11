@@ -875,6 +875,115 @@ describe('worker pipeline v2', () => {
     const txtPages = await h.repo.loadPages('att-txt', txtFile.parse!.pageCount);
     expect(txtPages).toEqual(['Bank reconciliation notes for December 2026.']);
   });
+
+  test('19a. ready_manual + confirm pass updates status to ready_review before saveRun and posts no comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'ready_manual' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const callOrder: string[] = [];
+    const origSaveRequest = h.deps.repo.saveRequest;
+    const origSaveRun = h.deps.repo.saveRun;
+    h.deps.repo = {
+      ...h.deps.repo,
+      saveRequest: async (m) => {
+        callOrder.push(`saveRequest:${m.status}`);
+        return origSaveRequest(m);
+      },
+      saveRun: async (r) => {
+        callOrder.push(`saveRun:${r.seq}`);
+        return origSaveRun(r);
+      },
+    };
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'confirm' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_review');
+    expect(h.comments).toEqual([]);
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(callOrder).toEqual(['saveRequest:ready_review', 'saveRun:100']);
+  });
+
+  test('19b. ready_review + recheck review updates status to ready_manual without posting a comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'ready_review' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'scan.pdf', mimeType: 'application/pdf', size: scanBytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': scanBytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'recheck' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getLatestRun('VCH-1'))?.overall).toBe('review');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_manual');
+    expect(h.comments).toEqual([]);
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+  });
+
+  test('19c. needs_changes + recheck pass stays needs_changes and posts no comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'needs_changes' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'recheck' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getLatestRun('VCH-1'))?.overall).toBe('pass');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('needs_changes');
+    expect(h.comments).toEqual([]);
+    expect(h.statusCalls).toEqual([]);
+  });
+
+  test('19d. ready_review + recheck fail sets ready_manual, never bounces to needs_changes or comments', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'ready_review' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'recheck' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getLatestRun('VCH-1'))?.overall).toBe('fail');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_manual');
+    expect(h.comments).toEqual([]);
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+  });
+
+  test('19e. requested + recheck pass stays requested and posts no comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'requested' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'recheck' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    expect((await h.repo.getLatestRun('VCH-1'))?.overall).toBe('pass');
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('requested');
+    expect(h.comments).toEqual([]);
+    expect(h.statusCalls).toEqual([]);
+  });
 });
 
 describe('onEvent trigger handler', () => {

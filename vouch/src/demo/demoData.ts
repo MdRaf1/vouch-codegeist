@@ -87,7 +87,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-001-bank-stmt-4471.pdf'],
+        files: ['Bank_stmt_4471_Dec2026.pdf'],
       },
     },
     {
@@ -108,7 +108,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'needs_changes',
         action: 'submit',
-        files: ['PBC-002-bank-stmt-8812-short.pdf'],
+        files: ['Bank_stmt_8812_Dec2026.pdf'],
       },
     },
     {
@@ -129,7 +129,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'needs_changes',
         action: 'submit',
-        files: ['PBC-003-bank-stmt-3309-missing-page.pdf'],
+        files: ['Bank_stmt_3309_Dec2026.pdf'],
       },
     },
     {
@@ -147,7 +147,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-004-bank-recon-schedule.xlsx', 'PBC-004-bank-recon-report.pdf'],
+        files: ['Bank_recon_Dec2026.xlsx', 'ERP_bank_recon_Dec2026.pdf'],
       },
     },
     {
@@ -227,7 +227,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-007-S-01.pdf', 'PBC-007-S-02.pdf', 'PBC-007-S-03.pdf'],
+        files: ['INV-2026-001.pdf', 'INV-2026-002.pdf', 'INV-2026-003.pdf'],
       },
     },
     {
@@ -263,7 +263,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-008-S-04.pdf', 'PBC-008-S-05.pdf', 'PBC-008-S-06.pdf'],
+        files: ['INV-2026-004.pdf', 'INV-2026-005.pdf', 'INV-2026-006.pdf'],
       },
     },
     {
@@ -299,8 +299,8 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'changed_after_acceptance',
         action: 'reopen',
-        files: ['PBC-009-S-07.pdf', 'PBC-009-S-08.pdf', 'PBC-009-S-09.pdf'],
-        extraFiles: ['PBC-009-extra-remittance.pdf'],
+        files: ['INV-2026-007.pdf', 'INV-2026-008.pdf', 'INV-2026-009.pdf'],
+        extraFiles: ['REM-2026-099.pdf'],
       },
     },
     {
@@ -337,7 +337,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'needs_changes',
         action: 'submit',
         // Missing S-12 (missing items #1)
-        files: ['PBC-010-S-10.pdf', 'PBC-010-S-11.pdf'],
+        files: ['INV-2026-010.pdf', 'INV-2026-011.pdf'],
       },
     },
     {
@@ -366,7 +366,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-011-CN-01.pdf', 'PBC-011-CN-02.pdf'],
+        files: ['CN-2026-001.pdf', 'CN-2026-002.pdf'],
       },
     },
     {
@@ -422,7 +422,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-013-ar-ageing-schedule.xlsx', 'PBC-013-ar-ageing-report.pdf'],
+        files: ['AR_ageing_Dec2026.xlsx', 'ERP_AR_ageing_Dec2026.pdf'],
       },
     },
     {
@@ -441,7 +441,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'accepted',
         action: 'accept',
         // Schedule & report total 6,420,000 (0.50 rounding diff vs TB 6,420,050) -> fails checks, then accepted with override
-        files: ['PBC-014-doubtful-debts-schedule.xlsx', 'PBC-014-doubtful-debts-report.pdf'],
+        files: ['Doubtful_debts_Dec2026.xlsx', 'ERP_doubtful_debts_Dec2026.pdf'],
         overrideReason: DEMO_OVERRIDE_REASON,
       },
     },
@@ -461,7 +461,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'needs_changes',
         action: 'submit',
         // No system report uploaded (NO_REPORT)
-        files: ['PBC-015-customer-deposits-schedule.xlsx'],
+        files: ['Customer_deposits_Dec2026.xlsx'],
       },
     },
     {
@@ -490,7 +490,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-016-R-01.pdf', 'PBC-016-R-02.pdf'],
+        files: ['RCPT-2026-301.pdf', 'RCPT-2026-302.pdf'],
       },
     },
     {
@@ -593,7 +593,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-019-P-01.pdf', 'PBC-019-P-02.pdf', 'PBC-019-P-03.pdf'],
+        files: ['BILL-2026-101.pdf', 'BILL-2026-102.pdf', 'BILL-2026-103.pdf'],
       },
     },
     {
@@ -631,7 +631,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         action: 'submit',
         bounceTwice: true,
         // P-05 has wrong amount (AMOUNT_MISMATCH) + bounced twice
-        files: ['PBC-020-P-04.pdf', 'PBC-020-P-05-wrong-amount.pdf', 'PBC-020-P-06.pdf'],
+        files: ['BILL-2026-104.pdf', 'BILL-2026-105.pdf', 'BILL-2026-106.pdf'],
       },
     },
     {
@@ -668,7 +668,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'ready_manual',
         action: 'submit',
         // Rovo rescue request: P-22 shows amount in words only ("One Hundred Twenty-Five Thousand Taka Only")
-        files: ['PBC-021-P-21.pdf', 'PBC-021-P-22-words-only.pdf', 'PBC-021-P-23.pdf'],
+        files: ['BILL-2026-221.pdf', 'Emerald_Freight_bill_Jul2026.pdf', 'BILL-2026-223.pdf'],
       },
     },
     {
@@ -686,7 +686,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-022-ap-ageing-schedule.xlsx', 'PBC-022-ap-ageing-report.pdf'],
+        files: ['AP_ageing_Dec2026.xlsx', 'ERP_AP_ageing_Dec2026.pdf'],
       },
     },
     {
@@ -764,7 +764,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-025-payroll-summary-schedule.xlsx', 'PBC-025-payroll-summary-report.pdf'],
+        files: ['Payroll_summary_Dec2026.xlsx', 'ERP_payroll_summary_Dec2026.pdf'],
       },
     },
     {
@@ -794,7 +794,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'ready_manual',
         action: 'submit',
         // Scanned PDF for PR-02 -> SCANNED_PDF / NOT_FOUND_YET -> ready_manual
-        files: ['PBC-026-PR-01.pdf', 'PBC-026-PR-02-scanned.pdf'],
+        files: ['PAY-2026-11.pdf', 'scan0042.pdf'],
       },
     },
     {
@@ -815,7 +815,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-027-wht-statement-7710.pdf'],
+        files: ['WHT_filing_7710_Dec2026.pdf'],
       },
     },
     {
@@ -834,7 +834,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         target: 'ready_manual',
         action: 'submit',
         // Ambiguous date: files print "As at: 06/05/2026" under DMY -> AS_AT_UNREAD -> ready_manual
-        files: ['PBC-028-bonus-accrual-schedule.xlsx', 'PBC-028-bonus-accrual-report.pdf'],
+        files: ['Bonus_accrual_Jun2026.xlsx', 'ERP_bonus_accrual_Jun2026.pdf'],
       },
     },
     {
@@ -896,7 +896,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'accepted',
         action: 'accept',
-        files: ['PBC-031-fa-register-schedule.xlsx', 'PBC-031-fa-register-report.pdf'],
+        files: ['FA_register_Dec2026.xlsx', 'ERP_FA_register_Dec2026.pdf'],
       },
     },
     {
@@ -934,7 +934,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
         action: 'submit',
         bounceTwice: true,
         // Missing FA-02 and FA-03 (missing items #2) + bounced twice
-        files: ['PBC-032-FA-01.pdf'],
+        files: ['FA-2026-001.pdf'],
       },
     },
     {
@@ -952,7 +952,7 @@ export const DEMO_ENGAGEMENT: DemoEngagement = {
       seed: {
         target: 'ready_review',
         action: 'submit',
-        files: ['PBC-033-depreciation-schedule.xlsx', 'PBC-033-depreciation-report.pdf'],
+        files: ['Depreciation_Dec2026.xlsx', 'ERP_depreciation_Dec2026.pdf'],
       },
     },
     {
