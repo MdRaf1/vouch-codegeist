@@ -133,3 +133,40 @@ export function rowCountDiffersMessage(
 ): string {
   return `The schedule has ${scheduleRows} rows; the report has ${reportRows}. ERP reports often wrap lines, so check manually.`;
 }
+
+export function wrongAccountMessage(found: string, ref: string): string {
+  return `This statement is for account ending ${found}; the request asks for account ending ${ref}. Upload the statement for account ending ${ref}.`;
+}
+
+export function wrongEntityMessage(found: string, entity: string): string {
+  return `This statement is in the name of ${found}, not ${entity}. Upload ${entity}'s statement.`;
+}
+
+export function accountUnreadMessage(ref: string): string {
+  return `Couldn't confirm the account number (ending ${ref}). Check the statement header.`;
+}
+
+export function entityUnreadMessage(entity: string): string {
+  return `Couldn't confirm the account holder name (${entity}). Check the statement header.`;
+}
+
+export function periodShortMessage(
+  from: string,
+  to: string,
+  periodStart: string,
+  periodEnd: string
+): string {
+  return `Statement covers ${from} to ${to}; the request asks for ${periodStart} to ${periodEnd}. Upload the statement for the full period.`;
+}
+
+export function periodUnreadMessage(periodStart: string, periodEnd: string): string {
+  return `Couldn't read the statement period (${periodStart} to ${periodEnd}). Check the statement header.`;
+}
+
+export function pagesMissingMessage(missingPages: number[], totalPages: number): string {
+  return `Pages ${missingPages.join(', ')} of ${totalPages} are missing. Upload the complete statement.`;
+}
+
+export function monthsMissingMessage(months: string[]): string {
+  return `Missing statements for ${months.join(', ')}. Upload them.`;
+}

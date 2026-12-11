@@ -25,9 +25,11 @@ import type {
   Settings,
   Verdict,
 } from './types';
+import { runDocumentChecks } from './documentChecks';
 import { runScheduleChecks } from './scheduleChecks';
 import { vouchDocs, type DocEvidence } from './vouch';
 
+export { runDocumentChecks } from './documentChecks';
 export { runScheduleChecks } from './scheduleChecks';
 
 export const RULE_VERSION = 'v2';
@@ -516,23 +518,6 @@ export function runSampleChecks(
   const overall = worstVerdict([linkedVerdict, completeVerdict]);
 
   return { lines, results, warnings, overall };
-}
-
-export function runDocumentChecks(
-  _meta: RequestMeta,
-  _files: FileRecord[],
-  _pagesByFile: Record<string, string[]>,
-  _settings: Settings
-): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
-  return {
-    lines: [],
-    results: [
-      { check: 'complete', verdict: 'review', reasons: [] },
-      { check: 'linked', verdict: 'review', reasons: [] },
-    ],
-    warnings: [],
-    overall: 'review',
-  };
 }
 
 export function runChecks(

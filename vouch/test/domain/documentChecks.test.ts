@@ -1,0 +1,382 @@
+import { describe, expect, test } from 'vitest';
+import { runChecks } from '../../src/domain/checks';
+import { runDocumentChecks } from '../../src/domain/documentChecks';
+import type { FileRecord, RequestMeta, Settings } from '../../src/domain/types';
+
+const baseSettings: Settings = {
+  projectKey: 'VCH',
+  serviceDeskId: '1',
+  requestTypeId: '10',
+  entityName: 'Acme Trading Ltd',
+  periodStart: '2026-01-01',
+  periodEnd: '2026-12-31',
+  currency: 'USD',
+  amountToleranceMinor: 0,
+  dateOrder: 'DMY',
+  statusMap: {},
+};
+
+function makeMeta(
+  docOverrides: Partial<NonNullable<RequestMeta['document']>> = {}
+): RequestMeta {
+  return {
+    issueKey: 'VCH-20',
+    ref: 'PBC-020',
+    area: 'Cash',
+    kind: 'document',
+    title: 'Bank statement — Operating account',
+    sampleLines: [],
+    status: 'submitted',
+    document: {
+      entityName: 'Acme Trading Ltd',
+      accountRef: '4471',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31',
+      monthly: false,
+      ...docOverrides,
+    },
+  };
+}
+
+function makeFile(
+  attachmentId: string,
+  displayName: string,
+  overrides: Partial<FileRecord> = {}
+): FileRecord {
+  return {
+    attachmentId,
+    issueKey: 'VCH-20',
+    displayName,
+    sha256: `sha-${attachmentId}`,
+    mime: 'application/pdf',
+    size: 2048,
+    state: 'active',
+    uploadedAt: '2027-01-05T00:00:00Z',
+    parse: {
+      pageCount: 1,
+      scannedPages: [],
+      docs: [],
+      parsedAt: '2027-01-05T00:00:00Z',
+    },
+    ...overrides,
+  };
+}
+
+describe('runDocumentChecks', () => {
+  test('valid bank statement passes complete and linked in order', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026-statement.pdf');
+    const pagesByFile = {
+      'att-1': [
+        [
+          'FIRST NATIONAL BANK',
+          'Account Holder: ACME TRADING LIMITED',
+          'A/C ****4471',
+          'Statement period: 01-Dec-2026 to 31-Dec-2026',
+          'Page 1 of 1',
+        ].join('\n'),
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+
+    expect(out.results.map((r) => r.check)).toEqual(['complete', 'linked']);
+    expect(out.results[0].verdict).toBe('pass');
+    expect(out.results[1].verdict).toBe('pass');
+    expect(out.overall).toBe('pass');
+    expect(out.lines).toEqual([]);
+    expect(out.warnings).toEqual([]);
+  });
+
+  test('falls back to settings.entityName when meta.document.entityName is omitted', () => {
+    const meta = makeMeta({ entityName: undefined });
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': [
+        'ACME TRADING LIMITED\nAccount No: 0012344471\nPeriod: 01/12/2026 - 31/12/2026',
+      ],
+    };
+
+    const out = runChecks(meta, [file], pagesByFile, baseSettings);
+
+    expect(out.overall).toBe('pass');
+  });
+
+  test('wrong account number fails linked with WRONG_ACCOUNT and exact copy', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': [
+        [
+          'ACME TRADING LIMITED',
+          'A/C ****9982',
+          'Statement period: 01-Dec-2026 to 31-Dec-2026',
+        ].join('\n'),
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const linked = out.results.find((r) => r.check === 'linked')!;
+
+    expect(linked.verdict).toBe('fail');
+    expect(out.overall).toBe('fail');
+    const reason = linked.reasons.find((r) => r.code === 'WRONG_ACCOUNT');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('both');
+    expect(reason!.message).toBe(
+      'This statement is for account ending 9982; the request asks for account ending 4471. Upload the statement for account ending 4471.'
+    );
+  });
+
+  test('wrong entity name fails linked with WRONG_ENTITY and exact copy', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': [
+        [
+          'Account Name: Beta Holdings Ltd',
+          'A/C ****4471',
+          'Statement period: 01-Dec-2026 to 31-Dec-2026',
+        ].join('\n'),
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const linked = out.results.find((r) => r.check === 'linked')!;
+
+    expect(linked.verdict).toBe('fail');
+    expect(out.overall).toBe('fail');
+    const reason = linked.reasons.find((r) => r.code === 'WRONG_ENTITY');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('both');
+    expect(reason!.message).toBe(
+      "This statement is in the name of Beta Holdings Ltd, not Acme Trading Ltd. Upload Acme Trading Ltd's statement."
+    );
+  });
+
+  test('missing account and entity produce auditor-only review reasons', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': ['BANK STATEMENT\nStatement period: 01-Dec-2026 to 31-Dec-2026'],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const linked = out.results.find((r) => r.check === 'linked')!;
+
+    expect(linked.verdict).toBe('review');
+    expect(out.overall).toBe('review');
+    const acct = linked.reasons.find((r) => r.code === 'ACCOUNT_UNREAD');
+    const ent = linked.reasons.find((r) => r.code === 'ENTITY_UNREAD');
+    expect(acct).toBeDefined();
+    expect(acct!.audience).toBe('auditor');
+    expect(ent).toBeDefined();
+    expect(ent!.audience).toBe('auditor');
+  });
+
+  test('short period (1-30 Dec) fails complete with PERIOD_SHORT and exact copy', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': [
+        [
+          'ACME TRADING LIMITED',
+          'A/C ****4471',
+          'Statement period: 01-Dec-2026 to 30-Dec-2026',
+        ].join('\n'),
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('fail');
+    expect(out.overall).toBe('fail');
+    const reason = complete.reasons.find((r) => r.code === 'PERIOD_SHORT');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('both');
+    expect(reason!.message).toBe(
+      'Statement covers 2026-12-01 to 2026-12-30; the request asks for 2026-12-01 to 2026-12-31. Upload the statement for the full period.'
+    );
+  });
+
+  test('missing page ("Page 1 of 3" and "Page 3 of 3") fails complete with PAGES_MISSING', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf', {
+      parse: { pageCount: 2, scannedPages: [], docs: [], parsedAt: '2027-01-05T00:00:00Z' },
+    });
+    const pagesByFile = {
+      'att-1': [
+        'ACME TRADING LIMITED\nA/C ****4471\nFrom 01-Dec-2026 To 31-Dec-2026\nPage 1 of 3',
+        'Closing balance: 10,000.00\nPage 3 of 3',
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('fail');
+    const reason = complete.reasons.find((r) => r.code === 'PAGES_MISSING');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('both');
+    expect(reason!.message).toBe(
+      'Pages 2 of 3 are missing. Upload the complete statement.'
+    );
+  });
+
+  test('multiple missing pages lists all missing page numbers', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf', {
+      parse: { pageCount: 3, scannedPages: [], docs: [], parsedAt: '2027-01-05T00:00:00Z' },
+    });
+    const pagesByFile = {
+      'att-1': [
+        'ACME TRADING LIMITED\nA/C ****4471\nPeriod: 2026-12-01 to 2026-12-31\nPage 1 of 5',
+        'Transactions\nPage 3 of 5',
+        'Summary\nPage 5 of 5',
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('fail');
+    const reason = complete.reasons.find((r) => r.code === 'PAGES_MISSING');
+    expect(reason!.message).toBe(
+      'Pages 2, 4 of 5 are missing. Upload the complete statement.'
+    );
+  });
+
+  test('period not printed results in review with PERIOD_UNREAD (auditor)', () => {
+    const meta = makeMeta();
+    const file = makeFile('att-1', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-1': ['ACME TRADING LIMITED\nA/C ****4471\nClosing Balance: 5,000.00'],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('review');
+    expect(out.overall).toBe('review');
+    const reason = complete.reasons.find((r) => r.code === 'PERIOD_UNREAD');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('auditor');
+  });
+
+  test('monthly Oct-Dec with Nov missing fails complete with MONTHS_MISSING', () => {
+    const meta = makeMeta({
+      periodStart: '2026-10-01',
+      periodEnd: '2026-12-31',
+      monthly: true,
+    });
+    const oct = makeFile('att-oct', 'oct-2026.pdf');
+    const dec = makeFile('att-dec', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-oct': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Oct-2026 to 31-Oct-2026'],
+      'att-dec': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026'],
+    };
+
+    const out = runDocumentChecks(meta, [oct, dec], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('fail');
+    expect(out.overall).toBe('fail');
+    const reason = complete.reasons.find((r) => r.code === 'MONTHS_MISSING');
+    expect(reason).toBeDefined();
+    expect(reason!.audience).toBe('both');
+    expect(reason!.message).toBe('Missing statements for November 2026. Upload them.');
+  });
+
+  test('monthly Oct-Dec with all three months present passes', () => {
+    const meta = makeMeta({
+      periodStart: '2026-10-01',
+      periodEnd: '2026-12-31',
+      monthly: true,
+    });
+    const oct = makeFile('att-oct', 'oct-2026.pdf');
+    const nov = makeFile('att-nov', 'nov-2026.pdf');
+    const dec = makeFile('att-dec', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-oct': ['ACME TRADING LIMITED\nA/C ****4471\nPeriod: 01/10/2026 - 31/10/2026'],
+      'att-nov': ['ACME TRADING LIMITED\nA/C ****4471\nFrom 01-Nov-2026 To 30-Nov-2026'],
+      'att-dec': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 2026-12-01 to 2026-12-31'],
+    };
+
+    const out = runDocumentChecks(meta, [oct, nov, dec], pagesByFile, baseSettings);
+
+    expect(out.overall).toBe('pass');
+  });
+
+  test('unreadable active file downgrades MONTHS_MISSING to review', () => {
+    const meta = makeMeta({
+      periodStart: '2026-10-01',
+      periodEnd: '2026-12-31',
+      monthly: true,
+    });
+    const oct = makeFile('att-oct', 'oct-2026.pdf');
+    const novScanned = makeFile('att-nov', 'nov-2026-scan.pdf', {
+      parse: { pageCount: 1, scannedPages: [1], docs: [], parsedAt: '2027-01-05T00:00:00Z' },
+    });
+    const dec = makeFile('att-dec', 'dec-2026.pdf');
+    const pagesByFile = {
+      'att-oct': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Oct-2026 to 31-Oct-2026'],
+      'att-nov': [''],
+      'att-dec': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026'],
+    };
+
+    const out = runDocumentChecks(meta, [oct, novScanned, dec], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('review');
+    expect(out.overall).toBe('review');
+  });
+
+  test('unreadable active file downgrades PERIOD_SHORT to review', () => {
+    const meta = makeMeta();
+    const part1 = makeFile('att-1', 'dec-part1.pdf');
+    const part2Err = makeFile('att-2', 'dec-part2.pdf', {
+      parse: {
+        pageCount: 0,
+        scannedPages: [],
+        docs: [],
+        error: 'Corrupt PDF',
+        parsedAt: '2027-01-05T00:00:00Z',
+      },
+    });
+    const pagesByFile = {
+      'att-1': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 15-Dec-2026'],
+    };
+
+    const out = runDocumentChecks(meta, [part1, part2Err], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === 'complete')!;
+
+    expect(complete.verdict).toBe('review');
+    expect(out.overall).toBe('review');
+  });
+
+  test('ignores withdrawn and deleted files and deduplicates identical active files', () => {
+    const meta = makeMeta();
+    const withdrawnWrong = makeFile('att-bad', 'wrong.pdf', { state: 'withdrawn' });
+    const deletedWrong = makeFile('att-del', 'deleted.pdf', { state: 'deleted' });
+    const good1 = makeFile('att-1', 'dec-2026.pdf', { sha256: 'same-hash' });
+    const good2 = makeFile('att-2', 'dec-2026-copy.pdf', { sha256: 'same-hash' });
+    const pagesByFile = {
+      'att-bad': ['Account Name: Wrong Co\nA/C ****9982\nPeriod: 01-Dec-2026 to 10-Dec-2026'],
+      'att-del': ['Account Name: Wrong Co\nA/C ****9982\nPeriod: 01-Dec-2026 to 10-Dec-2026'],
+      'att-1': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026'],
+      'att-2': ['ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026'],
+    };
+
+    const out = runDocumentChecks(
+      meta,
+      [withdrawnWrong, deletedWrong, good1, good2],
+      pagesByFile,
+      baseSettings
+    );
+
+    expect(out.overall).toBe('pass');
+    expect(out.warnings).toHaveLength(1);
+    expect(out.warnings[0].code).toBe('DUPLICATE_FILE');
+  });
+});
