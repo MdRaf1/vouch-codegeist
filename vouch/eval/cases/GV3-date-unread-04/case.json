@@ -1,0 +1,41 @@
+{
+  "id": "GV3-date-unread-04",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV3-04",
+    "ref": "PBC-GV3-04",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Matched invoice with no readable date",
+    "sampleLines": [
+      {
+        "id": "PUR-01",
+        "docNumber": "INV-ND-401",
+        "date": "2026-10-15",
+        "amountMinor": 1500000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-nodate.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "DATE_UNREAD"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

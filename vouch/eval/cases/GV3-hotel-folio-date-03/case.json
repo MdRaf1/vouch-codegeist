@@ -1,0 +1,41 @@
+{
+  "id": "GV3-hotel-folio-date-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV3-03",
+    "ref": "PBC-GV3-03",
+    "area": "Travel",
+    "kind": "sample",
+    "title": "Hotel folio departure date mismatch",
+    "sampleLines": [
+      {
+        "id": "TRV-01",
+        "docNumber": "FOLIO-884",
+        "date": "2026-11-02",
+        "amountMinor": 420000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "hotel-folio.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v3"
+  ]
+}

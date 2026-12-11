@@ -1,0 +1,41 @@
+{
+  "id": "GV3-debit-note-08",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV3-08",
+    "ref": "PBC-GV3-08",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Debit note amount debited mismatch",
+    "sampleLines": [
+      {
+        "id": "DN-01",
+        "docNumber": "DN-2026-09",
+        "date": "2026-09-15",
+        "amountMinor": 1620000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "debit-note-09.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v3"
+  ]
+}

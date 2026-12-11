@@ -239,22 +239,23 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     expect(out.lines[0].status).toBe('unverified');
   });
 
-  test('date unread does NOT cause review; unambiguous labelled invoice date mismatch fails; Due Date ignored', () => {
+  test('date unread triggers DATE_UNREAD review; unambiguous labelled invoice date mismatch fails; Due Date ignored', () => {
     const lines: SampleLine[] = [
       { id: 'L1', docNumber: 'INV-2026-012', date: '2026-08-28', amountMinor: 5420000 },
     ];
 
-    // Only a Due Date present (different from ledger date) -> date unread, check passes
+    // Only a Due Date present (different from ledger date) -> date unread -> review (DATE_UNREAD), not DATE_MISMATCH
     const dueOnlyPage = 'INVOICE\nINV-2026-012\nDue Date: 28-Sep-26\nTotal: 54,200.00';
     const dueDocs = vouchDocs([dueOnlyPage], [], lines, baseSettings);
     expect(dueDocs[0].date).toEqual({ status: 'unread', foundIso: null });
-    const passOut = runSampleChecks(
+    const reviewOut = runSampleChecks(
       makeMeta(lines),
       [makeActiveFile('att-1', 'due.pdf')],
       baseSettings,
       { 'att-1': dueDocs }
     );
-    expect(passOut.overall).toBe('pass');
+    expect(reviewOut.overall).toBe('review');
+    expect(reviewOut.results.find((r) => r.check === 'linked')!.reasons[0].code).toBe('DATE_UNREAD');
 
     // Unambiguous Invoice Date differs -> DATE_MISMATCH fail
     const wrongDatePage = 'INVOICE\nINV-2026-012\nInvoice Date: 15-Aug-26\nTotal: 54,200.00';
@@ -323,5 +324,20 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     const unmatchedPage = 'STATEMENT\nBalance BDT54,200.00\nPaid Tk.12,650.00';
     const unmatchedDocs = vouchDocs([unmatchedPage], [], lines1, baseSettings);
     expect(unmatchedDocs[0].otherDocNumbers).toEqual([]);
+  });
+
+  test("reads Departure date on hotel folio and flags DATE_MISMATCH", () => {
+    const lines: SampleLine[] = [
+      { id: "HF-01", docNumber: "FOLIO-884", date: "2026-11-02", amountMinor: 420000 },
+    ];
+    const page = [
+      "GRAND HOTEL FOLIO",
+      "Document No: FOLIO-884",
+      "Departure: 20-11-2026",
+      "Total Due: 4,200.00",
+    ].join("\n");
+    const docs = vouchDocs([page], [], lines, baseSettings);
+    expect(docs[0].lineId).toBe("HF-01");
+    expect(docs[0].date).toEqual({ status: "mismatch", foundIso: "2026-11-20" });
   });
 });

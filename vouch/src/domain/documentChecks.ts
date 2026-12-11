@@ -61,6 +61,45 @@ const FROM_TO_SAME_LINE_RE =
 const FROM_LINE_RE = /^\s*from\s*[:|\-]?\s*(.+)$/i;
 const TO_LINE_RE = /^\s*to\s*[:|\-]?\s*(.+)$/i;
 
+const COMPACT_DATE_RANGE_SEP_RE =
+  /(\d{2,4})\s*[-–—]\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2})/g;
+
+const STANDALONE_RANGE_LINE_RE =
+  /^\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{2,4}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{2,4})\s*(?:[-–—]|\b(?:to|through|thru|until)\b)\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{2,4}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{2,4})\s*$/i;
+
+const MONTH_NAME_MAP: Record<string, number> = {
+  january: 1,
+  jan: 1,
+  february: 2,
+  feb: 2,
+  march: 3,
+  mar: 3,
+  april: 4,
+  apr: 4,
+  may: 5,
+  june: 6,
+  jun: 6,
+  july: 7,
+  jul: 7,
+  august: 8,
+  aug: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  october: 10,
+  oct: 10,
+  november: 11,
+  nov: 11,
+  december: 12,
+  dec: 12,
+};
+
+const LABELED_MONTH_STATEMENT_RE =
+  /\b(?:statement\s+for\s+(?:the\s+month\s+of\s+)?|for\s+the\s+month\s+of\s+|month\s*:\s*)(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{4})\b/i;
+
+const STANDALONE_MONTH_YEAR_RE =
+  /^\s*(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{4})\s*$/i;
+
 const PRIMARY_HOLDER_LABEL_RE =
   /(?:^|\|\s*)(?:account\s+(?:holder(?:\s+name)?|name|title)|a\/c\s+(?:holder(?:\s+name)?|name|title)|borrower(?:\s+name)?|customer\s+name|client\s+name|company\s+name)\s*[:|\-]?\s*(.*)$/i;
 
@@ -265,14 +304,27 @@ function extractDatesFromSegment(
   order: DateOrder,
   refYear: number
 ): string[] {
+  const normalized = segment.replace(COMPACT_DATE_RANGE_SEP_RE, "$1 to $2");
   const dates: string[] = [];
   DATE_TOKEN_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = DATE_TOKEN_RE.exec(segment)) !== null) {
+  while ((m = DATE_TOKEN_RE.exec(normalized)) !== null) {
     const parsed = parseDate(m[0], order, refYear);
     if (parsed) dates.push(parsed.iso);
   }
   return dates;
+}
+
+function monthToPeriod(monthName: string, yearStr: string): { from: string; to: string } | null {
+  const month = MONTH_NAME_MAP[monthName.toLowerCase()];
+  const year = Number(yearStr);
+  if (!month || !Number.isFinite(year) || year < 1900 || year > 2100) return null;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const ym = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+  return {
+    from: `${ym}-01`,
+    to: `${ym}-${String(lastDay).padStart(2, "0")}`,
+  };
 }
 
 function extractStatementPeriod(
@@ -323,6 +375,27 @@ function extractStatementPeriod(
           return { from: fromDates[0], to: toDates[0] };
         }
       }
+    }
+
+    if (STANDALONE_RANGE_LINE_RE.test(line)) {
+      const dates = extractDatesFromSegment(line, order, refYear);
+      if (dates.length >= 2 && dates[0] <= dates[1]) {
+        return { from: dates[0], to: dates[1] };
+      }
+    }
+  }
+
+  for (const line of lines) {
+    const labeledMonth = LABELED_MONTH_STATEMENT_RE.exec(line);
+    if (labeledMonth) {
+      const period = monthToPeriod(labeledMonth[1], labeledMonth[2]);
+      if (period) return period;
+    }
+
+    const standaloneMonth = STANDALONE_MONTH_YEAR_RE.exec(line);
+    if (standaloneMonth) {
+      const period = monthToPeriod(standaloneMonth[1], standaloneMonth[2]);
+      if (period) return period;
     }
   }
 

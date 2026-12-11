@@ -1,0 +1,39 @@
+{
+  "id": "GV3-compact-period-05",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV3-05",
+    "ref": "PBC-GV3-05",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with compact hyphenated period",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-compact.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v3"
+  ]
+}

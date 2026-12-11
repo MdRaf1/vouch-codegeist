@@ -34,11 +34,18 @@ const HEADER_DATE_EXCLUDE_RE = /\bdate\b/i;
 const EXPLICIT_GRAND_TOTAL_RE =
   /^(?:grand\s+total|overall\s+total|report\s+total)\s*:?$/i;
 
-const GRAND_TOTAL_RE =
-  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|total(?:\s+(?:outstanding|balance|amount|receivables|payables|ar|ap|due|value|nbv|net\s+book\s+value|cost|accrued(?:\s+amount)?|closing(?:\s+balance)?))?(?:\s*(?:\((?:bdt|usd|taka|tk\.?|\$|৳)\)|bdt|usd|taka|tk\.?|\$|৳))?)\s*:?$/i;
+const CORPORATE_ENTITY_SUFFIX_RE =
+  /\b(?:ltd|limited|inc|corp|corporation|llc|llp|plc|pvt|co\.?|company|group|holdings|logistics|industries|enterprises|trading|services|solutions|systems|international)\b/i;
 
-const FIRST_CELL_TOTAL_RE =
-  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\s*:?$/i;
+const GRAND_TOTAL_RE =
+  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|total\b)/i;
+
+const FIRST_CELL_TOTAL_PREFIX_RE =
+  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\b/i;
+
+const FIRST_CELL_TOTAL_SUFFIX_RE = /\b(?:sub[\s-]*total|subtotal|total)\s*[:\-]?$/i;
+
+const SCHEDULE_TITLE_RE = /\b(?:schedule|listing|register|ageing|aging)\b/i;
 
 const ANY_CELL_SUBTOTAL_RE = /\b(?:sub[\s-]*total|subtotal)\b/i;
 const ANY_CELL_EXACT_TOTAL_RE =
@@ -170,12 +177,17 @@ function isExplicitGrandTotalRow(row: string[]): boolean {
 
 function isGrandTotalRow(row: string[]): boolean {
   const first = firstNonEmptyCell(row);
-  return first !== '' && GRAND_TOTAL_RE.test(first);
+  if (!first || CORPORATE_ENTITY_SUFFIX_RE.test(first)) return false;
+  return GRAND_TOTAL_RE.test(first);
 }
 
 function isSubtotalOrTotalRow(row: string[], amountColIdx: number): boolean {
   const first = firstNonEmptyCell(row);
-  if (first && FIRST_CELL_TOTAL_RE.test(first)) {
+  if (
+    first &&
+    (FIRST_CELL_TOTAL_SUFFIX_RE.test(first) ||
+      (FIRST_CELL_TOTAL_PREFIX_RE.test(first) && !CORPORATE_ENTITY_SUFFIX_RE.test(first)))
+  ) {
     return true;
   }
   for (let c = 0; c < row.length; c += 1) {
@@ -268,6 +280,26 @@ function extractMetaFromRows(
         }
         if (parsed) {
           metaDates.push({ label, iso: parsed.iso, ambiguous: parsed.ambiguous });
+          continue;
+        }
+      }
+
+      if (r < 3 && SCHEDULE_TITLE_RE.test(text)) {
+        const foundDates: { iso: string; ambiguous: boolean }[] = [];
+        DATE_TOKEN_RE.lastIndex = 0;
+        let tok: RegExpExecArray | null;
+        while ((tok = DATE_TOKEN_RE.exec(text)) !== null) {
+          const candidate = parseDate(tok[0], order);
+          if (candidate) {
+            foundDates.push(candidate);
+          }
+        }
+        if (foundDates.length === 1) {
+          metaDates.push({
+            label: "as at",
+            iso: foundDates[0].iso,
+            ambiguous: foundDates[0].ambiguous,
+          });
         }
       }
     }
@@ -304,13 +336,14 @@ function computeColumnStats(
 
   const grandTotalIdx =
     lastExplicitGrandIdx !== -1 ? lastExplicitGrandIdx : lastAnyGrandIdx;
-  const labelledTotalMinor =
+  let labelledTotalMinor =
     grandTotalIdx !== -1 ? parseAmount(rows[grandTotalIdx][amountColIdx] ?? '') : null;
 
   const dataEnd = grandTotalIdx !== -1 ? grandTotalIdx : rows.length;
   let dataRows = 0;
   let sum = 0;
   let parsedCount = 0;
+  let lastNumericMinor: number | null = null;
   const blankAmountRows: number[] = [];
 
   for (let r = headerRowIndex + 1; r < dataEnd; r += 1) {
@@ -328,7 +361,19 @@ function computeColumnStats(
     if (parsed !== null) {
       sum += parsed;
       parsedCount += 1;
+      lastNumericMinor = parsed;
     }
+  }
+
+  if (
+    labelledTotalMinor === null &&
+    parsedCount >= 2 &&
+    lastNumericMinor !== null &&
+    lastNumericMinor === sum - lastNumericMinor
+  ) {
+    labelledTotalMinor = lastNumericMinor;
+    sum = sum - lastNumericMinor;
+    dataRows -= 1;
   }
 
   return {
