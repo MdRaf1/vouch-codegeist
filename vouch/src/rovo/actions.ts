@@ -29,6 +29,8 @@ import {
   listRequestSummaries,
   listRequests,
   listRuns,
+  loadPages,
+  loadPagesByHash,
 } from '../store/repo';
 
 const MAX_LIST_ITEMS = 10;
@@ -89,6 +91,8 @@ export interface ReadActionsDeps {
   listRequestSummaries: (project: string) => Promise<RequestSummary[]>;
   getRequest: (issueKey: string) => Promise<RequestMeta | null>;
   listFiles: (issueKey: string) => Promise<FileRecord[]>;
+  loadPages?: (attachmentId: string, pageCount: number) => Promise<string[] | null>;
+  loadPagesByHash?: (sha256: string) => Promise<string[] | null>;
   getLatestRun: (issueKey: string) => Promise<CheckRun | null>;
   listRuns: (issueKey: string, limit?: number) => Promise<CheckRun[]>;
   getSettings: () => Promise<Settings | null>;
@@ -105,6 +109,8 @@ function defaultDeps(): ReadActionsDeps {
     listRequestSummaries,
     getRequest,
     listFiles,
+    loadPages,
+    loadPagesByHash,
     getLatestRun,
     listRuns,
     getSettings,
@@ -128,8 +134,8 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value as Record<string, unknown>;
 }
 
-export function extractRovoContext(context: unknown): { issueKey?: string; project?: string } {
-  const root = asRecord(context);
+function extractFromContextObject(raw: unknown): { issueKey?: string; project?: string } {
+  const root = asRecord(raw);
   if (!root) return {};
 
   const jira = asRecord(root.jira);
@@ -142,11 +148,24 @@ export function extractRovoContext(context: unknown): { issueKey?: string; proje
     asNonEmptyString(extIssue?.key) ??
     asNonEmptyString(root.issueKey);
 
-  let project =
+  const project =
     asNonEmptyString(jira?.projectKey) ??
     asNonEmptyString(extProject?.key) ??
     asNonEmptyString(root.project) ??
     asNonEmptyString(root.projectKey);
+
+  return { issueKey, project };
+}
+
+export function extractRovoContext(
+  context: unknown,
+  payload?: unknown
+): { issueKey?: string; project?: string } {
+  const fromPayload = extractFromContextObject(asRecord(payload)?.context);
+  const fromArg = extractFromContextObject(context);
+
+  const issueKey = fromPayload.issueKey ?? fromArg.issueKey;
+  let project = fromPayload.project ?? fromArg.project;
 
   if (!project && issueKey && issueKey.includes('-')) {
     project = projectFromIssueKey(issueKey);
@@ -187,12 +206,29 @@ function findClientFixLine(runs: CheckRun[]): string | null {
   return null;
 }
 
+async function loadFilePages(file: FileRecord, deps: ReadActionsDeps): Promise<string[]> {
+  const pageCount = file.parse?.pageCount ?? 0;
+  if (deps.loadPages && pageCount > 0) {
+    const pages = await deps.loadPages(file.attachmentId, pageCount);
+    if (pages && pages.length > 0) {
+      return pages;
+    }
+  }
+  if (deps.loadPagesByHash && file.sha256) {
+    const pages = await deps.loadPagesByHash(file.sha256);
+    if (pages && pages.length > 0) {
+      return pages;
+    }
+  }
+  return [];
+}
+
 export async function handleGetEngagementStatus(
-  payload: { project?: unknown } | undefined,
+  payload: { project?: unknown; context?: unknown } | undefined,
   context: unknown,
   deps: ReadActionsDeps
 ): Promise<EngagementStatusActionResult> {
-  const ctx = extractRovoContext(context);
+  const ctx = extractRovoContext(context, payload);
   const projectInput = asNonEmptyString(payload?.project);
 
   const resolved = await resolveProject(projectInput, ctx, {
@@ -234,11 +270,11 @@ export async function handleGetEngagementStatus(
 }
 
 export async function handleListBlockers(
-  payload: { project?: unknown } | undefined,
+  payload: { project?: unknown; context?: unknown } | undefined,
   context: unknown,
   deps: ReadActionsDeps
 ): Promise<ListBlockersActionResult> {
-  const ctx = extractRovoContext(context);
+  const ctx = extractRovoContext(context, payload);
   const projectInput = asNonEmptyString(payload?.project);
 
   const resolved = await resolveProject(projectInput, ctx, {
@@ -280,11 +316,11 @@ export async function handleListBlockers(
 }
 
 export async function handleExplainRequest(
-  payload: { request?: unknown } | undefined,
+  payload: { request?: unknown; context?: unknown } | undefined,
   context: unknown,
   deps: ReadActionsDeps
 ): Promise<ExplainRequestActionResult> {
-  const ctx = extractRovoContext(context);
+  const ctx = extractRovoContext(context, payload);
   const requestInput = asNonEmptyString(payload?.request);
 
   const resolved = await resolveRequest(requestInput, ctx, {
@@ -316,13 +352,18 @@ export async function handleExplainRequest(
     reasons: r.reasons.map((reason) => replaceIsoDates(reason.message)),
   }));
 
-  const mappedFiles: ExplainRequestFile[] = allFiles.map((file) => ({
-    name: file.displayName,
-    state: file.state,
-    kind: classifyFile(file, []),
-  }));
+  const visibleFiles = allFiles.slice(0, MAX_LIST_ITEMS);
+  const files: ExplainRequestFile[] = await Promise.all(
+    visibleFiles.map(async (file) => {
+      const textPages = await loadFilePages(file, deps);
+      return {
+        name: file.displayName,
+        state: file.state,
+        kind: classifyFile(file, textPages),
+      };
+    })
+  );
 
-  const files = mappedFiles.slice(0, MAX_LIST_ITEMS);
   const proposals = proposalRecords.filter((p) => p.state === 'proposed').length;
 
   const result: Extract<ExplainRequestActionResult, { issueKey: string }> = {
@@ -336,18 +377,18 @@ export async function handleExplainRequest(
     files,
     proposals,
   };
-  if (mappedFiles.length > MAX_LIST_ITEMS) {
-    result.more = mappedFiles.length - MAX_LIST_ITEMS;
+  if (allFiles.length > MAX_LIST_ITEMS) {
+    result.more = allFiles.length - MAX_LIST_ITEMS;
   }
   return result;
 }
 
 export async function handleDraftFollowUp(
-  payload: { owner?: unknown; project?: unknown } | undefined,
+  payload: { owner?: unknown; project?: unknown; context?: unknown } | undefined,
   context: unknown,
   deps: ReadActionsDeps
 ): Promise<DraftFollowUpActionResult> {
-  const ctx = extractRovoContext(context);
+  const ctx = extractRovoContext(context, payload);
   const projectInput = asNonEmptyString(payload?.project);
   const ownerInput = asNonEmptyString(payload?.owner);
 
@@ -430,7 +471,11 @@ export async function handleDraftFollowUp(
   });
 
   const settings = await deps.getSettings();
-  const entityName = settings?.entityName?.trim() || resolved.project;
+  const settingsProject = settings?.projectKey?.trim().toUpperCase();
+  const useSettingsEntity =
+    Boolean(settings?.entityName?.trim()) &&
+    (!settingsProject || settingsProject === resolved.project);
+  const entityName = useSettingsEntity ? settings!.entityName!.trim() : resolved.project;
 
   const itemLines: string[] = [];
   for (let i = 0; i < ordered.length; i += 1) {
@@ -475,28 +520,28 @@ export async function handleDraftFollowUp(
 }
 
 export async function getEngagementStatus(
-  payload: { project?: unknown } | undefined,
+  payload: { project?: unknown; context?: unknown } | undefined,
   context?: unknown
 ): Promise<EngagementStatusActionResult> {
   return handleGetEngagementStatus(payload, context, defaultDeps());
 }
 
 export async function listBlockers(
-  payload: { project?: unknown } | undefined,
+  payload: { project?: unknown; context?: unknown } | undefined,
   context?: unknown
 ): Promise<ListBlockersActionResult> {
   return handleListBlockers(payload, context, defaultDeps());
 }
 
 export async function explainRequest(
-  payload: { request?: unknown } | undefined,
+  payload: { request?: unknown; context?: unknown } | undefined,
   context?: unknown
 ): Promise<ExplainRequestActionResult> {
   return handleExplainRequest(payload, context, defaultDeps());
 }
 
 export async function draftFollowUp(
-  payload: { owner?: unknown; project?: unknown } | undefined,
+  payload: { owner?: unknown; project?: unknown; context?: unknown } | undefined,
   context?: unknown
 ): Promise<DraftFollowUpActionResult> {
   return handleDraftFollowUp(payload, context, defaultDeps());

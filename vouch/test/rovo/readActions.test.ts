@@ -715,3 +715,156 @@ describe('additional edge cases', () => {
     expect(out.text).not.toMatch(ISO_DATE_RE);
   });
 });
+
+describe('review round 1 fixes', () => {
+  test('draft-follow-up does not leak entityName from settings of another project, but uses it when settings.projectKey is empty', async () => {
+    const audSummaries = [
+      makeSummary({
+        issueKey: 'AUD-1',
+        project: 'AUD',
+        ref: 'PBC-001',
+        title: 'Cash confirmation',
+        owner: 'Jane Smith',
+        dueDate: '2026-12-20',
+        status: 'requested',
+      }),
+    ];
+
+    const crossProjectOut = await handleDraftFollowUp(
+      { owner: 'Jane Smith', project: 'AUD' },
+      undefined,
+      makeDeps({
+        listRequestSummaries: async () => audSummaries,
+        getSettings: async () => ({
+          projectKey: 'VCH',
+          serviceDeskId: '1',
+          requestTypeId: '10',
+          entityName: 'Acme Corp',
+          periodStart: '2026-01-01',
+          periodEnd: '2026-12-31',
+          currency: 'USD',
+          amountToleranceMinor: 100,
+          dateOrder: 'DMY',
+          statusMap: {},
+        }),
+      })
+    );
+    if ('error' in crossProjectOut || 'owners' in crossProjectOut) {
+      throw new Error(`Unexpected response: ${JSON.stringify(crossProjectOut)}`);
+    }
+    expect(crossProjectOut.text).toContain('These items for the AUD audit are still open:');
+    expect(crossProjectOut.text).not.toContain('Acme Corp');
+
+    const unscopedSettingsOut = await handleDraftFollowUp(
+      { owner: 'Jane Smith', project: 'AUD' },
+      undefined,
+      makeDeps({
+        listRequestSummaries: async () => audSummaries,
+        getSettings: async () => ({
+          projectKey: '',
+          serviceDeskId: '1',
+          requestTypeId: '10',
+          entityName: 'Acme Corp',
+          periodStart: '2026-01-01',
+          periodEnd: '2026-12-31',
+          currency: 'USD',
+          amountToleranceMinor: 100,
+          dateOrder: 'DMY',
+          statusMap: {},
+        }),
+      })
+    );
+    if ('error' in unscopedSettingsOut || 'owners' in unscopedSettingsOut) {
+      throw new Error(`Unexpected response: ${JSON.stringify(unscopedSettingsOut)}`);
+    }
+    expect(unscopedSettingsOut.text).toContain(
+      'These items for the Acme Corp audit are still open:'
+    );
+  });
+
+  test('extracts jira projectKey and issueKey from payload.context when second argument only has runtime metadata', async () => {
+    const runtimeContext = { cloudId: 'cloud-123', installContext: 'ari:cloud:jira::site/1' };
+
+    const statusOut = await handleGetEngagementStatus(
+      { context: { jira: { projectKey: 'AUD' } } },
+      runtimeContext,
+      makeDeps()
+    );
+    expect(statusOut).toMatchObject({ project: 'AUD', total: 0 });
+
+    const blockersOut = await handleListBlockers(
+      { context: { jira: { projectKey: 'AUD' } } },
+      runtimeContext,
+      makeDeps()
+    );
+    expect(blockersOut).toMatchObject({ project: 'AUD', overdue: [] });
+
+    const followUpOut = await handleDraftFollowUp(
+      { context: { jira: { projectKey: 'AUD' } } },
+      runtimeContext,
+      makeDeps()
+    );
+    expect(followUpOut).toEqual({ owners: [] });
+
+    const meta = makeMeta({ issueKey: 'AUD-7', ref: 'PBC-007', title: 'Bank statement' });
+    const explainOut = await handleExplainRequest(
+      { context: { jira: { issueKey: 'AUD-7' } } },
+      runtimeContext,
+      makeDeps({
+        getRequest: async (k) => (k === 'AUD-7' ? meta : null),
+      })
+    );
+    if ('error' in explainOut) throw new Error(explainOut.error);
+    expect(explainOut.issueKey).toBe('AUD-7');
+    expect(explainOut.ref).toBe('PBC-007');
+  });
+
+  test('explain-request loads cached pages via loadPages and loadPagesByHash to classify PDF statements and reports', async () => {
+    const meta = makeMeta({ issueKey: 'VCH-10', ref: 'PBC-010', title: 'Evidence' });
+    const statementFile = makeFile({
+      attachmentId: 'att-stmt',
+      displayName: 'dec-bank.pdf',
+      sha256: 'hash-stmt',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    const reportFile = makeFile({
+      attachmentId: 'att-rep',
+      displayName: 'ar-ageing.pdf',
+      sha256: 'hash-rep',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+
+    const out = await handleExplainRequest(
+      { request: 'VCH-10' },
+      undefined,
+      makeDeps({
+        getRequest: async () => meta,
+        listFiles: async () => [statementFile, reportFile],
+        loadPages: async (attachmentId) =>
+          attachmentId === 'att-stmt'
+            ? ['Account Statement\nOpening Balance: 10,000.00\nClosing Balance: 12,500.00']
+            : null,
+        loadPagesByHash: async (sha256) =>
+          sha256 === 'hash-rep'
+            ? ['Aged Receivables Report\nPrinted: 10 Dec 2026\nAs at 30 Nov 2026']
+            : null,
+      })
+    );
+    if ('error' in out) throw new Error(out.error);
+
+    expect(out.files).toEqual([
+      { name: 'dec-bank.pdf', state: 'active', kind: 'statement' },
+      { name: 'ar-ageing.pdf', state: 'active', kind: 'report' },
+    ]);
+  });
+});
