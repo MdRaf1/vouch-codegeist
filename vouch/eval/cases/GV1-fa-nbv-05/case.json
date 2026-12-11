@@ -1,0 +1,39 @@
+{
+  "id": "GV1-fa-nbv-05",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV1-05",
+    "ref": "PBC-GV1-05",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "Fixed asset register NBV mismatching TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 68000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "fa-register.xlsx",
+    "erp-fa-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "gap-v1"
+  ]
+}

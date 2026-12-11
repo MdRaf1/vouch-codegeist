@@ -3568,6 +3568,295 @@ export async function generateAllEvalCases(
         },
       ],
     });
+
+  // =========================================================================
+  // Gap v1 cases (6 cases tagged "gap-v1": short PDFs, continuation pages, flexible schedule headers)
+  // =========================================================================
+    // GV1-short-report-01: 16-token one-page ERP report PDF + XLSX with "Closing balance BDT" -> pass
+    addCase({
+      caseJson: {
+        id: 'GV1-short-report-01',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV1-01',
+          ref: 'PBC-GV1-01',
+          area: 'Receivables',
+          kind: 'schedule',
+          title: 'Short one-page ERP report PDF with Closing balance BDT schedule',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 128435000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['ar-closing.xlsx', 'erp-summary.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v1'],
+      },
+      blobs: [
+        {
+          name: 'ar-closing.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Trade Receivables as at 31 Dec 2026',
+            headers: ['Customer', 'Closing balance BDT'],
+            rows: [
+              ['Harbour Foods Ltd', 700000],
+              ['Meghna Textiles', 584350],
+            ],
+            grandTotalLabel: 'Total',
+            grandTotalMinor: 128435000,
+          }),
+        },
+        {
+          name: 'erp-summary.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd AR Summary Report', bold: true },
+            { text: 'As at 31 Dec 2026 Run date 04 Jan 2027' },
+            { text: 'Total 12,84,350.00 BDT', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV1-short-invoice-02: short utility bill PDF (< 30 tokens) with amount mismatch -> fail (AMOUNT_MISMATCH)
+    addCase({
+      caseJson: {
+        id: 'GV1-short-invoice-02',
+        kind: 'sample',
+        meta: {
+          issueKey: 'VCH-GV1-02',
+          ref: 'PBC-GV1-02',
+          area: 'Payables',
+          kind: 'sample',
+          title: 'Short utility bill with amount mismatch',
+          sampleLines: [
+            {
+              id: 'U-01',
+              docNumber: 'UTIL-2026-44',
+              date: '2026-11-15',
+              amountMinor: 4850000,
+              counterparty: 'Northstar Power Ltd',
+            },
+          ],
+          status: 'submitted',
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['utility-bill-nov.pdf'],
+        expected: { overall: 'fail', codes: ['AMOUNT_MISMATCH'] },
+        defect: 'linked',
+        tags: ['gap-v1'],
+      },
+      blobs: [
+        {
+          name: 'utility-bill-nov.pdf',
+          data: await makeLinesPdf([
+            { text: 'Northstar Power Ltd', bold: true },
+            { text: 'Bill No: UTIL-2026-44' },
+            { text: 'Date: 15/11/2026' },
+            { text: 'Total: 42,500.00 BDT', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV1-continuation-03: 2-page invoice where page 2 is short continuation with Page 2 of 2 -> pass
+    {
+      const doc = await PDFDocument.create();
+      doc.setCreationDate(FIXED_DATE);
+      doc.setModificationDate(FIXED_DATE);
+      doc.setProducer('Vouch Eval Generator');
+      doc.setCreator('Vouch Eval Generator');
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+      const p1 = doc.addPage([595, 842]);
+      p1.drawText('Acme Trading Ltd', { x: 50, y: 790, size: 13, font: bold });
+      p1.drawText('Invoice No: INV-2026-771', { x: 50, y: 765, size: 10, font });
+      p1.drawText('Invoice Date: 18/09/2026', { x: 50, y: 748, size: 10, font });
+      p1.drawText('Bill To: Crescent Retail Group', { x: 50, y: 731, size: 10, font });
+      p1.drawText('Line 1: Industrial Packaging Cartons 1,10,000.00', { x: 50, y: 700, size: 10, font });
+      p1.drawText('Line 2: Freight and Handling 18,750.50', { x: 50, y: 682, size: 10, font });
+      p1.drawText('Page 1 of 2', { x: 50, y: 40, size: 9, font });
+
+      const p2 = doc.addPage([595, 842]);
+      p2.drawText('continued Invoice Total: 1,28,750.50 Page 2 of 2', { x: 50, y: 780, size: 10, font: bold });
+
+      const pdfBytes = await doc.save();
+
+      addCase({
+        caseJson: {
+          id: 'GV1-continuation-03',
+          kind: 'sample',
+          meta: {
+            issueKey: 'VCH-GV1-03',
+            ref: 'PBC-GV1-03',
+            area: 'Revenue',
+            kind: 'sample',
+            title: 'Two-page invoice with short continuation total page',
+            sampleLines: [
+              {
+                id: 'S-71',
+                docNumber: 'INV-2026-771',
+                date: '2026-09-18',
+                amountMinor: 12875050,
+                counterparty: 'Crescent Retail Group',
+              },
+            ],
+            status: 'submitted',
+          },
+          settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+          files: ['INV-2026-771.pdf'],
+          expected: { overall: 'pass', codes: [] },
+          defect: null,
+          tags: ['gap-v1'],
+        },
+        blobs: [{ name: 'INV-2026-771.pdf', data: pdfBytes }],
+      });
+    }
+
+    // GV1-ap-ageing-04: AP ageing with Total Outstanding header and department subtotal rows -> pass
+    addCase({
+      caseJson: {
+        id: 'GV1-ap-ageing-04',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV1-04',
+          ref: 'PBC-GV1-04',
+          area: 'Payables',
+          kind: 'schedule',
+          title: 'AP ageing with Total Outstanding column and department subtotals',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 4500000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['ap-ageing.xlsx', 'erp-ap-report.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v1'],
+      },
+      blobs: [
+        {
+          name: 'ap-ageing.xlsx',
+          data: buildScheduleXlsx({
+            title: 'AP Ageing Schedule as at 31 Dec 2026',
+            headers: ['Vendor', 'Current', '1-30', '31-60', '60+', 'Total Outstanding'],
+            rows: [
+              ['Alpha Packaging', 10000, 0, 0, 0, 10000],
+              ['Beta Freight', 10000, 5000, 0, 0, 15000],
+              ['Sales subtotal', 20000, 5000, 0, 0, 25000],
+              ['Gamma Logistics', 15000, 5000, 0, 0, 20000],
+              ['Finance subtotal', 15000, 5000, 0, 0, 20000],
+            ],
+            grandTotalLabel: 'Grand Total',
+            grandTotalMinor: 4500000,
+          }),
+        },
+        {
+          name: 'erp-ap-report.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — AP Ageing Report', bold: true },
+            { text: 'As at 31 Dec 2026' },
+            { text: 'Generated on: 05 Jan 2027' },
+            { text: 'Total Outstanding: 45,000.00 BDT', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV1-fa-nbv-05: Fixed assets schedule with Net Book Value (BDT) mismatching TB -> fail (SCHEDULE_TB_MISMATCH)
+    addCase({
+      caseJson: {
+        id: 'GV1-fa-nbv-05',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV1-05',
+          ref: 'PBC-GV1-05',
+          area: 'Fixed assets',
+          kind: 'schedule',
+          title: 'Fixed asset register NBV mismatching TB',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 68000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['fa-register.xlsx', 'erp-fa-report.pdf'],
+        expected: { overall: 'fail', codes: ['SCHEDULE_TB_MISMATCH'] },
+        defect: 'source',
+        tags: ['gap-v1'],
+      },
+      blobs: [
+        {
+          name: 'fa-register.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Fixed Asset Register as at 31 Dec 2026',
+            headers: ['Asset Code', 'Description', 'Cost', 'Accum Depr', 'Net Book Value (BDT)'],
+            rows: [
+              ['FA-01', 'Delivery Truck', 500000, 100000, 400000],
+              ['FA-02', 'Cold Room', 300000, 50000, 250000],
+            ],
+            grandTotalLabel: 'Total NBV',
+            grandTotalMinor: 65000000,
+          }),
+        },
+        {
+          name: 'erp-fa-report.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — Fixed Asset Summary Report', bold: true },
+            { text: 'As at 31 Dec 2026' },
+            { text: 'Run Date: 06 Jan 2027' },
+            { text: 'Net Book Value Total: 680,000.00 BDT', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV1-csv-value-06: CSV schedule with "Item code,Description,Value" header -> pass
+    addCase({
+      caseJson: {
+        id: 'GV1-csv-value-06',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV1-06',
+          ref: 'PBC-GV1-06',
+          area: 'Fixed assets',
+          kind: 'schedule',
+          title: 'CSV asset valuation schedule with Value column',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 40000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['asset-values.csv', 'erp-valuation.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v1'],
+      },
+      blobs: [
+        {
+          name: 'asset-values.csv',
+          data: new TextEncoder().encode(
+            [
+              'As at,31/12/2026',
+              '',
+              'Item code,Description,Value',
+              'EQ-01,Forklift,250000.00',
+              'EQ-02,Generator,150000.00',
+              'Total,,400000.00',
+            ].join('\n') + '\n'
+          ),
+        },
+        {
+          name: 'erp-valuation.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — Equipment Valuation Report', bold: true },
+            { text: 'As at 31 Dec 2026' },
+            { text: 'Printed: 06 Jan 2027' },
+            { text: 'Total Value: 400,000.00 BDT', bold: true },
+          ]),
+        },
+      ],
+    });
   }
 
   // Write all cases deterministically

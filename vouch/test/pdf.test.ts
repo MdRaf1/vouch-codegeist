@@ -28,12 +28,23 @@ test('text invoice page is not scanned', async () => {
   expect(looksScanned(page)).toBe(false);
 });
 
-test('looksScanned counts only 2+ char alphanumeric tokens with threshold 30', () => {
-  const twentyNine = Array.from({ length: 29 }, (_, i) => `w${i}`).join(' ');
-  const thirty = Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ');
-  const singleCharsAndPunct = 'a b c ! @ # --- 1 2 3 '.repeat(10);
+test('16-token one-page report is not a scan', () => {
+  const report =
+    'Acme Trading Ltd Trial Balance Summary As at 31 Dec 2026 Total Receivables 12,84,350.00 BDT';
+  expect(looksScanned(report)).toBe(false);
+});
 
-  expect(looksScanned(twentyNine)).toBe(true);
-  expect(looksScanned(`${twentyNine} ${singleCharsAndPunct}`)).toBe(true);
-  expect(looksScanned(thirty)).toBe(false);
+test('empty text is a scan', () => {
+  expect(looksScanned('')).toBe(true);
+  expect(looksScanned('   \n\t  ')).toBe(true);
+});
+
+test('scanner watermark phrases and page markers only count as a scan', () => {
+  expect(looksScanned('Scanned by CamScanner')).toBe(true);
+  expect(looksScanned('Scanned with Adobe Scan Page 1 of 2')).toBe(true);
+  expect(looksScanned('Page 2 of 2')).toBe(true);
+});
+
+test('short continuation page with total and Page n of m is not a scan', () => {
+  expect(looksScanned('continued Invoice Total: 1,28,750.50 Page 2 of 2')).toBe(false);
 });

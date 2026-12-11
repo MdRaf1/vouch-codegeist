@@ -1,0 +1,42 @@
+{
+  "id": "GV1-short-invoice-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV1-02",
+    "ref": "PBC-GV1-02",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Short utility bill with amount mismatch",
+    "sampleLines": [
+      {
+        "id": "U-01",
+        "docNumber": "UTIL-2026-44",
+        "date": "2026-11-15",
+        "amountMinor": 4850000,
+        "counterparty": "Northstar Power Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "utility-bill-nov.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v1"
+  ]
+}

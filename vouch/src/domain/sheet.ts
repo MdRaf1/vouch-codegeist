@@ -23,14 +23,19 @@ export interface SheetSummary {
 
 export const MAX_TEXT_PAGE_CHARS = 6000;
 
-const AMOUNT_HEADER_RE =
-  /^(?:closing\s+balance|opening\s+balance|outstanding(?:\s+balance|\s+amount)?|balance(?:\s+due)?|amount(?:\s+due)?|net(?:\s+amount|\s+balance|\s+total)?|grand\s+total|total(?:\s+amount|\s+balance|\s+due)?)$/i;
+const AMOUNT_HEADER_PREFERRED_RE =
+  /\b(?:total|outstanding|closing|balance|nbv|net\s+book\s+value)\b/i;
+
+const AMOUNT_HEADER_QUALIFYING_RE =
+  /\b(?:amount|balance|outstanding|total|value|nbv|net\s+book\s+value|cost|accrued|payable|receivable|due|closing)\b/i;
+
+const HEADER_DATE_EXCLUDE_RE = /\bdate\b/i;
 
 const EXPLICIT_GRAND_TOTAL_RE =
   /^(?:grand\s+total|overall\s+total|report\s+total)\s*:?$/i;
 
 const GRAND_TOTAL_RE =
-  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|total(?:\s+(?:outstanding|balance|amount|receivables|payables|ar|ap|due))?)\s*:?$/i;
+  /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|total(?:\s+(?:outstanding|balance|amount|receivables|payables|ar|ap|due|value|nbv|net\s+book\s+value|cost|accrued(?:\s+amount)?|closing(?:\s+balance)?))?(?:\s*(?:\((?:bdt|usd|taka|tk\.?|\$|৳)\)|bdt|usd|taka|tk\.?|\$|৳))?)\s*:?$/i;
 
 const FIRST_CELL_TOTAL_RE =
   /^(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\s*:?$/i;
@@ -98,14 +103,52 @@ function parseMetaDateValue(
   return null;
 }
 
-function isAmountHeaderCell(cell: string): boolean {
-  const normalized = cell
+function normalizeHeaderCell(cell: string): string {
+  return cell
+    .replace(/[()[\]{}]/g, ' ')
+    .replace(/[$৳]/g, ' ')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/\b(?:bdt|usd|taka|tk)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\s*\([^)]*\)\s*$/g, '')
-    .replace(/:$/, '')
-    .trim();
-  if (!normalized) return false;
-  return AMOUNT_HEADER_RE.test(normalized);
+    .toLowerCase();
+}
+
+function classifyAmountHeaderCell(cell: string): 0 | 1 | 2 {
+  const normalized = normalizeHeaderCell(cell);
+  if (!normalized) return 0;
+  if (HEADER_DATE_EXCLUDE_RE.test(normalized)) return 0;
+  if (!AMOUNT_HEADER_QUALIFYING_RE.test(normalized)) return 0;
+  return AMOUNT_HEADER_PREFERRED_RE.test(normalized) ? 2 : 1;
+}
+
+function isMetadataRow(row: string[]): boolean {
+  const nonEmpty: string[] = [];
+  for (const cell of row) {
+    const t = cell.trim();
+    if (t) nonEmpty.push(t);
+  }
+  if (nonEmpty.length === 0) return false;
+  if (nonEmpty.length <= 2) {
+    const first = nonEmpty[0];
+    if (
+      REPORT_LABEL_ONLY_RE.test(first) ||
+      REPORT_LABEL_INLINE_RE.test(first) ||
+      DATE_LABEL_ONLY_RE.test(first)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasNumericValueBelow(rows: string[][], headerRowIdx: number, colIdx: number): boolean {
+  for (let r = headerRowIdx + 1; r < rows.length; r += 1) {
+    const raw = (rows[r][colIdx] ?? '').trim();
+    if (!raw) continue;
+    if (parseAmount(raw) !== null) return true;
+  }
+  return false;
 }
 
 function firstNonEmptyCell(row: string[]): string {
@@ -233,55 +276,16 @@ function extractMetaFromRows(
   return { reportName, metaDates };
 }
 
-export function summarizeSheet(
+function computeColumnStats(
   rows: string[][],
-  order: DateOrder,
-  name = 'Sheet1'
-): SheetSummary {
-  let headerRowIndex = -1;
-  let amountColIdx = -1;
-
-  for (let r = 0; r < rows.length; r += 1) {
-    const row = rows[r];
-    let chosenCol = -1;
-    let nonEmptyNonNumericCount = 0;
-    let totalNonEmptyCount = 0;
-
-    for (let c = 0; c < row.length; c += 1) {
-      const cell = (row[c] ?? '').trim();
-      if (!cell) continue;
-      totalNonEmptyCount += 1;
-      if (isAmountHeaderCell(cell)) {
-        chosenCol = c;
-      } else if (parseAmount(cell) === null) {
-        nonEmptyNonNumericCount += 1;
-      }
-    }
-
-    if (chosenCol !== -1 && totalNonEmptyCount >= 2 && nonEmptyNonNumericCount >= 1) {
-      headerRowIndex = r;
-      amountColIdx = chosenCol;
-      break;
-    }
-  }
-
-  const metaLimit = headerRowIndex !== -1 ? headerRowIndex : Math.min(10, rows.length);
-  const { reportName, metaDates } = extractMetaFromRows(rows, metaLimit, order);
-
-  if (headerRowIndex === -1 || amountColIdx === -1) {
-    return {
-      name,
-      headerRow: null,
-      amountColumn: null,
-      dataRows: 0,
-      blankAmountRows: [],
-      sumMinor: null,
-      labelledTotalMinor: null,
-      metaDates,
-      reportName,
-    };
-  }
-
+  headerRowIndex: number,
+  amountColIdx: number
+): {
+  dataRows: number;
+  blankAmountRows: number[];
+  sumMinor: number | null;
+  labelledTotalMinor: number | null;
+} {
   let lastExplicitGrandIdx = -1;
   let lastAnyGrandIdx = -1;
 
@@ -328,13 +332,166 @@ export function summarizeSheet(
   }
 
   return {
-    name,
-    headerRow: headerRowIndex + 1,
-    amountColumn: (rows[headerRowIndex][amountColIdx] ?? '').trim(),
     dataRows,
     blankAmountRows,
     sumMinor: parsedCount > 0 ? sum : null,
     labelledTotalMinor,
+  };
+}
+
+function findFallbackHeader(
+  rows: string[][]
+): { headerRowIndex: number; amountColIdx: number } | null {
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r];
+    if (isMetadataRow(row)) continue;
+    let textCellCount = 0;
+    let rightCol = -1;
+
+    for (let c = 0; c < row.length; c += 1) {
+      const cell = (row[c] ?? '').trim();
+      if (!cell) continue;
+      rightCol = c;
+      if (parseAmount(cell) === null) {
+        textCellCount += 1;
+      }
+    }
+
+    if (textCellCount < 2 || rightCol === -1) continue;
+
+    let belowNonEmpty = 0;
+    let belowNumeric = 0;
+    for (let k = r + 1; k < rows.length; k += 1) {
+      const below = rows[k];
+      if (isRowEmpty(below)) continue;
+      belowNonEmpty += 1;
+      const val = (below[rightCol] ?? '').trim();
+      if (val && parseAmount(val) !== null) {
+        belowNumeric += 1;
+      }
+    }
+
+    if (belowNumeric > 0 && belowNumeric > belowNonEmpty / 2) {
+      return { headerRowIndex: r, amountColIdx: rightCol };
+    }
+  }
+  return null;
+}
+
+export function summarizeSheet(
+  rows: string[][],
+  order: DateOrder,
+  name = 'Sheet1'
+): SheetSummary {
+  let headerRowIndex = -1;
+  let amountColIdx = -1;
+  let fallbackQualifiedRow = -1;
+  let fallbackQualifiedCol = -1;
+
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r];
+    if (isMetadataRow(row)) continue;
+    let bestColWithNumbers = -1;
+    let bestTierWithNumbers = 0;
+    let bestColAny = -1;
+    let bestTierAny = 0;
+    let nonEmptyNonNumericCount = 0;
+    let totalNonEmptyCount = 0;
+
+    for (let c = 0; c < row.length; c += 1) {
+      const cell = (row[c] ?? '').trim();
+      if (!cell) continue;
+      totalNonEmptyCount += 1;
+      const tier = classifyAmountHeaderCell(cell);
+      if (tier > 0) {
+        if (tier >= bestTierAny) {
+          bestTierAny = tier;
+          bestColAny = c;
+        }
+        if (hasNumericValueBelow(rows, r, c) && tier >= bestTierWithNumbers) {
+          bestTierWithNumbers = tier;
+          bestColWithNumbers = c;
+        }
+      } else if (parseAmount(cell) === null) {
+        nonEmptyNonNumericCount += 1;
+      }
+    }
+
+    if (totalNonEmptyCount >= 2 && nonEmptyNonNumericCount >= 1) {
+      if (bestColWithNumbers !== -1) {
+        headerRowIndex = r;
+        amountColIdx = bestColWithNumbers;
+        break;
+      }
+      if (bestColAny !== -1 && fallbackQualifiedRow === -1) {
+        fallbackQualifiedRow = r;
+        fallbackQualifiedCol = bestColAny;
+      }
+    }
+  }
+
+  if (headerRowIndex === -1 && fallbackQualifiedRow !== -1) {
+    headerRowIndex = fallbackQualifiedRow;
+    amountColIdx = fallbackQualifiedCol;
+  }
+
+  let usedNumericFallback = false;
+  if (headerRowIndex === -1) {
+    const fb = findFallbackHeader(rows);
+    if (fb) {
+      headerRowIndex = fb.headerRowIndex;
+      amountColIdx = fb.amountColIdx;
+      usedNumericFallback = true;
+    }
+  }
+
+  const metaLimit = headerRowIndex !== -1 ? headerRowIndex : Math.min(10, rows.length);
+  const { reportName, metaDates } = extractMetaFromRows(rows, metaLimit, order);
+
+  if (headerRowIndex === -1 || amountColIdx === -1) {
+    return {
+      name,
+      headerRow: null,
+      amountColumn: null,
+      dataRows: 0,
+      blankAmountRows: [],
+      sumMinor: null,
+      labelledTotalMinor: null,
+      metaDates,
+      reportName,
+    };
+  }
+
+  const stats = computeColumnStats(rows, headerRowIndex, amountColIdx);
+
+  if (
+    usedNumericFallback &&
+    (stats.sumMinor === null ||
+      stats.labelledTotalMinor === null ||
+      stats.sumMinor !== stats.labelledTotalMinor)
+  ) {
+    const fallbackMeta = extractMetaFromRows(rows, Math.min(10, rows.length), order);
+    return {
+      name,
+      headerRow: null,
+      amountColumn: null,
+      dataRows: 0,
+      blankAmountRows: [],
+      sumMinor: null,
+      labelledTotalMinor: null,
+      metaDates: fallbackMeta.metaDates,
+      reportName: fallbackMeta.reportName,
+    };
+  }
+
+  return {
+    name,
+    headerRow: headerRowIndex + 1,
+    amountColumn: (rows[headerRowIndex][amountColIdx] ?? '').trim(),
+    dataRows: stats.dataRows,
+    blankAmountRows: stats.blankAmountRows,
+    sumMinor: stats.sumMinor,
+    labelledTotalMinor: stats.labelledTotalMinor,
     metaDates,
     reportName,
   };

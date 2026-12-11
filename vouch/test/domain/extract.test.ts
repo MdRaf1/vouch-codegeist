@@ -118,6 +118,27 @@ describe('extractDocs key scenarios', () => {
 });
 
 describe('extractDocs unit edge cases', () => {
+  test('continuation page "continued Invoice Total: 1,28,750.50 Page 2 of 2" is not a scan and joins previous page', () => {
+    const page1 = [
+      "ACME TRADING LTD",
+      "Invoice No: INV-2026-881",
+      "Invoice Date: 15/08/2026",
+      "Item 1: Industrial valves 1,00,000.00",
+    ].join("\n");
+    const page2 = "continued Invoice Total: 1,28,750.50 Page 2 of 2";
+    const pages = [page1, page2];
+    const scannedPages = pages
+      .map((text, idx) => (looksScanned(text) ? idx + 1 : -1))
+      .filter((n) => n > 0);
+    expect(scannedPages).toEqual([]);
+    const docs = extractDocs(pages, scannedPages, "DMY");
+    expect(docs).toHaveLength(1);
+    expect(docs[0].pages).toEqual([1, 2]);
+    expect(docs[0].docNumber).toBe("INV-2026-881");
+    expect(docs[0].date).toBe("2026-08-15");
+    expect(docs[0].amountMinor).toBe(12875050);
+  });
+
   test('joins continuation page without header to previous doc', () => {
     const page1 = [
       'ACME TRADING LTD',

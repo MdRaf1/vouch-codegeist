@@ -123,11 +123,14 @@ function extractDate(
   return { date: null, dateAmbiguous: false };
 }
 
+const TAIL_PAGE_MARKER_RE = /\bpage\s+\d+\s+of\s+\d+\b/gi;
+
 function extractAmountFromTail(tail: string): number | null {
+  const cleanedTail = tail.replace(TAIL_PAGE_MARKER_RE, " ");
   AMOUNT_TOKEN_RE.lastIndex = 0;
   let lastValid: number | null = null;
   let match: RegExpExecArray | null;
-  while ((match = AMOUNT_TOKEN_RE.exec(tail)) !== null) {
+  while ((match = AMOUNT_TOKEN_RE.exec(cleanedTail)) !== null) {
     const parsed = parseAmount(match[0]);
     if (parsed !== null) {
       lastValid = parsed;

@@ -1,0 +1,37 @@
+{
+  "id": "GV1-csv-value-06",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV1-06",
+    "ref": "PBC-GV1-06",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "CSV asset valuation schedule with Value column",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 40000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "asset-values.csv",
+    "erp-valuation.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v1"
+  ]
+}
