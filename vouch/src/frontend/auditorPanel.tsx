@@ -271,7 +271,7 @@ const AuditorPanel = () => {
         </SectionMessage>
       )}
 
-      {current.snapshot && (
+      {current.status === 'accepted' && current.snapshot && (
         <SectionMessage appearance="success" title="Accepted snapshot">
           <Stack space="space.050">
             <Inline space="space.050" alignBlock="center">

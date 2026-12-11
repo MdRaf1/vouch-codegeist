@@ -431,8 +431,9 @@ export async function processJob(
     const activeFiles = updatedFiles.filter((f) => f.state === 'active');
     if (hashesDifferFromSnapshot(activeFiles, meta.snapshot.fileHashes)) {
       const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
+      const { snapshot: _prev, ...rest } = meta;
       await deps.repo.saveRequest({
-        ...meta,
+        ...rest,
         status: nextStatus,
       });
       await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);

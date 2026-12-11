@@ -338,7 +338,9 @@ describe('worker pipeline v2', () => {
     const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
 
     expect(outcome).toBe('saved');
-    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('ready_review');
+    const updated = await h.repo.getRequest('VCH-1');
+    expect(updated?.status).toBe('ready_review');
+    expect(updated?.snapshot).toBeUndefined();
     expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
     expect(h.comments).toEqual([
       {
