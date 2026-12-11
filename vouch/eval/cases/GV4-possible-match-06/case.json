@@ -1,0 +1,41 @@
+{
+  "id": "GV4-possible-match-06",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV4-06",
+    "ref": "PBC-GV4-06",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Unmatched readable invoice with matching amount",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0918",
+        "date": "2026-09-18",
+        "amountMinor": 785000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "supplier-bill.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "POSSIBLE_MATCH"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

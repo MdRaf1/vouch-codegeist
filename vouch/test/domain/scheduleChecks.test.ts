@@ -985,4 +985,74 @@ describe('formatDisplayDate and client-facing date messages', () => {
     expect(linked.reasons.some((r) => r.code === "AS_AT_UNREAD")).toBe(true);
     expect(linked.reasons.some((r) => r.code === "WRONG_AS_AT")).toBe(false);
   });
+
+  test("selects current-year column over prior-year comparative and ignores Movement", () => {
+    const csvText = [
+      "Cash Schedule",
+      "As at: 31/12/2026",
+      "Account,Balance 31.12.2026,Balance 31.12.2025,Movement",
+      "Petty Cash,15000.00,10000.00,5000.00",
+      "Operating Bank,25000.00,20000.00,5000.00",
+      "Total,40000.00,30000.00,10000.00",
+    ].join("\n");
+    const sched: FileRecord = {
+      ...makeScheduleFile(),
+      displayName: "cash-comparative.csv",
+      mime: "text/csv",
+      parse: { pageCount: 1, scannedPages: [], docs: [], sheets: [] },
+    };
+    const reportText = [
+      "Acme Trading Ltd — Cash Balance Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 40,000.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 4000000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [csvText], "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(out.overall).toBe("pass");
+  });
+
+  test("two undated amount columns matching neither TB returns review (SCHEDULE_COLUMN_UNCERTAIN), not fail", () => {
+    const csvText = [
+      "Balance Schedule",
+      "As at: 31/12/2026",
+      "Account,Balance A,Balance B",
+      "Alpha,10000.00,12000.00",
+      "Beta,20000.00,18000.00",
+      "Total,30000.00,30000.00",
+    ].join("\n");
+    const sched: FileRecord = {
+      ...makeScheduleFile(),
+      displayName: "ambiguous-cols.csv",
+      mime: "text/csv",
+      parse: { pageCount: 1, scannedPages: [], docs: [], sheets: [] },
+    };
+    const reportText = [
+      "Acme Trading Ltd — Balance Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 35,000.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 3500000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [csvText], "rep-1": [reportText] },
+      baseSettings
+    );
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.verdict).toBe("review");
+    expect(out.overall).toBe("review");
+    const reason = source.reasons.find((r) => r.code === "SCHEDULE_COLUMN_UNCERTAIN");
+    expect(reason).toBeDefined();
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe(
+      "This schedule has more than one amount column (Balance A, Balance B). Check which one ties to TB."
+    );
+    expect(source.reasons.some((r) => r.code === "SCHEDULE_TB_MISMATCH")).toBe(false);
+  });
+
 });

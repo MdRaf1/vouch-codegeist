@@ -834,4 +834,45 @@ describe('runSampleChecks', () => {
     const linked = out.results.find((r) => r.check === "linked")!;
     expect(linked.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(true);
   });
+
+  test("readable unmatched file holding missing line amount returns review (POSSIBLE_MATCH), not MISSING_LINES", () => {
+    const invText = [
+      "COMMERCIAL INVOICE",
+      "Reference: SUPPLIER-REF-999",
+      "Date: 01/10/2026",
+      "Grand Total: 7,850.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-pm-1",
+      displayName: "supplier-bill.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-pm-1",
+      uploadedAt: "2026-10-05T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-203",
+      ref: "PBC-203",
+      area: "Purchases",
+      kind: "sample",
+      title: "Possible match test",
+      sampleLines: [
+        { id: "L-1", docNumber: "INV-2026-0918", date: "2026-09-18", amountMinor: 785000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-pm-1": [invText] }, baseSettings);
+    expect(out.overall).toBe("review");
+    const complete = out.results.find((r) => r.check === "complete")!;
+    expect(complete.verdict).toBe("review");
+    const reason = complete.reasons.find((r) => r.code === "POSSIBLE_MATCH");
+    expect(reason).toBeDefined();
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe("supplier-bill.pdf may be L-1. Check it manually.");
+    expect(complete.reasons.some((r) => r.code === "MISSING_LINES")).toBe(false);
+    expect(out.lines[0].status).toBe("unverified");
+  });
+
 });

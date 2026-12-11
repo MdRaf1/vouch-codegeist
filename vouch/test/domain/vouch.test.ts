@@ -340,4 +340,21 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     expect(docs[0].lineId).toBe("HF-01");
     expect(docs[0].date).toEqual({ status: "mismatch", foundIso: "2026-11-20" });
   });
+
+  test("matches multi-spaced and lowercase document numbers against hyphenated ledger number", () => {
+    const lines: SampleLine[] = [
+      { id: "S-1", docNumber: "INV-2026-0915", date: "2026-09-15", amountMinor: 450000 },
+    ];
+    const spacedPage = "TAX INVOICE\nInvoice No: INV 2026 0915\nDate: 15/09/2026\nTotal: 4,500.00";
+    const spacedDocs = vouchDocs([spacedPage], [], lines, baseSettings);
+    expect(spacedDocs[0].lineId).toBe("S-1");
+    expect(spacedDocs[0].amount).toEqual({ status: "confirmed", foundMinor: 450000 });
+    expect(spacedDocs[0].date).toEqual({ status: "confirmed", foundIso: "2026-09-15" });
+
+    const lowerPage = "TAX INVOICE\nRef: inv-2026-0915\nDate: 15/09/2026\nTotal: 4,500.00";
+    const lowerDocs = vouchDocs([lowerPage], [], lines, baseSettings);
+    expect(lowerDocs[0].lineId).toBe("S-1");
+    expect(lowerDocs[0].amount).toEqual({ status: "confirmed", foundMinor: 450000 });
+  });
+
 });

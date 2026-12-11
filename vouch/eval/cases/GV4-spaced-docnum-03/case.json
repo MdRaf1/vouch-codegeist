@@ -1,0 +1,39 @@
+{
+  "id": "GV4-spaced-docnum-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV4-03",
+    "ref": "PBC-GV4-03",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Invoice with multi-spaced document number",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0915",
+        "date": "2026-09-15",
+        "amountMinor": 450000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-0915.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

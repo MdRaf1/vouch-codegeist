@@ -1,0 +1,39 @@
+{
+  "id": "GV4-short-year-pass-07",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV4-07",
+    "ref": "PBC-GV4-07",
+    "area": "Cash",
+    "kind": "document",
+    "title": "December bank statement with 2-digit year range",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "dec-26-statement.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

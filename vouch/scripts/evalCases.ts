@@ -4547,6 +4547,347 @@ export async function generateAllEvalCases(
     });
   }
 
+
+  // --- gap-v4 cases (8 cases) ---
+  {
+    const makeLinesPdf = async (
+      lines: { text: string; bold?: boolean; size?: number }[]
+    ): Promise<Buffer> => {
+      const { doc, font, bold } = await createDeterministicPdf();
+      const page = doc.addPage([595, 842]);
+      drawLines(page, lines, font, bold);
+      return Buffer.from(await doc.save());
+    };
+
+    // 1. GV4-comparative-col-01: schedule with current-year first, prior-year second, Movement -> pass
+    addCase({
+      caseJson: {
+        id: "GV4-comparative-col-01",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV4-01",
+          ref: "PBC-GV4-01",
+          area: "Cash",
+          kind: "schedule",
+          title: "Cash schedule with comparative prior-year column",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 4000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["cash-comparative.xlsx", "cash-report.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "cash-comparative.xlsx",
+          data: buildScheduleXlsx({
+            title: "Cash Balance Schedule",
+            asAtDisplay: "31/12/2026",
+            headers: ["Account", "Balance 31.12.2026", "Balance 31.12.2025", "Movement"],
+            rows: [
+              ["Petty Cash", 15000, 10000, 5000],
+              ["Operating Bank", 25000, 20000, 5000],
+              ["Total", 40000, 30000, 10000],
+            ],
+          }),
+        },
+        {
+          name: "cash-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Cash Balance Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Petty Cash       15,000.00" },
+            { text: "Operating Bank   25,000.00" },
+            { text: "Grand Total      40,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 2. GV4-ambiguous-cols-02: two undated amount columns matching neither TB -> review (SCHEDULE_COLUMN_UNCERTAIN)
+    addCase({
+      caseJson: {
+        id: "GV4-ambiguous-cols-02",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV4-02",
+          ref: "PBC-GV4-02",
+          area: "Payables",
+          kind: "schedule",
+          title: "Schedule with two undated amount columns",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 3500000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["payables-ambiguous.xlsx", "payables-report.pdf"],
+        expected: { overall: "review", codes: ["SCHEDULE_COLUMN_UNCERTAIN"] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "payables-ambiguous.xlsx",
+          data: buildScheduleXlsx({
+            title: "Payables Schedule",
+            asAtDisplay: "31/12/2026",
+            headers: ["Vendor", "Balance A", "Balance B"],
+            rows: [
+              ["Alpha Supplies", 10000, 12000],
+              ["Beta Logistics", 20000, 18000],
+              ["Total", 30000, 30000],
+            ],
+          }),
+        },
+        {
+          name: "payables-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Payables Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Alpha Supplies   15,000.00" },
+            { text: "Beta Logistics   20,000.00" },
+            { text: "Grand Total      35,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 3. GV4-spaced-docnum-03: invoice prints "INV 2026 0915" vs ledger "INV-2026-0915" -> pass
+    addCase({
+      caseJson: {
+        id: "GV4-spaced-docnum-03",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV4-03",
+          ref: "PBC-GV4-03",
+          area: "Purchases",
+          kind: "sample",
+          title: "Invoice with multi-spaced document number",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0915", date: "2026-09-15", amountMinor: 450000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["inv-0915.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "inv-0915.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV 2026 0915" },
+            { text: "Invoice Date: 15/09/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Grand Total: 4,500.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 4. GV4-spaced-mismatch-04: invoice prints "INV 2026 0916" with wrong amount -> AMOUNT_MISMATCH
+    addCase({
+      caseJson: {
+        id: "GV4-spaced-mismatch-04",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV4-04",
+          ref: "PBC-GV4-04",
+          area: "Purchases",
+          kind: "sample",
+          title: "Spaced doc number with amount mismatch",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0916", date: "2026-09-16", amountMinor: 520000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["inv-0916.pdf"],
+        expected: { overall: "fail", codes: ["AMOUNT_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "inv-0916.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV 2026 0916" },
+            { text: "Invoice Date: 16/09/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Grand Total: 4,900.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 5. GV4-lowercase-docnum-05: invoice prints "inv/2026/0917" vs ledger "INV-2026-0917" -> pass
+    addCase({
+      caseJson: {
+        id: "GV4-lowercase-docnum-05",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV4-05",
+          ref: "PBC-GV4-05",
+          area: "Purchases",
+          kind: "sample",
+          title: "Invoice with lowercase slash-separated document number",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0917", date: "2026-09-17", amountMinor: 610000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["inv-0917.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "inv-0917.pdf",
+          data: await makeLinesPdf([
+            { text: "COMMERCIAL INVOICE", bold: true },
+            { text: "Reference: inv/2026/0917" },
+            { text: "Date: 17/09/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Total Payable: 6,100.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 6. GV4-possible-match-06: readable unmatched file holding line amount -> review (POSSIBLE_MATCH)
+    addCase({
+      caseJson: {
+        id: "GV4-possible-match-06",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV4-06",
+          ref: "PBC-GV4-06",
+          area: "Purchases",
+          kind: "sample",
+          title: "Unmatched readable invoice with matching amount",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0918", date: "2026-09-18", amountMinor: 785000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["supplier-bill.pdf"],
+        expected: { overall: "review", codes: ["POSSIBLE_MATCH"] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "supplier-bill.pdf",
+          data: await makeLinesPdf([
+            { text: "COMMERCIAL INVOICE", bold: true },
+            { text: "Supplier Ref: SUP-99881" },
+            { text: "Date: 01/10/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Grand Total: 7,850.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 7. GV4-short-year-pass-07: bank statement "01-DEC-26 TO 31-DEC-26" -> pass
+    addCase({
+      caseJson: {
+        id: "GV4-short-year-pass-07",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV4-07",
+          ref: "PBC-GV4-07",
+          area: "Cash",
+          kind: "document",
+          title: "December bank statement with 2-digit year range",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["dec-26-statement.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "dec-26-statement.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "01-DEC-26 TO 31-DEC-26" },
+            { text: "Opening Balance: 100,000.00" },
+            { text: "Closing Balance: 125,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+      ],
+    });
+
+    // 8. GV4-short-year-short-08: bank statement "01-DEC-26 TO 20-DEC-26" -> fail (PERIOD_SHORT)
+    addCase({
+      caseJson: {
+        id: "GV4-short-year-short-08",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV4-08",
+          ref: "PBC-GV4-08",
+          area: "Cash",
+          kind: "document",
+          title: "Short December bank statement with 2-digit year range",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["dec-26-short.pdf"],
+        expected: { overall: "fail", codes: ["PERIOD_SHORT"] },
+        defect: "complete",
+        tags: ["gap-v4"],
+      },
+      blobs: [
+        {
+          name: "dec-26-short.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account Number: 100234471" },
+            { text: "01-DEC-26 TO 20-DEC-26" },
+            { text: "Opening Balance: 100,000.00" },
+            { text: "Closing Balance: 118,000.00" },
+            { text: "Page 1 of 1" },
+          ]),
+        },
+      ],
+    });
+  }
+
   // Write all cases deterministically
   const written: EvalCaseJson[] = [];
   for (const entry of cases) {

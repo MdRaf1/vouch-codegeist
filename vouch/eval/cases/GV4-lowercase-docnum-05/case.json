@@ -1,0 +1,39 @@
+{
+  "id": "GV4-lowercase-docnum-05",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV4-05",
+    "ref": "PBC-GV4-05",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Invoice with lowercase slash-separated document number",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0917",
+        "date": "2026-09-17",
+        "amountMinor": 610000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-0917.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

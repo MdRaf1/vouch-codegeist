@@ -132,6 +132,10 @@ export function missingLinesMessage(
   return `${received} of ${total} received. Missing: ${missingIds.join(', ')}. Upload the invoices for these items.`;
 }
 
+export function possibleMatchMessage(fileName: string, lineId: string): string {
+  return `${fileName} may be ${lineId}. Check it manually.`;
+}
+
 export function unreadableFileMessage(name: string): string {
   return `We couldn't read ${name}. The auditor will check it.`;
 }
@@ -176,6 +180,13 @@ export function scheduleTotalUnconfirmedMessage(
   sourceLabel: "trial balance" | "report"
 ): string {
   return `Couldn't find the schedule's total row. The rows add up to ${formatAmountMinor(sumMinor)}; the ${sourceLabel} shows ${formatAmountMinor(otherMinor)}. Check it manually.`;
+}
+
+export function scheduleColumnUncertainMessage(
+  columns: string[],
+  sourceLabel: 'TB' | 'the report'
+): string {
+  return `This schedule has more than one amount column (${columns.join(', ')}). Check which one ties to ${sourceLabel}.`;
 }
 
 export function scheduleReportMismatchMessage(
@@ -256,6 +267,7 @@ export const REASON_LABELS: Record<string, string> = {
   DATE_UNREAD: 'Date unreadable',
   NOT_FOUND_YET: 'Not found yet',
   MISSING_LINES: 'Missing items',
+  POSSIBLE_MATCH: 'Possible match',
   SCANNED_PDF: 'Scanned PDF',
   UNREADABLE_FILE: 'Unreadable file',
   NO_REPORT: 'No supporting report',
@@ -264,6 +276,7 @@ export const REASON_LABELS: Record<string, string> = {
   SCHEDULE_UNCONFIRMED: 'Schedule unconfirmed',
   SCHEDULE_TB_MISMATCH: 'Schedule differs from trial balance',
   SCHEDULE_TOTAL_UNCONFIRMED: 'Schedule total unconfirmed',
+  SCHEDULE_COLUMN_UNCERTAIN: 'Multiple amount columns',
   REPORT_TB_MISMATCH: 'Report differs from trial balance',
   REPORT_TOTAL_UNREAD: 'Report total unreadable',
   SCHEDULE_REPORT_MISMATCH: 'Schedule differs from report',

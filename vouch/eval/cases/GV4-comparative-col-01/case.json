@@ -1,0 +1,37 @@
+{
+  "id": "GV4-comparative-col-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV4-01",
+    "ref": "PBC-GV4-01",
+    "area": "Cash",
+    "kind": "schedule",
+    "title": "Cash schedule with comparative prior-year column",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 4000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "cash-comparative.xlsx",
+    "cash-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

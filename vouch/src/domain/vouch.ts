@@ -143,6 +143,11 @@ function maskMatches(text: string, re: RegExp): string {
   return text.replace(re, (m) => ' '.repeat(m.length));
 }
 
+function buildFlexibleDocRegex(norm: string): RegExp {
+  const pattern = norm.split('').join('[\\s\\-/.]*');
+  return new RegExp(`(?<![A-Za-z0-9])${pattern}(?![A-Za-z0-9])`, 'i');
+}
+
 function findExpectedLineOnPage(
   text: string,
   lineByNormDoc: Map<string, SampleLine>
@@ -165,6 +170,16 @@ function findExpectedLineOnPage(
         bestIndex = match.index;
         bestLine = found;
       }
+    }
+  }
+
+  for (const [norm, line] of lineByNormDoc.entries()) {
+    if (norm.length < 4) continue;
+    const flexRe = buildFlexibleDocRegex(norm);
+    const match = flexRe.exec(text);
+    if (match && match.index < bestIndex) {
+      bestIndex = match.index;
+      bestLine = line;
     }
   }
 
