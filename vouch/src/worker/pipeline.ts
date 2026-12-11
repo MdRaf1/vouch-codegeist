@@ -143,23 +143,6 @@ function activeFilesSignature(
     .join('|');
 }
 
-function hashesDifferFromSnapshot(
-  activeFiles: FileRecord[],
-  snapshotHashes: Record<string, string>
-): boolean {
-  const currentKeys = activeFiles.map((f) => f.attachmentId);
-  const snapKeys = Object.keys(snapshotHashes);
-  if (currentKeys.length !== snapKeys.length) {
-    return true;
-  }
-  for (const file of activeFiles) {
-    if (snapshotHashes[file.attachmentId] !== file.sha256) {
-      return true;
-    }
-  }
-  return false;
-}
-
 async function trySetStatus(
   setStatusFn: PipelineDeps['setStatus'],
   issueKey: string,
@@ -413,7 +396,7 @@ export async function processJob(
     return 'stale';
   }
 
-  if (job.trigger === 'submit') {
+  if (job.trigger === 'submit' && meta.status !== 'accepted') {
     const nextStatus: VouchStatus =
       run.overall === 'pass'
         ? 'ready_review'
@@ -461,24 +444,6 @@ export async function processJob(
         changedAfterSubmit: true,
       });
       return 'saved';
-    }
-  }
-
-  // Reopen only if already accepted and active file hashes differ from snapshot.
-  if (meta.status === 'accepted' && meta.snapshot) {
-    const activeFiles = updatedFiles.filter((f) => f.state === 'active');
-    if (hashesDifferFromSnapshot(activeFiles, meta.snapshot.fileHashes)) {
-      const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
-      const { snapshot: _prev, ...rest } = meta;
-      await deps.repo.saveRequest({
-        ...rest,
-        status: nextStatus,
-      });
-      await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
-      await deps.postCustomerComment(
-        job.issueKey,
-        'New files arrived after acceptance. The auditor will review again.'
-      );
     }
   }
 

@@ -94,6 +94,10 @@ export function createPortalHandlers(deps: PortalDeps) {
       if (!contextKey) {
         return { error: 'Missing request context' };
       }
+      const meta = await deps.getRequest(contextKey);
+      if (meta?.status === 'accepted') {
+        return { error: 'This request has already been accepted and cannot be changed.' };
+      }
       const attachmentId = readOptionalString(req.payload, 'attachmentId');
       const files = await deps.listFiles(contextKey);
       const target = attachmentId
@@ -105,10 +109,7 @@ export function createPortalHandlers(deps: PortalDeps) {
       const updatedFile: FileRecord = { ...target, state: 'withdrawn' };
       await deps.saveFile(updatedFile);
       await deps.enqueue(contextKey, 'withdraw');
-      const [meta, run] = await Promise.all([
-        deps.getRequest(contextKey),
-        deps.getLatestRun(contextKey),
-      ]);
+      const run = await deps.getLatestRun(contextKey);
       const updatedFiles = files.map((f) =>
         f.attachmentId === target.attachmentId ? updatedFile : f
       );

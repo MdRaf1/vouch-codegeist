@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { CheckRun, FileRecord, RequestMeta, SampleLine, VouchStatus } from '../../src/domain/types';
-import { formatPortalFileCount, normalizePortalView, toPortalView } from '../../src/frontend/viewModel';
+import { formatDisplayDateTime } from '../../src/domain/messages';
+import {
+  ACCEPTED_NOTICE,
+  formatLastChecked,
+  formatPortalFileCount,
+  normalizePortalView,
+  toPortalView,
+} from '../../src/frontend/viewModel';
 
 function makeSampleLines(count: number): SampleLine[] {
   return Array.from({ length: count }, (_, idx) => {
@@ -601,5 +608,58 @@ describe('site-check pass 2 portal nits', () => {
         appearance: 'success',
       },
     ]);
+  });
+
+  test('locks accepted requests: canWithdraw false, canSubmit false, and shows accepted notice', () => {
+    const acceptedView = toPortalView(makeMeta({ status: 'accepted' }), [makeFile()], null);
+    expect(acceptedView.canWithdraw).toBe(false);
+    expect(acceptedView.canSubmit).toBe(false);
+    expect(acceptedView.acceptedMessage).toBe('Accepted by your auditor. No action needed.');
+    expect(acceptedView.acceptedMessage).toBe(ACCEPTED_NOTICE);
+
+    const normalized = normalizePortalView({
+      body: {
+        ...acceptedView,
+        canWithdraw: true,
+        canSubmit: true,
+        acceptedMessage: null,
+      },
+    });
+    expect(normalized.canWithdraw).toBe(false);
+    expect(normalized.canSubmit).toBe(false);
+    expect(normalized.acceptedMessage).toBe('Accepted by your auditor. No action needed.');
+
+    const openView = toPortalView(makeMeta({ status: 'requested' }), [makeFile()], null);
+    expect(openView.canWithdraw).toBe(true);
+    expect(openView.canSubmit).toBe(true);
+    expect(openView.acceptedMessage).toBeNull();
+  });
+});
+
+describe('formatDisplayDateTime and portal Last checked display', () => {
+  test('formats AM, PM, midnight, noon, and single-digit day without seconds', () => {
+    expect(formatDisplayDateTime(new Date(2026, 11, 11, 11, 36, 23).toISOString())).toBe(
+      '11 Dec 2026, 11:36 AM'
+    );
+    expect(formatDisplayDateTime(new Date(2026, 11, 11, 0, 0, 0).toISOString())).toBe(
+      '11 Dec 2026, 12:00 AM'
+    );
+    expect(formatDisplayDateTime(new Date(2026, 11, 11, 12, 0, 0).toISOString())).toBe(
+      '11 Dec 2026, 12:00 PM'
+    );
+    expect(formatDisplayDateTime(new Date(2026, 11, 11, 12, 5, 45).toISOString())).toBe(
+      '11 Dec 2026, 12:05 PM'
+    );
+    expect(formatDisplayDateTime(new Date(2026, 0, 5, 13, 5, 9).toISOString())).toBe(
+      '5 Jan 2026, 1:05 PM'
+    );
+    expect(formatDisplayDateTime('not-a-date')).toBe('not-a-date');
+    expect(formatDisplayDateTime('')).toBe('');
+  });
+
+  test('formats portal Last checked label cleanly', () => {
+    const ts = new Date(2026, 11, 11, 11, 36, 23).toISOString();
+    expect(formatLastChecked(ts)).toBe('Last checked 11 Dec 2026, 11:36 AM');
+    expect(formatLastChecked(null)).toBeNull();
   });
 });

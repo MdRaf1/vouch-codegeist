@@ -11,6 +11,7 @@ import ForgeReconciler, {
 import { invoke } from '@forge/bridge';
 import { formatAmountMinor, formatDisplayDate } from '../domain/messages';
 import {
+  formatLastChecked,
   formatPortalFileCount,
   normalizePortalView,
   type PortalView,
@@ -34,14 +35,6 @@ function extractError(raw: unknown): string | null {
     return (candidate as { error: string }).error.trim();
   }
   return null;
-}
-
-function formatCheckedAt(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString();
 }
 
 const PortalPanel = () => {
@@ -161,15 +154,20 @@ const PortalPanel = () => {
 
   const current = view ?? normalizePortalView(null);
   const submitPending = current.isSubmitting || busyAction === 'submit';
+  const lastCheckedText = formatLastChecked(current.lastCheckedAt);
 
   return (
     <Stack space="space.200">
       <Inline space="space.100" alignBlock="center">
         <Lozenge appearance={current.statusAppearance}>{current.statusLabel}</Lozenge>
-        {current.lastCheckedAt && (
-          <Text>{`Last checked ${formatCheckedAt(current.lastCheckedAt)}`}</Text>
-        )}
+        {lastCheckedText && <Text>{lastCheckedText}</Text>}
       </Inline>
+
+      {current.acceptedMessage && (
+        <SectionMessage appearance="success">
+          <Text>{current.acceptedMessage}</Text>
+        </SectionMessage>
+      )}
 
       {error && (
         <SectionMessage appearance="error">
@@ -220,15 +218,17 @@ const PortalPanel = () => {
             return (
               <Inline key={file.attachmentId} space="space.100" alignBlock="center">
                 <Text>{countText ? `${file.name} (${countText})` : file.name}</Text>
-                <Button
-                  appearance="subtle"
-                  isDisabled={busyAction !== null}
-                  onClick={() => {
-                    void handleWithdraw(file.attachmentId);
-                  }}
-                >
-                  {withdrawing ? 'Withdrawing…' : 'Withdraw'}
-                </Button>
+                {current.canWithdraw && current.status !== 'accepted' && (
+                  <Button
+                    appearance="subtle"
+                    isDisabled={busyAction !== null}
+                    onClick={() => {
+                      void handleWithdraw(file.attachmentId);
+                    }}
+                  >
+                    {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+                  </Button>
+                )}
               </Inline>
             );
           })}
@@ -262,17 +262,19 @@ const PortalPanel = () => {
         </SectionMessage>
       )}
 
-      <Inline space="space.100">
-        <Button
-          appearance="primary"
-          isDisabled={!current.canSubmit || busyAction !== null}
-          onClick={() => {
-            void handleSubmit();
-          }}
-        >
-          {submitPending ? 'Checking…' : 'Submit for review'}
-        </Button>
-      </Inline>
+      {current.status !== 'accepted' && (
+        <Inline space="space.100">
+          <Button
+            appearance="primary"
+            isDisabled={!current.canSubmit || busyAction !== null}
+            onClick={() => {
+              void handleSubmit();
+            }}
+          >
+            {submitPending ? 'Checking…' : 'Submit for review'}
+          </Button>
+        </Inline>
+      )}
     </Stack>
   );
 };

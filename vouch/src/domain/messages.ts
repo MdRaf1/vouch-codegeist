@@ -33,6 +33,21 @@ export function formatDisplayDate(iso: string): string {
   return `${day} ${DISPLAY_MONTHS[month - 1]} ${String(year).padStart(4, '0')}`;
 }
 
+export function formatDisplayDateTime(iso: string): string {
+  const trimmed = iso.trim();
+  if (!trimmed) return iso;
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return iso;
+  const day = d.getDate();
+  const month = DISPLAY_MONTHS[d.getMonth()];
+  const year = String(d.getFullYear()).padStart(4, '0');
+  const hours24 = d.getHours();
+  const period = hours24 >= 12 ? 'PM' : 'AM';
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year}, ${hours12}:${minutes} ${period}`;
+}
+
 export function formatAmountMinor(minor: number): string {
   const sign = minor < 0 ? '-' : '';
   const abs = Math.abs(Math.trunc(minor));

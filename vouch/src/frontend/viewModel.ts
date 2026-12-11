@@ -1,4 +1,4 @@
-import { formatDisplayDate } from '../domain/messages';
+import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
 import type {
   CheckRun,
   FileRecord,
@@ -12,6 +12,15 @@ import type {
 
 export const CHANGED_AFTER_SUBMIT_NOTICE =
   'You changed files after submitting. Press Submit for review again.';
+
+export const ACCEPTED_NOTICE = 'Accepted by your auditor. No action needed.';
+
+export function formatLastChecked(lastCheckedAt: string | null): string | null {
+  if (!lastCheckedAt || !lastCheckedAt.trim()) {
+    return null;
+  }
+  return `Last checked ${formatDisplayDateTime(lastCheckedAt)}`;
+}
 
 export type LozengeAppearance = 'default' | 'inprogress' | 'moved' | 'removed' | 'success';
 
@@ -66,6 +75,8 @@ export interface PortalView {
   warnings: PortalWarning[];
   changedAfterSubmit: boolean;
   notice: string | null;
+  acceptedMessage: string | null;
+  canWithdraw: boolean;
   canSubmit: boolean;
   isSubmitting: boolean;
   error?: string;
@@ -507,7 +518,9 @@ export function toPortalView(
   const warnings = collectClientWarnings(safeRun);
   const changedAfterSubmit = Boolean(safeMeta?.changedAfterSubmit) && status === 'requested';
   const notice = changedAfterSubmit ? CHANGED_AFTER_SUBMIT_NOTICE : null;
+  const acceptedMessage = status === 'accepted' ? ACCEPTED_NOTICE : null;
   const isSubmitting = status === 'submitted';
+  const canWithdraw = status !== 'accepted';
   const canSubmit = status !== 'submitted' && status !== 'accepted';
 
   return {
@@ -527,6 +540,8 @@ export function toPortalView(
     warnings,
     changedAfterSubmit,
     notice,
+    acceptedMessage,
+    canWithdraw,
     canSubmit,
     isSubmitting,
   };
@@ -684,12 +699,26 @@ export function normalizePortalView(raw: unknown): PortalView {
         ? CHANGED_AFTER_SUBMIT_NOTICE
         : null;
 
+  const acceptedMessage =
+    status === 'accepted'
+      ? typeof record.acceptedMessage === 'string' && record.acceptedMessage.trim()
+        ? record.acceptedMessage.trim()
+        : ACCEPTED_NOTICE
+      : null;
   const isSubmitting =
     typeof record.isSubmitting === 'boolean' ? record.isSubmitting : status === 'submitted';
+  const canWithdraw =
+    status === 'accepted'
+      ? false
+      : typeof record.canWithdraw === 'boolean'
+        ? record.canWithdraw
+        : true;
   const canSubmit =
-    typeof record.canSubmit === 'boolean'
-      ? record.canSubmit
-      : status !== 'submitted' && status !== 'accepted';
+    status === 'accepted'
+      ? false
+      : typeof record.canSubmit === 'boolean'
+        ? record.canSubmit
+        : status !== 'submitted';
 
   return {
     issueKey: typeof record.issueKey === 'string' ? record.issueKey : null,
@@ -708,6 +737,8 @@ export function normalizePortalView(raw: unknown): PortalView {
     warnings,
     changedAfterSubmit,
     notice,
+    acceptedMessage,
+    canWithdraw,
     canSubmit,
     isSubmitting,
     ...(error ? { error } : {}),

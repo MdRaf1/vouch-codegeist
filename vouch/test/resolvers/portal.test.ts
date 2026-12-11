@@ -182,6 +182,27 @@ describe('portal resolvers', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  test('withdrawFile rejects already accepted requests without mutating file state or enqueuing', async () => {
+    const { deps, files, saveFile, saveRequest, enqueue } = makeDeps({
+      requests: { 'VCH-3': makeMeta('VCH-3', 'accepted') },
+      files: { 'VCH-3': [makeFile('VCH-3', 'att-1')] },
+    });
+    const handlers = createPortalHandlers(deps);
+
+    const result = await handlers.withdrawFile({
+      context: { extension: { request: { key: 'VCH-3' } } },
+      payload: { attachmentId: 'att-1' },
+    });
+
+    expect(result).toEqual({
+      error: 'This request has already been accepted and cannot be changed.',
+    });
+    expect(files.get('VCH-3')?.[0].state).toBe('active');
+    expect(saveFile).not.toHaveBeenCalled();
+    expect(saveRequest).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   test('submitForReview clears changedAfterSubmit flag', async () => {
     const { deps, requests } = makeDeps({
       requests: {

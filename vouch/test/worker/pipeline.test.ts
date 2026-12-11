@@ -317,17 +317,18 @@ describe('worker pipeline v2', () => {
     expect((await h.repo.getLatestRun('VCH-1'))?.seq).toBe(200);
   });
 
-  test('7. status accepted + new upload reopens to ready_review with 1 reopen comment', async () => {
+  test('7. status accepted + new upload keeps status accepted and preserves snapshot', async () => {
+    const snapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T00:00:00.000Z',
+      fileHashes: { 'att-1': 'old-hash' },
+    };
     const h = await createHarness({
       meta: makeRequestMeta({
         status: 'accepted',
-        snapshot: {
-          runId: 'VCH-1:50',
-          seq: 50,
-          acceptedBy: 'auditor-1',
-          acceptedAt: '2026-12-01T00:00:00.000Z',
-          fileHashes: { 'att-1': 'old-hash' },
-        },
+        snapshot,
       }),
       attachments: [
         { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
@@ -340,15 +341,10 @@ describe('worker pipeline v2', () => {
 
     expect(outcome).toBe('saved');
     const updated = await h.repo.getRequest('VCH-1');
-    expect(updated?.status).toBe('ready_review');
-    expect(updated?.snapshot).toBeUndefined();
-    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
-    expect(h.comments).toEqual([
-      {
-        issueKey: 'VCH-1',
-        text: 'New files arrived after acceptance. The auditor will review again.',
-      },
-    ]);
+    expect(updated?.status).toBe('accepted');
+    expect(updated?.snapshot).toEqual(snapshot);
+    expect(h.statusCalls).toEqual([]);
+    expect(h.comments).toEqual([]);
   });
 
   test('8. unreachable statusMap target saves KVS status, logs no-match, and does not throw', async () => {
