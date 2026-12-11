@@ -141,5 +141,132 @@ test('setStatus returns no-match without throwing when no transition matches tar
 
   const client = createJsmClient(fetchJira);
   await expect(client.setStatus('VCH-2', 'Pending')).resolves.toBe('no-match');
-  expect(requests).toEqual([{ path: '/rest/api/3/issue/VCH-2/transitions', method: undefined }]);
+  expect(requests).toEqual([
+    { path: '/rest/api/3/issue/VCH-2/transitions', method: undefined },
+    { path: '/rest/api/3/issue/VCH-2?fields=status', method: undefined },
+  ]);
+});
+
+test('setStatus transitions Done -> Reopened -> Pending when no direct transition exists', async () => {
+  const calls: { path: string; method?: string; body?: unknown }[] = [];
+  let stage: 'done' | 'in_progress' = 'done';
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    calls.push({
+      path,
+      method: init?.method,
+      body: init?.body ? JSON.parse(init.body) : undefined,
+    });
+    if (path === '/rest/api/3/issue/VCH-7?fields=status') {
+      return makeResponse(200, {
+        fields: {
+          status: {
+            name: 'Done',
+            statusCategory: { key: 'done', name: 'Done' },
+          },
+        },
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-7/transitions' && (!init?.method || init.method === 'GET')) {
+      if (stage === 'done') {
+        return makeResponse(200, {
+          transitions: [
+            { id: '51', name: 'Reopened', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+          ],
+        });
+      }
+      return makeResponse(200, {
+        transitions: [
+          { id: '91', name: 'Pending', to: { name: 'Pending' } },
+          { id: '92', name: 'Done', to: { name: 'Done' } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-7/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id === '51') {
+        stage = 'in_progress';
+      }
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  const result = await client.setStatus('VCH-7', 'Pending');
+
+  expect(result).toBe('done');
+  expect(calls).toEqual([
+    { path: '/rest/api/3/issue/VCH-7/transitions', method: undefined, body: undefined },
+    { path: '/rest/api/3/issue/VCH-7?fields=status', method: undefined, body: undefined },
+    { path: '/rest/api/3/issue/VCH-7/transitions', method: 'POST', body: { transition: { id: '51' } } },
+    { path: '/rest/api/3/issue/VCH-7/transitions', method: undefined, body: undefined },
+    { path: '/rest/api/3/issue/VCH-7/transitions', method: 'POST', body: { transition: { id: '91' } } },
+  ]);
+});
+
+test('setStatus uses first transition out of Done when none matches /reopen/i', async () => {
+  let reopened = false;
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VCH-8?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: 'Closed', statusCategory: { key: 'done', name: 'Done' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-8/transitions' && (!init?.method || init.method === 'GET')) {
+      if (!reopened) {
+        return makeResponse(200, {
+          transitions: [
+            { id: '61', name: 'Back to work', to: { name: 'In Progress' } },
+          ],
+        });
+      }
+      return makeResponse(200, {
+        transitions: [{ id: '91', name: 'Pending', to: { name: 'Pending' } }],
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-8/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      if (parsed.transition?.id === '61') reopened = true;
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VCH-8', 'Pending')).resolves.toBe('done');
+  expect(postedIds).toEqual(['61', '91']);
+});
+
+test('setStatus returns no-match if target is still unreachable after reopening from Done', async () => {
+  let reopened = false;
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VCH-9?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-9/transitions' && (!init?.method || init.method === 'GET')) {
+      if (!reopened) {
+        return makeResponse(200, {
+          transitions: [{ id: '51', name: 'Reopened', to: { name: 'In Progress' } }],
+        });
+      }
+      return makeResponse(200, {
+        transitions: [{ id: '71', name: 'Waiting', to: { name: 'Waiting' } }],
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-9/transitions' && init?.method === 'POST') {
+      reopened = true;
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VCH-9', 'Pending')).resolves.toBe('no-match');
 });

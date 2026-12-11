@@ -1,4 +1,5 @@
 import { normalizeDocNumber, parseAmount, parseDate } from './parse';
+import type { ProposedFields } from './proposals';
 import type { DateOrder, SampleLine, Settings } from './types';
 
 export interface DocEvidence {
@@ -522,4 +523,87 @@ export function vouchDocs(
       readable,
     };
   });
+}
+
+export function vouchConfirmedDoc(
+  fields: ProposedFields,
+  pageCount: number,
+  lines: SampleLine[],
+  s: Settings
+): DocEvidence {
+  const safeCount = Number.isFinite(pageCount) && pageCount > 0 ? Math.floor(pageCount) : 1;
+  const pages = Array.from({ length: safeCount }, (_, i) => i + 1);
+
+  let matchedLine: SampleLine | null = null;
+
+  if (fields.line) {
+    const targetId = fields.line.trim().toLowerCase();
+    matchedLine = lines.find((l) => l.id.trim().toLowerCase() === targetId) ?? null;
+  }
+
+  if (!matchedLine && fields.docNumber) {
+    const norm = normalizeDocNumber(fields.docNumber);
+    if (norm) {
+      matchedLine = lines.find((l) => normalizeDocNumber(l.docNumber) === norm) ?? null;
+    }
+  }
+
+  if (!matchedLine && fields.amount !== undefined && fields.date !== undefined) {
+    matchedLine =
+      lines.find(
+        (l) =>
+          Math.abs(fields.amount! - l.amountMinor) <= s.amountToleranceMinor &&
+          fields.date === l.date
+      ) ?? null;
+  }
+
+  if (!matchedLine && fields.amount !== undefined) {
+    const amountMatches = lines.filter(
+      (l) => Math.abs(fields.amount! - l.amountMinor) <= s.amountToleranceMinor
+    );
+    if (amountMatches.length === 1) {
+      matchedLine = amountMatches[0];
+    }
+  }
+
+  if (!matchedLine && fields.date !== undefined) {
+    const dateMatches = lines.filter((l) => fields.date === l.date);
+    if (dateMatches.length === 1) {
+      matchedLine = dateMatches[0];
+    }
+  }
+
+  if (!matchedLine) {
+    return {
+      pages,
+      lineId: null,
+      amount: { status: 'unread', foundMinor: fields.amount ?? null },
+      date: { status: 'unread', foundIso: fields.date ?? null },
+      otherDocNumbers: fields.docNumber ? [fields.docNumber] : [],
+      readable: true,
+    };
+  }
+
+  const amount: DocEvidence['amount'] =
+    fields.amount !== undefined
+      ? Math.abs(fields.amount - matchedLine.amountMinor) <= s.amountToleranceMinor
+        ? { status: 'confirmed', foundMinor: fields.amount }
+        : { status: 'mismatch', foundMinor: fields.amount }
+      : { status: 'unread', foundMinor: null };
+
+  const date: DocEvidence['date'] =
+    fields.date !== undefined
+      ? fields.date === matchedLine.date
+        ? { status: 'confirmed', foundIso: fields.date }
+        : { status: 'mismatch', foundIso: fields.date }
+      : { status: 'unread', foundIso: null };
+
+  return {
+    pages,
+    lineId: matchedLine.id,
+    amount,
+    date,
+    otherDocNumbers: [],
+    readable: true,
+  };
 }

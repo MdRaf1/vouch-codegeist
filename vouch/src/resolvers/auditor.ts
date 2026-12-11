@@ -1,5 +1,5 @@
-import api, { route } from '@forge/api';
 import { extractDocumentEvidence } from '../domain/documentChecks';
+import type { Proposal } from '../domain/proposals';
 import { extractScheduleEvidence } from '../domain/scheduleChecks';
 import type {
   CheckRun,
@@ -16,20 +16,23 @@ import {
   type DocumentEvidence,
   type ScheduleEvidence,
 } from '../frontend/auditorViewModel';
+import { canAudit } from '../lib/access';
 import {
   postCustomerComment,
   setStatus,
   type PostCommentOptions,
-  type RouteRequester,
 } from '../lib/jsm';
 import {
   getLatestRun,
   getRequest,
   getSettings,
   listFiles,
+  listProposals,
   listRuns,
   loadPages,
   loadPagesByHash,
+  saveFile,
+  saveProposal,
   saveRequest,
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
@@ -57,6 +60,9 @@ export interface AuditorDeps {
   getRequest: (issueKey: string) => Promise<RequestMeta | null>;
   saveRequest: (meta: RequestMeta) => Promise<void>;
   listFiles: (issueKey: string) => Promise<FileRecord[]>;
+  saveFile?: (file: FileRecord) => Promise<void>;
+  listProposals?: (issueKey: string) => Promise<Proposal[]>;
+  saveProposal?: (proposal: Proposal) => Promise<void>;
   getLatestRun: (issueKey: string) => Promise<CheckRun | null>;
   listRuns?: (issueKey: string, limit?: number) => Promise<CheckRun[]>;
   loadPages?: (attachmentId: string, pageCount: number) => Promise<string[] | null>;
@@ -72,33 +78,7 @@ export interface AuditorDeps {
   nowIso?: () => string;
 }
 
-export async function canAudit(
-  issueKey: string,
-  requestJiraAsUser: RouteRequester = (target, init) => api.asUser().requestJira(target, init)
-): Promise<boolean> {
-  const key = issueKey.trim();
-  if (!key) {
-    return false;
-  }
-  try {
-    const res = await requestJiraAsUser(
-      route`/rest/api/3/mypermissions?issueKey=${key}&permissions=TRANSITION_ISSUES`
-    );
-    if (!res.ok) {
-      return false;
-    }
-    const data = (await res.json()) as {
-      permissions?: {
-        TRANSITION_ISSUES?: {
-          havePermission?: unknown;
-        };
-      };
-    };
-    return Boolean(data?.permissions?.TRANSITION_ISSUES?.havePermission);
-  } catch {
-    return false;
-  }
-}
+export { canAudit } from '../lib/access';
 
 function readIssueKey(req: AuditorRequest): string | null {
   const key = req.context?.extension?.issue?.key;
@@ -174,7 +154,8 @@ async function buildAuditorView(
   files: FileRecord[],
   run: CheckRun | null,
   runs: CheckRun[],
-  settings: Settings | null
+  settings: Settings | null,
+  proposals: Proposal[] = []
 ): Promise<AuditorView> {
   let scheduleEvidence: ScheduleEvidence | null = null;
   let documentEvidence: DocumentEvidence | null = null;
@@ -192,6 +173,7 @@ async function buildAuditorView(
     runs,
     scheduleEvidence,
     documentEvidence,
+    proposals,
   });
 }
 
@@ -203,6 +185,13 @@ export function createAuditorHandlers(deps: AuditorDeps) {
       return deps.listRuns(issueKey, 10);
     }
     return latestRun ? [latestRun] : [];
+  }
+
+  async function loadProposals(issueKey: string): Promise<Proposal[]> {
+    if (deps.listProposals) {
+      return deps.listProposals(issueKey);
+    }
+    return [];
   }
 
   async function authorize(req: AuditorRequest): Promise<string | null> {
@@ -224,15 +213,16 @@ export function createAuditorHandlers(deps: AuditorDeps) {
       if (!meta) {
         return toAuditorView(null, [], null);
       }
-      const [files, run, settings] = await Promise.all([
+      const [files, run, settings, proposals] = await Promise.all([
         deps.listFiles(issueKey),
         deps.getLatestRun(issueKey),
         meta.kind === 'schedule' || meta.kind === 'document'
           ? deps.getSettings()
           : Promise.resolve(null),
+        loadProposals(issueKey),
       ]);
       const runs = await loadRuns(issueKey, run);
-      return buildAuditorView(deps, meta, files, run, runs, settings);
+      return buildAuditorView(deps, meta, files, run, runs, settings, proposals);
     },
 
     async acceptEvidence(req: AuditorRequest): Promise<AuditorView | AuditorErrorResult> {
@@ -261,16 +251,17 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         fileHashes: buildActiveFileHashes(files),
       };
 
+      const { reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
-        ...meta,
+        ...rest,
         status: 'accepted',
         snapshot,
         changedAfterSubmit: false,
       };
       await deps.saveRequest(updated);
       await trySetStatus(deps, issueKey, settings?.statusMap?.accepted);
-      const runs = await loadRuns(issueKey, run);
-      return buildAuditorView(deps, updated, files, run, runs, settings);
+      const [runs, proposals] = await Promise.all([loadRuns(issueKey, run), loadProposals(issueKey)]);
+      return buildAuditorView(deps, updated, files, run, runs, settings, proposals);
     },
 
     async overrideAndAccept(req: AuditorRequest): Promise<AuditorView | AuditorErrorResult> {
@@ -318,8 +309,9 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         checks: failedChecks,
       };
 
+      const { reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
-        ...meta,
+        ...rest,
         status: 'accepted',
         snapshot,
         overrides: [...(meta.overrides ?? []), override],
@@ -327,8 +319,8 @@ export function createAuditorHandlers(deps: AuditorDeps) {
       };
       await deps.saveRequest(updated);
       await trySetStatus(deps, issueKey, settings?.statusMap?.accepted);
-      const runs = await loadRuns(issueKey, run);
-      return buildAuditorView(deps, updated, files, run, runs, settings);
+      const [runs, proposals] = await Promise.all([loadRuns(issueKey, run), loadProposals(issueKey)]);
+      return buildAuditorView(deps, updated, files, run, runs, settings, proposals);
     },
 
     async sendBack(req: AuditorRequest): Promise<AuditorView | AuditorErrorResult> {
@@ -355,7 +347,7 @@ export function createAuditorHandlers(deps: AuditorDeps) {
         return { error: `Failed to post comment (${commentRes.status})` };
       }
 
-      const { snapshot: _prevSnapshot, ...rest } = meta;
+      const { snapshot: _prevSnapshot, reopened: _prevReopened, ...rest } = meta;
       const updated: RequestMeta = {
         ...rest,
         status: 'needs_changes',
@@ -363,8 +355,8 @@ export function createAuditorHandlers(deps: AuditorDeps) {
       };
       await deps.saveRequest(updated);
       await trySetStatus(deps, issueKey, settings?.statusMap?.needs_changes);
-      const runs = await loadRuns(issueKey, run);
-      return buildAuditorView(deps, updated, files, run, runs, settings);
+      const [runs, proposals] = await Promise.all([loadRuns(issueKey, run), loadProposals(issueKey)]);
+      return buildAuditorView(deps, updated, files, run, runs, settings, proposals);
     },
 
     async recheck(req: AuditorRequest): Promise<{ ok: true } | AuditorErrorResult> {
@@ -375,6 +367,85 @@ export function createAuditorHandlers(deps: AuditorDeps) {
       await deps.enqueue(issueKey, 'recheck');
       return { ok: true };
     },
+
+    async confirmProposal(req: AuditorRequest): Promise<{ queued: true } | AuditorErrorResult> {
+      const issueKey = await authorize(req);
+      if (!issueKey) {
+        return { error: 'not allowed' };
+      }
+      const proposalId = readPayloadString(req.payload, 'proposalId');
+      const proposals = await loadProposals(issueKey);
+      const proposal = proposals.find((p) => p.id === proposalId);
+      if (!proposal) {
+        return { error: 'Proposal not found.' };
+      }
+      if (proposal.state !== 'proposed') {
+        return { error: 'Already decided.' };
+      }
+      const files = await deps.listFiles(issueKey);
+      const file = files.find((f) => f.attachmentId === proposal.fileId);
+      if (!file || file.state !== 'active') {
+        return { error: 'This file was withdrawn.' };
+      }
+      if (file.sha256 !== proposal.sha256) {
+        return { error: 'This file changed after Rovo read it. Ask Rovo to read it again.' };
+      }
+
+      const by = readAccountId(req);
+      const at = nowIso();
+      const updatedFile: FileRecord = {
+        ...file,
+        confirmedFields: {
+          fields: proposal.fields,
+          by,
+          at,
+          proposalId: proposal.id,
+        },
+      };
+      const updatedProposal: Proposal = {
+        ...proposal,
+        state: 'confirmed',
+        decidedBy: by,
+        decidedAt: at,
+      };
+      if (deps.saveFile) {
+        await deps.saveFile(updatedFile);
+      }
+      if (deps.saveProposal) {
+        await deps.saveProposal(updatedProposal);
+      }
+      await deps.enqueue(issueKey, 'confirm');
+      return { queued: true };
+    },
+
+    async rejectProposal(req: AuditorRequest): Promise<{ ok: true } | AuditorErrorResult> {
+      const issueKey = await authorize(req);
+      if (!issueKey) {
+        return { error: 'not allowed' };
+      }
+      const proposalId = readPayloadString(req.payload, 'proposalId');
+      const proposals = await loadProposals(issueKey);
+      const proposal = proposals.find((p) => p.id === proposalId);
+      if (!proposal) {
+        return { error: 'Proposal not found.' };
+      }
+      if (proposal.state !== 'proposed') {
+        return { error: 'Already decided.' };
+      }
+
+      const by = readAccountId(req);
+      const at = nowIso();
+      const updatedProposal: Proposal = {
+        ...proposal,
+        state: 'rejected',
+        decidedBy: by,
+        decidedAt: at,
+      };
+      if (deps.saveProposal) {
+        await deps.saveProposal(updatedProposal);
+      }
+      return { ok: true };
+    },
   };
 }
 
@@ -383,6 +454,9 @@ export const defaultAuditorHandlers = createAuditorHandlers({
   getRequest,
   saveRequest,
   listFiles,
+  saveFile,
+  listProposals,
+  saveProposal,
   getLatestRun,
   listRuns,
   loadPages,

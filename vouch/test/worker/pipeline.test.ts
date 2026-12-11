@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
-import type { RequestMeta, Settings } from '../../src/domain/types';
+import type { RequestMeta, Settings, Trigger } from '../../src/domain/types';
 import type { JiraAttachment } from '../../src/lib/jsm';
 import { createRepo, type KvsLike } from '../../src/store/repo';
 import { handleJiraEvent } from '../../src/worker/onEvent';
@@ -19,6 +19,7 @@ function readGenFixture(name: string): Uint8Array {
 const p01Bytes = readGenFixture('P-01.pdf'); // BILL-2026-101, 2026-03-19, 575000
 const p02Bytes = readGenFixture('P-02.pdf'); // BILL-2026-102, 2026-05-12, 1380000
 const scanBytes = readGenFixture('scan-watermark.pdf');
+const p03Bytes = readGenFixture('P-03.pdf');
 
 function makeMemoryKvs(): KvsLike & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
@@ -317,19 +318,114 @@ describe('worker pipeline v2', () => {
     expect((await h.repo.getLatestRun('VCH-1'))?.seq).toBe(200);
   });
 
-  test('7. status accepted + new upload keeps status accepted and preserves snapshot', async () => {
+  test('7a. status accepted + new upload with passing checks reopens to ready_review, moves snapshot to history, and posts no comment', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        status: 'requested',
+        sampleLines: [
+          { id: 'P-01', docNumber: 'BILL-2026-101', date: '2026-03-19', amountMinor: 575000 },
+          { id: 'P-02', docNumber: 'BILL-2026-102', date: '2026-05-12', amountMinor: 1380000 },
+        ],
+      }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
+    });
+
+    // Initial upload so att-1 is parsed and stored with real sha256
+    await processJob({ issueKey: 'VCH-1', seq: 50, trigger: 'upload' }, h.deps);
+    const att1 = (await h.repo.listFiles('VCH-1')).find((f) => f.attachmentId === 'att-1')!;
     const snapshot = {
       runId: 'VCH-1:50',
       seq: 50,
       acceptedBy: 'auditor-1',
       acceptedAt: '2026-12-01T00:00:00.000Z',
-      fileHashes: { 'att-1': 'old-hash' },
+      fileHashes: { 'att-1': att1.sha256 },
     };
+    const meta = (await h.repo.getRequest('VCH-1'))!;
+    await h.repo.saveRequest({ ...meta, status: 'accepted', snapshot });
+
+    // Client uploads P-02.pdf after acceptance -> all checks now pass
+    h.attachments.push({
+      id: 'att-2',
+      filename: 'P-02.pdf',
+      mimeType: 'application/pdf',
+      size: p02Bytes.length,
+    });
+
+    h.deps.now = () => '2026-12-10T12:00:00.000Z';
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    const updated = await h.repo.getRequest('VCH-1');
+    expect(updated?.status).toBe('ready_review');
+    expect(updated?.snapshot).toBeUndefined();
+    expect(updated?.snapshotHistory).toEqual([snapshot]);
+    expect(updated?.reopened).toEqual({
+      at: '2026-12-10T12:00:00.000Z',
+      reason: 'new_file',
+      files: ['P-02.pdf'],
+    });
+    const latestRun = await h.repo.getLatestRun('VCH-1');
+    expect(latestRun?.trigger).toBe('reopen');
+    expect(latestRun?.overall).toBe('pass');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(h.comments).toEqual([]);
+  });
+
+  test('7b. status accepted + new upload with failing checks reopens to ready_manual without bouncing or commenting', async () => {
     const h = await createHarness({
-      meta: makeRequestMeta({
-        status: 'accepted',
-        snapshot,
-      }),
+      meta: makeRequestMeta({ status: 'requested' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-p03': p03Bytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 50, trigger: 'upload' }, h.deps);
+    const att1 = (await h.repo.listFiles('VCH-1')).find((f) => f.attachmentId === 'att-1')!;
+    const snapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T00:00:00.000Z',
+      fileHashes: { 'att-1': att1.sha256 },
+    };
+    const meta = (await h.repo.getRequest('VCH-1'))!;
+    await h.repo.saveRequest({ ...meta, status: 'accepted', snapshot });
+
+    h.deps.now = () => '2026-12-10T12:00:00.000Z';
+    // Upload P-03.pdf (readable unmatched doc, leaving P-02 missing -> overall fail)
+    h.attachments.push({
+      id: 'att-p03',
+      filename: 'P-03.pdf',
+      mimeType: 'application/pdf',
+      size: p03Bytes.length,
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    const updated = await h.repo.getRequest('VCH-1');
+    expect(updated?.status).toBe('ready_manual');
+    expect(updated?.snapshot).toBeUndefined();
+    expect(updated?.snapshotHistory).toEqual([snapshot]);
+    expect(updated?.reopened).toEqual({
+      at: '2026-12-10T12:00:00.000Z',
+      reason: 'new_file',
+      files: ['P-03.pdf'],
+    });
+    const latestRun = await h.repo.getLatestRun('VCH-1');
+    expect(latestRun?.trigger).toBe('reopen');
+    expect(latestRun?.overall).toBe('fail');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(h.comments).toEqual([]);
+  });
+
+  test('7c. deleting a file in the accepted snapshot reopens with reason deleted_file', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'requested' }),
       attachments: [
         { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
         { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
@@ -337,12 +433,82 @@ describe('worker pipeline v2', () => {
       bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes },
     });
 
+    await processJob({ issueKey: 'VCH-1', seq: 50, trigger: 'upload' }, h.deps);
+    const files = await h.repo.listFiles('VCH-1');
+    const att1 = files.find((f) => f.attachmentId === 'att-1')!;
+    const att2 = files.find((f) => f.attachmentId === 'att-2')!;
+    const snapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T00:00:00.000Z',
+      fileHashes: { 'att-1': att1.sha256, 'att-2': att2.sha256 },
+    };
+    const meta = (await h.repo.getRequest('VCH-1'))!;
+    await h.repo.saveRequest({ ...meta, status: 'accepted', snapshot });
+
+    h.deps.now = () => '2026-12-10T12:00:00.000Z';
+    // Delete att-2 from Jira attachments
+    h.attachments.splice(1, 1);
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+
+    expect(outcome).toBe('saved');
+    const updated = await h.repo.getRequest('VCH-1');
+    expect(updated?.status).toBe('ready_manual');
+    expect(updated?.snapshot).toBeUndefined();
+    expect(updated?.snapshotHistory).toEqual([snapshot]);
+    expect(updated?.reopened).toEqual({
+      at: '2026-12-10T12:00:00.000Z',
+      reason: 'deleted_file',
+      files: ['P-02.pdf'],
+    });
+    const latestRun = await h.repo.getLatestRun('VCH-1');
+    expect(latestRun?.trigger).toBe('reopen');
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'In Review' }]);
+    expect(h.comments).toEqual([]);
+  });
+
+  test('7d. deleting a file that was not in the accepted snapshot keeps status accepted and preserves snapshot', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({ status: 'requested' }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+        { id: 'att-2', filename: 'P-02.pdf', mimeType: 'application/pdf', size: p02Bytes.length },
+        { id: 'att-extra', filename: 'scan-watermark.pdf', mimeType: 'application/pdf', size: scanBytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes, 'att-2': p02Bytes, 'att-extra': scanBytes },
+    });
+
+    await processJob({ issueKey: 'VCH-1', seq: 50, trigger: 'upload' }, h.deps);
+    const files = await h.repo.listFiles('VCH-1');
+    const att1 = files.find((f) => f.attachmentId === 'att-1')!;
+    const att2 = files.find((f) => f.attachmentId === 'att-2')!;
+    const extra = files.find((f) => f.attachmentId === 'att-extra')!;
+    // Mark extra as withdrawn before acceptance so it is not in the accepted snapshot
+    await h.repo.saveFile({ ...extra, state: 'withdrawn' });
+
+    const snapshot = {
+      runId: 'VCH-1:50',
+      seq: 50,
+      acceptedBy: 'auditor-1',
+      acceptedAt: '2026-12-01T00:00:00.000Z',
+      fileHashes: { 'att-1': att1.sha256, 'att-2': att2.sha256 },
+    };
+    const meta = (await h.repo.getRequest('VCH-1'))!;
+    await h.repo.saveRequest({ ...meta, status: 'accepted', snapshot });
+
+    // Delete att-extra from Jira attachments
+    h.attachments.splice(2, 1);
+
     const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
 
     expect(outcome).toBe('saved');
     const updated = await h.repo.getRequest('VCH-1');
     expect(updated?.status).toBe('accepted');
     expect(updated?.snapshot).toEqual(snapshot);
+    expect(updated?.snapshotHistory).toBeUndefined();
+    expect(updated?.reopened).toBeUndefined();
     expect(h.statusCalls).toEqual([]);
     expect(h.comments).toEqual([]);
   });
@@ -717,7 +883,7 @@ describe('onEvent trigger handler', () => {
     const deps = {
       getProjectKey: async () => 'VCH',
       getIssueKeyById: async (id: string) => (id === '10001' ? 'VCH-5' : undefined),
-      enqueue: async (issueKey: string, trigger: 'upload' | 'submit' | 'withdraw' | 'recheck') => {
+      enqueue: async (issueKey: string, trigger: Trigger) => {
         enqueued.push({ issueKey, trigger });
         return { issueKey, seq: 1, trigger };
       },
@@ -739,4 +905,25 @@ describe('onEvent trigger handler', () => {
     expect(enqueued).toEqual([{ issueKey: 'VCH-5', trigger: 'upload' }]);
   });
 
+  test('handles avi:jira:deleted:attachment by resolving issueKey from attachment.issueId', async () => {
+    const enqueued: { issueKey: string; trigger: string }[] = [];
+    const deps = {
+      getProjectKey: async () => 'VCH',
+      getIssueKeyById: async (id: string) => (id === '10002' ? 'VCH-9' : undefined),
+      enqueue: async (issueKey: string, trigger: Trigger) => {
+        enqueued.push({ issueKey, trigger });
+        return { issueKey, seq: 2, trigger };
+      },
+    };
+
+    await handleJiraEvent(
+      {
+        eventType: 'avi:jira:deleted:attachment',
+        attachment: { id: '101', issueId: '10002', fileName: 'P-02.pdf' },
+      },
+      deps
+    );
+
+    expect(enqueued).toEqual([{ issueKey: 'VCH-9', trigger: 'upload' }]);
+  });
 });

@@ -634,6 +634,34 @@ describe('site-check pass 2 portal nits', () => {
     expect(openView.canSubmit).toBe(true);
     expect(openView.acceptedMessage).toBeNull();
   });
+
+  test('shows reopened portal note and unlocks Withdraw/Submit when reopened after acceptance', () => {
+    const reopenedMeta = makeMeta({
+      status: 'ready_review',
+      reopened: {
+        at: '2026-12-11T10:30:00.000Z',
+        reason: 'new_file',
+        files: ['P-02.pdf'],
+      },
+    });
+    const view = toPortalView(reopenedMeta, [makeFile()], null);
+    expect(view.reopenedNotice).toBe(
+      "You added a file after your auditor accepted this request. They'll review it again."
+    );
+    expect(view.acceptedMessage).toBeNull();
+    expect(view.canWithdraw).toBe(true);
+    expect(view.canSubmit).toBe(true);
+
+    const normalized = normalizePortalView({ body: view });
+    expect(normalized.reopenedNotice).toBe(
+      "You added a file after your auditor accepted this request. They'll review it again."
+    );
+    expect(normalized.canWithdraw).toBe(true);
+    expect(normalized.canSubmit).toBe(true);
+
+    const normalView = toPortalView(makeMeta({ status: 'ready_review' }), [makeFile()], null);
+    expect(normalView.reopenedNotice).toBeNull();
+  });
 });
 
 describe('formatDisplayDateTime and portal Last checked display', () => {

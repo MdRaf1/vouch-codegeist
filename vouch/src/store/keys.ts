@@ -36,3 +36,11 @@ export function latestRunKey(issueKey: string): string {
 export function runsIndexKey(issueKey: string): string {
   return `runs:${issueKey}`;
 }
+
+export function summaryKey(issueKey: string): string {
+  return `sum:${issueKey}`;
+}
+
+export function proposalsKey(issueKey: string): string {
+  return `proposals:${issueKey}`;
+}

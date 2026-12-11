@@ -228,3 +228,38 @@ export function pagesMissingMessage(missingPages: number[], totalPages: number):
 export function monthsMissingMessage(months: string[]): string {
   return `Missing statements for ${months.join(', ')}. Upload them.`;
 }
+
+export const REASON_LABELS: Record<string, string> = {
+  DUPLICATE_FILE: 'Duplicate file',
+  UNMATCHED_DOC: 'Unmatched document',
+  TWO_DOCS_ONE_LINE: 'Multiple documents for one item',
+  AMOUNT_MISMATCH: 'Amount differs',
+  AMOUNT_UNREAD: 'Amount unreadable',
+  DATE_MISMATCH: 'Date differs',
+  DATE_UNCERTAIN: 'Date unclear',
+  NOT_FOUND_YET: 'Not found yet',
+  MISSING_LINES: 'Missing items',
+  SCANNED_PDF: 'Scanned PDF',
+  UNREADABLE_FILE: 'Unreadable file',
+  NO_REPORT: 'No supporting report',
+  NO_SCHEDULE: 'No schedule',
+  REPORT_UNCONFIRMED: 'Report unconfirmed',
+  SCHEDULE_UNCONFIRMED: 'Schedule unconfirmed',
+  SCHEDULE_TB_MISMATCH: 'Schedule differs from trial balance',
+  REPORT_TB_MISMATCH: 'Report differs from trial balance',
+  REPORT_TOTAL_UNREAD: 'Report total unreadable',
+  SCHEDULE_REPORT_MISMATCH: 'Schedule differs from report',
+  REPORT_RUN_DATE_UNREAD: 'Report run date unreadable',
+  WRONG_AS_AT: 'Wrong as-at date',
+  AS_AT_UNREAD: 'As-at date unreadable',
+  BLANK_AMOUNTS: 'Blank amounts',
+  ROW_COUNT_DIFFERS: 'Row count differs',
+  WRONG_ACCOUNT: 'Wrong account',
+  WRONG_ENTITY: 'Wrong entity',
+  ACCOUNT_UNREAD: 'Account unreadable',
+  ENTITY_UNREAD: 'Entity unreadable',
+  PERIOD_SHORT: 'Wrong period',
+  PERIOD_UNREAD: 'Period unreadable',
+  PAGES_MISSING: 'Pages missing',
+  MONTHS_MISSING: 'Months missing',
+};

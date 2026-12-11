@@ -175,6 +175,12 @@ const PortalPanel = () => {
         </SectionMessage>
       )}
 
+      {current.reopenedNotice && (
+        <SectionMessage appearance="information">
+          <Text>{current.reopenedNotice}</Text>
+        </SectionMessage>
+      )}
+
       {current.notice && (
         <SectionMessage appearance="information">
           <Text>{current.notice}</Text>

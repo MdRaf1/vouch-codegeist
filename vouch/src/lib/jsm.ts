@@ -157,50 +157,105 @@ function createClientFromRequester(
     },
 
     async setStatus(issueKey: string, targetStatusName: string): Promise<'done' | 'no-match'> {
-      const listRes = await requestWithRetry(
-        requester,
-        route`/rest/api/3/issue/${issueKey}/transitions`
-      );
-      if (!listRes.ok) {
-        throw new Error(
-          `setStatus(${issueKey}) failed to list transitions: ${listRes.status} ${await listRes.text()}`
-        );
-      }
-      const data = (await listRes.json()) as {
-        transitions?: Array<{ id: string; name: string; to?: { name?: string } }>;
+      type TransitionItem = {
+        id: string;
+        name: string;
+        to?: { name?: string; statusCategory?: { key?: string; name?: string } };
       };
-      const transitions = data.transitions ?? [];
-      const target = targetStatusName.toLowerCase();
-      const match = transitions.find(
-        (t) =>
-          t.to?.name?.toLowerCase() === target || t.name.toLowerCase() === target
-      );
-      if (!match) {
-        console.warn(
-          `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match. Available target statuses:`,
-          transitions.map((t) => t.to?.name ?? t.name)
+
+      const listTransitions = async (): Promise<TransitionItem[]> => {
+        const listRes = await requestWithRetry(
+          requester,
+          route`/rest/api/3/issue/${issueKey}/transitions`
         );
-        return 'no-match';
+        if (!listRes.ok) {
+          throw new Error(
+            `setStatus(${issueKey}) failed to list transitions: ${listRes.status} ${await listRes.text()}`
+          );
+        }
+        const data = (await listRes.json()) as { transitions?: TransitionItem[] };
+        return data.transitions ?? [];
+      };
+
+      const postTransition = async (transitionId: string): Promise<void> => {
+        const postRes = await requestWithRetry(
+          requester,
+          route`/rest/api/3/issue/${issueKey}/transitions`,
+          {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ transition: { id: transitionId } }),
+          }
+        );
+        if (!postRes.ok) {
+          throw new Error(
+            `setStatus(${issueKey}) transition ${transitionId} failed: ${postRes.status} ${await postRes.text()}`
+          );
+        }
+      };
+
+      const target = targetStatusName.trim().toLowerCase();
+      const findTarget = (items: TransitionItem[]): TransitionItem | undefined =>
+        items.find(
+          (t) =>
+            t.to?.name?.toLowerCase() === target || t.name.toLowerCase() === target
+        );
+
+      const transitions = await listTransitions();
+      const directMatch = findTarget(transitions);
+      if (directMatch) {
+        await postTransition(directMatch.id);
+        return 'done';
       }
 
-      const postRes = await requestWithRetry(
-        requester,
-        route`/rest/api/3/issue/${issueKey}/transitions`,
-        {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ transition: { id: match.id } }),
-        }
-      );
-      if (!postRes.ok) {
-        throw new Error(
-          `setStatus(${issueKey}) transition ${match.id} failed: ${postRes.status} ${await postRes.text()}`
+      if (transitions.length > 0) {
+        const statusRes = await requestWithRetry(
+          requester,
+          route`/rest/api/3/issue/${issueKey}?fields=status`
         );
+        if (statusRes.ok) {
+          const statusData = (await statusRes.json()) as {
+            fields?: {
+              status?: {
+                statusCategory?: { key?: string; name?: string };
+              };
+            };
+          };
+          const catKey = statusData.fields?.status?.statusCategory?.key?.toLowerCase();
+          const catName = statusData.fields?.status?.statusCategory?.name?.toLowerCase();
+          if (catKey === 'done' || catName === 'done') {
+            const reopenTransition =
+              transitions.find((t) => /reopen/i.test(t.name)) ??
+              transitions.find(
+                (t) => t.to?.statusCategory?.key?.toLowerCase() !== 'done'
+              ) ??
+              transitions[0];
+            if (reopenTransition) {
+              await postTransition(reopenTransition.id);
+              const nextTransitions = await listTransitions();
+              const secondMatch = findTarget(nextTransitions);
+              if (secondMatch) {
+                await postTransition(secondMatch.id);
+                return 'done';
+              }
+              console.warn(
+                `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match after reopen. Available target statuses:`,
+                nextTransitions.map((t) => t.to?.name ?? t.name)
+              );
+              return 'no-match';
+            }
+          }
+        }
       }
-      return 'done';
+
+      console.warn(
+        `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match. Available target statuses:`,
+        transitions.map((t) => t.to?.name ?? t.name)
+      );
+      return 'no-match';
     },
   };
 }

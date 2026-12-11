@@ -92,9 +92,11 @@ interface ExpectedMonth {
 }
 
 function fileEvidence(file: FileRecord): Evidence {
+  const confirmed = Boolean(file.confirmedFields);
   return {
     attachmentId: file.attachmentId,
-    displayName: file.displayName,
+    displayName: confirmed ? `${file.displayName} (confirmed by auditor)` : file.displayName,
+    ...(confirmed ? { confirmedByAuditor: true } : {}),
   };
 }
 
@@ -486,7 +488,7 @@ export function runDocumentChecks(
 
   for (const file of effectiveFiles) {
     const pages = pagesByFile[file.attachmentId];
-    if (isFileUnreadable(file, pages)) {
+    if (!file.confirmedFields && isFileUnreadable(file, pages)) {
       unreadableFileCount += 1;
       continue;
     }
@@ -541,7 +543,11 @@ export function runDocumentChecks(
   const parsedPeriods: ParsedPeriod[] = [];
   const unparsedPeriodFiles: FileRecord[] = [];
   for (const entry of readableFiles) {
-    const period = extractStatementPeriod(entry.text, settings.dateOrder, refYear);
+    const cf = entry.file.confirmedFields?.fields;
+    const period =
+      cf?.periodStart && cf?.periodEnd
+        ? { from: cf.periodStart, to: cf.periodEnd }
+        : extractStatementPeriod(entry.text, settings.dateOrder, refYear);
     if (period) {
       parsedPeriods.push({ file: entry.file, from: period.from, to: period.to });
     } else {
@@ -638,6 +644,23 @@ export function runDocumentChecks(
     let entityWrongFound = false;
 
     for (const entry of readableFiles) {
+      const confirmedEntity = entry.file.confirmedFields?.fields.entityName;
+      if (confirmedEntity) {
+        const normFound = normalizeEntityName(confirmedEntity);
+        if (normFound && entitiesMatch(normFound, normExpected)) {
+          entityConfirmed = true;
+        } else {
+          entityWrongFound = true;
+          linkedVerdict = 'fail';
+          linkedReasons.push({
+            code: 'WRONG_ENTITY',
+            message: wrongEntityMessage(confirmedEntity, expectedEntity),
+            evidence: [fileEvidence(entry.file)],
+            audience: 'both',
+          });
+        }
+        continue;
+      }
       if (entityFoundInText(entry.text, normExpected)) {
         entityConfirmed = true;
         continue;
@@ -679,6 +702,30 @@ export function runDocumentChecks(
     let accountWrongFound = false;
 
     for (const entry of readableFiles) {
+      const confirmedAccount = entry.file.confirmedFields?.fields.accountRef;
+      if (confirmedAccount) {
+        const confirmedDigits = confirmedAccount.replace(/\D/g, '');
+        if (confirmedDigits.length > 0 && digitsMatchRef(confirmedDigits, refDigits)) {
+          accountConfirmed = true;
+        } else if (confirmedDigits.length > 0) {
+          accountWrongFound = true;
+          let foundDisplay =
+            confirmedDigits.length > 4 ? confirmedDigits.slice(-4) : confirmedDigits;
+          let refDisplay = displayRef;
+          if (foundDisplay === refDisplay && refDigits.length > 4) {
+            refDisplay = refDigits;
+            foundDisplay = confirmedDigits.slice(-refDigits.length);
+          }
+          linkedVerdict = 'fail';
+          linkedReasons.push({
+            code: 'WRONG_ACCOUNT',
+            message: wrongAccountMessage(foundDisplay, refDisplay),
+            evidence: [fileEvidence(entry.file)],
+            audience: 'both',
+          });
+        }
+        continue;
+      }
       if (accountRefFoundInText(entry.text, refDigits)) {
         accountConfirmed = true;
         continue;
@@ -747,7 +794,7 @@ export function extractDocumentEvidence(
   for (const file of effectiveFiles) {
     const filePages = pagesByFile[file.attachmentId];
     pages += file.parse?.pageCount ?? filePages?.length ?? 0;
-    if (isFileUnreadable(file, filePages)) {
+    if (!file.confirmedFields && isFileUnreadable(file, filePages)) {
       continue;
     }
     const textPages = filePages ?? [];
@@ -770,7 +817,11 @@ export function extractDocumentEvidence(
   const entityExpected =
     (meta.document?.entityName ?? settings?.entityName ?? '').trim() || null;
   let entityFound: string | null = null;
-  if (entityExpected) {
+  const confirmedEntityEntry = readableFiles.find((e) => e.file.confirmedFields?.fields.entityName);
+  if (confirmedEntityEntry?.file.confirmedFields?.fields.entityName) {
+    entityFound = `${confirmedEntityEntry.file.confirmedFields.fields.entityName} (confirmed by auditor)`;
+  }
+  if (!entityFound && entityExpected) {
     const normExpected = normalizeEntityName(entityExpected);
     if (readableFiles.some((entry) => entityFoundInText(entry.text, normExpected))) {
       entityFound = entityExpected;
@@ -788,8 +839,12 @@ export function extractDocumentEvidence(
 
   const accountExpected = meta.document?.accountRef?.trim() || null;
   let accountFound: string | null = null;
+  const confirmedAccountEntry = readableFiles.find((e) => e.file.confirmedFields?.fields.accountRef);
+  if (confirmedAccountEntry?.file.confirmedFields?.fields.accountRef) {
+    accountFound = `${confirmedAccountEntry.file.confirmedFields.fields.accountRef} (confirmed by auditor)`;
+  }
   const refDigits = (accountExpected ?? '').replace(/\D/g, '');
-  if (refDigits.length > 0) {
+  if (!accountFound && refDigits.length > 0) {
     if (readableFiles.some((entry) => accountRefFoundInText(entry.text, refDigits))) {
       accountFound = accountExpected;
     }
@@ -811,7 +866,14 @@ export function extractDocumentEvidence(
       : null;
 
   const intervals: { from: string; to: string }[] = [];
+  let usedConfirmedPeriod = false;
   for (const entry of readableFiles) {
+    const cf = entry.file.confirmedFields?.fields;
+    if (cf?.periodStart && cf?.periodEnd) {
+      intervals.push({ from: cf.periodStart, to: cf.periodEnd });
+      usedConfirmedPeriod = true;
+      continue;
+    }
     const period = extractStatementPeriod(entry.text, dateOrder, refYear);
     if (period) {
       intervals.push(period);
@@ -820,7 +882,8 @@ export function extractDocumentEvidence(
   let periodFound: string | null = null;
   if (intervals.length > 0) {
     const merged = mergeIntervals(intervals);
-    periodFound = `${merged[0].from} to ${merged[merged.length - 1].to}`;
+    const range = `${merged[0].from} to ${merged[merged.length - 1].to}`;
+    periodFound = usedConfirmedPeriod ? `${range} (confirmed by auditor)` : range;
   }
 
   return {

@@ -35,34 +35,144 @@ modules:
     - key: vouch-assistant
       name: Vouch assistant
       description: Answers questions about Vouch audit requests and document checks
-      prompt: >
-        You are Vouch assistant. Answer questions about Vouch requests using your actions.
-        Always call the get-request-summary action to look up a request by its issue key.
+      prompt: |
+        Answer only from Vouch action results. Never invent request refs, file names, amounts, dates or statuses.
+        If an action returns an error, say what it said and what the user can do next.
+        Vouch decides pass and fail with rules. You never accept, send back or override a request. Tell the user to do that in the Vouch evidence panel.
+        Follow-up messages are drafts. Never say a message was sent.
+        When a file couldn't be read: call read-file-text, find the fields, call propose-fields, then tell the auditor to confirm them in the Vouch evidence panel. Proposed fields don't count until an auditor confirms them.
+        Name requests by ref and title, for example "PBC-010 Trade receivables ageing". Keep answers short.
+        Show statuses with statusLabel and dates with the display fields. Never show raw status codes or ISO dates.
+        Only connect an owner to a request when an action result lists that request under that owner. If a request has no owner, say "no owner set".
+        Vouch can't send messages. After a draft, tell the user to copy it into an email or a portal reply.
+        Write owner names as plain text, not links.
+      conversationStarters:
+        - "What's blocking fieldwork?"
+        - "Who should I chase today?"
+        - "Why was PBC-010 sent back?"
+        - "Read the unread file on this request and propose its fields"
       actions:
-        - get-request-summary
+        - get-engagement-status
+        - list-blockers
+        - explain-request
+        - draft-follow-up
+        - read-file-text
+        - propose-fields
   rovo:mcp:
     - key: vouch-mcp
       name: Vouch MCP
       tools:
-        - get-request-summary
+        - get-engagement-status
+        - list-blockers
   action:
-    - key: get-request-summary
-      name: Get request summary
-      function: get-request-summary-fn
+    - key: get-engagement-status
+      name: Get engagement status
+      function: engagement-status-fn
       actionVerb: GET
       description: >
-        Return file and page counts for a Vouch audit request that the calling user can access.
+        Return engagement-wide request counts by status, area, and owner, overdue count, first-time-right rate, and top rejection reasons.
       inputs:
-        issueKey:
-          title: Issue key
+        project:
+          title: Project
           type: string
-          required: true
-          description: Jira issue key of the Vouch request (for example, VCH-2)
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: list-blockers
+      name: List blockers
+      function: list-blockers-fn
+      actionVerb: GET
+      description: >
+        List overdue requests, requests bounced twice or more, and the oldest open requests for an engagement.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: explain-request
+      name: Explain request
+      function: explain-request-fn
+      actionVerb: GET
+      description: >
+        Explain the latest check results, reasons, uploaded files, and pending proposals for a single Vouch request.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+    - key: draft-follow-up
+      name: Draft follow-up
+      function: draft-follow-up-fn
+      actionVerb: GET
+      description: >
+        Draft a plain-text follow-up note for an owner's open audit requests, or list owners with open items if no owner is given.
+      inputs:
+        owner:
+          title: Owner
+          type: string
+          required: false
+          description: Owner name (exact or partial match). Leave empty to list owners with open items.
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: read-file-text
+      name: Read file text
+      function: read-file-text-fn
+      actionVerb: GET
+      description: >
+        Read stored text pages for an uploaded file on a Vouch request (PDF, spreadsheet CSV pages, or text), capped at 6,000 characters per call.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+        file:
+          title: File
+          type: string
+          required: false
+          description: Name of the uploaded file on the request (for example, INV-1001.pdf).
+        fromPage:
+          title: From page
+          type: integer
+          required: false
+          description: 1-based starting page number (defaults to 1).
+        toPage:
+          title: To page
+          type: integer
+          required: false
+          description: 1-based ending page number (defaults to the last page).
+    - key: propose-fields
+      name: Propose fields
+      function: propose-fields-fn
+      actionVerb: UPDATE
+      description: >
+        Propose extracted fields for an uploaded file on a Vouch request for an auditor to review and confirm in the Vouch evidence panel.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+        file:
+          title: File
+          type: string
+          required: false
+          description: Name of the uploaded file on the request (for example, INV-1001.pdf).
+        fields:
+          title: Fields
+          type: string
+          required: false
+          description: 'JSON object of proposed fields for the request kind (for example, {"docNumber":"INV-001","date":"2026-12-31","amount":"1250.00"}).'
   trigger:
     - key: vouch-upload-trigger
       function: on-upload
       events:
         - avi:jira:created:attachment
+        - avi:jira:deleted:attachment
         - avi:jira:commented:issue
       filter:
         ignoreSelf: true
@@ -78,8 +188,18 @@ modules:
     - key: check-worker
       handler: worker/handler.handler
       timeoutSeconds: 900
-    - key: get-request-summary-fn
-      handler: rovo/actions.getRequestSummary
+    - key: engagement-status-fn
+      handler: rovo/actions.getEngagementStatus
+    - key: list-blockers-fn
+      handler: rovo/actions.listBlockers
+    - key: explain-request-fn
+      handler: rovo/actions.explainRequest
+    - key: draft-follow-up-fn
+      handler: rovo/actions.draftFollowUp
+    - key: read-file-text-fn
+      handler: rovo/actions.readFileText
+    - key: propose-fields-fn
+      handler: rovo/actions.proposeFields
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx
