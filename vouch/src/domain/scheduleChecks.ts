@@ -39,9 +39,9 @@ import {
 const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,]/i;
 const ENDS_WITH_REPORT_RE = /\breport["'\s,;]*$/i;
 const RUN_META_LABEL_RE =
-  /^(?:run\s*date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated))$/i;
+  /^(?:run\s*(?:date|on|at)|report\s+date(?:\s*&\s*time)?|date\s*&\s*time|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|date\s+(?:run|printed|generated|extracted|exported))$/i;
 const RUN_DATE_LINE_RE =
-  /\b(?:run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated))\s*[:|,\-]?\s*(.*)$/i;
+  /\b(?:run\s+(?:date|on|at)|report\s+date(?:\s*&\s*time)?|date\s*&\s*time|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|date\s+(?:run|printed|generated|extracted|exported))\s*[:|,\-]?\s*(.*)$/i;
 
 const AS_AT_META_LABEL_RE =
   /^(?:as\s+at|as\s+on|as\s+of|period\s+end(?:ed|ing)?|for\s+the\s+period\s+ended|balance\s+date|cut[\s-]*off\s+date)$/i;
@@ -51,7 +51,7 @@ const AS_AT_LINE_RE =
 const REPORT_TOTAL_OR_SUBTOTAL_LINE_RE =
   /\b(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\b/i;
 const REPORT_META_LINE_RE =
-  /^\s*(?:report(?:\s+name)?|run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|as\s+at|as\s+on|as\s+of|period|currency|entity|company|page\s+\d+)\b/i;
+  /^\s*(?:report(?:\s+(?:name|date(?:\s*&\s*time)?))?|date\s*&\s*time|run\s+(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|as\s+at|as\s+on|as\s+of|period|currency|entity|company|page\s+\d+)\b/i;
 const SEPARATOR_LINE_RE = /^[\s\-=_*+|:]+$/;
 
 interface ClassifiedEntry {
@@ -714,7 +714,7 @@ export function runScheduleChecks(
         primaryReport.text,
         primaryReport.sheet
       );
-      if (reportRowCount !== null && schedSheet.dataRows !== reportRowCount) {
+      if (reportRowCount !== null && reportRowCount >= 2 && schedSheet.dataRows !== reportRowCount) {
         completeVerdict = bumpVerdict(completeVerdict, 'review');
         completeReasons.push({
           code: 'ROW_COUNT_DIFFERS',
@@ -737,35 +737,54 @@ export function runScheduleChecks(
   if (!asAt || (!primarySchedule && !primaryReport)) {
     linkedVerdict = 'review';
   } else {
-    if (matchesExpectedAsAt(primarySchedule, primaryReport, asAt, settings.dateOrder, refYear)) {
+    const reportAsAt = primaryReport
+      ? findLabeledAsAtDate(primaryReport, settings.dateOrder, refYear)
+      : null;
+    const scheduleAsAt = primarySchedule
+      ? findLabeledAsAtDate(primarySchedule, settings.dateOrder, refYear)
+      : null;
+
+    const conflictingUnambiguous =
+      reportAsAt && !reportAsAt.ambiguous && reportAsAt.iso !== asAt
+        ? reportAsAt
+        : scheduleAsAt && !scheduleAsAt.ambiguous && scheduleAsAt.iso !== asAt
+          ? scheduleAsAt
+          : null;
+
+    const conflictingAmbiguous =
+      reportAsAt && reportAsAt.ambiguous && reportAsAt.iso !== asAt
+        ? reportAsAt
+        : scheduleAsAt && scheduleAsAt.ambiguous && scheduleAsAt.iso !== asAt
+          ? scheduleAsAt
+          : null;
+
+    if (conflictingUnambiguous) {
+      linkedVerdict = 'fail';
+      linkedReasons.push({
+        code: 'WRONG_AS_AT',
+        message: wrongAsAtMessage(conflictingUnambiguous.iso, asAt),
+        evidence: [fileEvidence(conflictingUnambiguous.file)],
+        audience: 'both',
+      });
+    } else if (conflictingAmbiguous) {
+      linkedVerdict = 'review';
+      linkedReasons.push({
+        code: 'AS_AT_UNREAD',
+        message: asAtUnreadMessage(asAt),
+        evidence: [fileEvidence(conflictingAmbiguous.file)],
+        audience: 'auditor',
+      });
+    } else if (matchesExpectedAsAt(primarySchedule, primaryReport, asAt, settings.dateOrder, refYear)) {
       linkedVerdict = 'pass';
     } else {
-      const labeled =
-        (primaryReport
-          ? findLabeledAsAtDate(primaryReport, settings.dateOrder, refYear)
-          : null) ??
-        (primarySchedule
-          ? findLabeledAsAtDate(primarySchedule, settings.dateOrder, refYear)
-          : null);
-
-      if (labeled && !labeled.ambiguous && labeled.iso !== asAt) {
-        linkedVerdict = 'fail';
-        linkedReasons.push({
-          code: 'WRONG_AS_AT',
-          message: wrongAsAtMessage(labeled.iso, asAt),
-          evidence: [fileEvidence(labeled.file)],
-          audience: 'both',
-        });
-      } else {
-        linkedVerdict = 'review';
-        const evFile = primaryReport?.file ?? primarySchedule?.file;
-        linkedReasons.push({
-          code: 'AS_AT_UNREAD',
-          message: asAtUnreadMessage(asAt),
-          evidence: evFile ? [fileEvidence(evFile)] : undefined,
-          audience: 'auditor',
-        });
-      }
+      linkedVerdict = 'review';
+      const evFile = primaryReport?.file ?? primarySchedule?.file;
+      linkedReasons.push({
+        code: 'AS_AT_UNREAD',
+        message: asAtUnreadMessage(asAt),
+        evidence: evFile ? [fileEvidence(evFile)] : undefined,
+        audience: 'auditor',
+      });
     }
   }
 

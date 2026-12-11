@@ -750,4 +750,134 @@ describe('formatDisplayDate and client-facing date messages', () => {
       'Statement covers 1 Dec 2026 to 30 Dec 2026; the request asks for 1 Dec 2026 to 31 Dec 2026. Upload the statement for the full period.'
     );
   });
+
+  test("per-file as-at conflict: schedule right + report wrong -> fail WRONG_AS_AT citing report", () => {
+    const reportText = [
+      "Acme Trading Ltd — AR Ageing Report",
+      "Position as at 30 September 2026",
+      "Run date: 04 Jan 2027",
+      "Alpha Ltd 10,000.00",
+      "Beta Corp 20,000.00",
+      "Gamma Inc 24,200.00",
+      "Grand Total 54,200.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 5420000 }),
+      [makeScheduleFile(), makeReportFile({ displayName: "erp-sep-report.pdf" })],
+      { "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("fail");
+    expect(linked.reasons).toContainEqual(
+      expect.objectContaining({
+        code: "WRONG_AS_AT",
+        evidence: [expect.objectContaining({ displayName: "erp-sep-report.pdf" })],
+      })
+    );
+  });
+
+  test("per-file as-at conflict: schedule wrong + report right -> fail WRONG_AS_AT citing schedule", () => {
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 5420000 }),
+      [
+        makeScheduleFile({
+          
+          metaDates: [{ label: "As at", iso: "2026-09-30", ambiguous: false }],
+        }),
+        makeReportFile(),
+      ],
+      { "rep-1": [VALID_REPORT_TEXT] },
+      baseSettings
+    );
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("fail");
+    expect(linked.reasons).toContainEqual(
+      expect.objectContaining({
+        code: "WRONG_AS_AT",
+        evidence: [expect.objectContaining({ displayName: "ar-schedule.xlsx" })],
+      })
+    );
+  });
+
+  test("per-file as-at: report ambiguous (05/06/2026) -> review, not fail", () => {
+    const reportText = [
+      "Acme Trading Ltd — AR Ageing Report",
+      "As at: 05/06/2026",
+      "Run date: 04 Jan 2027",
+      "Alpha Ltd 10,000.00",
+      "Beta Corp 20,000.00",
+      "Gamma Inc 24,200.00",
+      "Grand Total 54,200.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 5420000 }),
+      [makeScheduleFile(), makeReportFile()],
+      { "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(out.overall).toBe("review");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("review");
+    expect(linked.reasons.some((r) => r.code === "WRONG_AS_AT")).toBe(false);
+    expect(linked.reasons.some((r) => r.code === "AS_AT_UNREAD")).toBe(true);
+  });
+
+  test.each([
+    "Report Date & Time : 06-01-2027 11:20 AM",
+    "Run on 04/01/2027 09:15",
+    "Date & Time: 06/01/2027 10:00",
+    "Run at: 04-01-2027 08:30",
+    "Generated at: 04 Jan 2027",
+    "Printed at: 04 Jan 2027",
+    "Extracted on: 04 Jan 2027",
+    "Exported on: 04 Jan 2027",
+  ])("recognizes run-date label %s without REPORT_RUN_DATE_UNREAD", (runLine) => {
+    const reportText = [
+      "Acme Trading Ltd — AR Ageing Report",
+      "As at: 31 Dec 2026",
+      runLine,
+      "Alpha Ltd 10,000.00",
+      "Beta Corp 20,000.00",
+      "Gamma Inc 24,200.00",
+      "Grand Total 54,200.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 5420000 }),
+      [makeScheduleFile(), makeReportFile()],
+      { "rep-1": [reportText] },
+      baseSettings
+    );
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.reasons.some((r) => r.code === "REPORT_RUN_DATE_UNREAD")).toBe(false);
+    expect(out.overall).toBe("pass");
+  });
+
+  test("3-row schedule plus closing-balance-only report does not fire ROW_COUNT_DIFFERS", () => {
+    const reportText = [
+      "Acme Trading Ltd — GL Control Account Report",
+      "As at 31 Dec 2026",
+      "Run on 04/01/2027 09:15",
+      "Closing balance 1,778,500.00 Cr",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 177850000 }),
+      [
+        makeScheduleFile({
+          dataRows: 3,
+          sumMinor: 177850000,
+          labelledTotalMinor: 177850000,
+        }),
+        makeReportFile(),
+      ],
+      { "rep-1": [reportText] },
+      baseSettings
+    );
+    const complete = out.results.find((r) => r.check === "complete")!;
+    expect(complete.verdict).toBe("pass");
+    expect(complete.reasons.some((r) => r.code === "ROW_COUNT_DIFFERS")).toBe(false);
+    expect(out.overall).toBe("pass");
+  });
 });

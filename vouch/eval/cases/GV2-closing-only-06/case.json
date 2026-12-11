@@ -1,0 +1,37 @@
+{
+  "id": "GV2-closing-only-06",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV2-06",
+    "ref": "PBC-GV2-06",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Three-row schedule with closing-balance-only control report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 177850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-3rows.xlsx",
+    "gl-closing-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v2"
+  ]
+}

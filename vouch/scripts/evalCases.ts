@@ -3857,6 +3857,285 @@ export async function generateAllEvalCases(
         },
       ],
     });
+
+  // =========================================================================
+  // Gap v2 cases (6 cases tagged "gap-v2": per-file as-at conflict, run-date labels, A/C Title holder, prose receipt amount, closing-only report)
+  // =========================================================================
+    // GV2-as-at-conflict-01: schedule right (31/12/2026) + report wrong (Position as at 30 September 2026) -> fail WRONG_AS_AT
+    addCase({
+      caseJson: {
+        id: 'GV2-as-at-conflict-01',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV2-01',
+          ref: 'PBC-GV2-01',
+          area: 'Receivables',
+          kind: 'schedule',
+          title: 'Schedule right as-at masked by wrong report as-at',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 5420000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['ar-schedule.xlsx', 'erp-sep-report.pdf'],
+        expected: { overall: 'fail', codes: ['WRONG_AS_AT'] },
+        defect: 'linked',
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'ar-schedule.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Trade Receivables Ageing as at 31/12/2026',
+            headers: ['Customer', 'Closing Balance'],
+            rows: [
+              ['Harbour Foods', 24200],
+              ['Meghna Textiles', 30000],
+            ],
+            grandTotalLabel: 'Grand Total',
+            grandTotalMinor: 5420000,
+          }),
+        },
+        {
+          name: 'erp-sep-report.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — AR Ageing Report', bold: true },
+            { text: 'Position as at 30 September 2026' },
+            { text: 'Run Date: 05 Jan 2027' },
+            { text: 'Harbour Foods 24,200.00' },
+            { text: 'Meghna Textiles 30,000.00' },
+            { text: 'Grand Total 54,200.00', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV2-run-date-label-02: Report Date & Time label recognized without REPORT_RUN_DATE_UNREAD -> pass
+    addCase({
+      caseJson: {
+        id: 'GV2-run-date-label-02',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV2-02',
+          ref: 'PBC-GV2-02',
+          area: 'Payables',
+          kind: 'schedule',
+          title: 'ERP report with Report Date & Time run-date label',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 8200000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['ap-schedule.xlsx', 'erp-ap-report.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'ap-schedule.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Trade Payables as at 31 Dec 2026',
+            headers: ['Vendor', 'Total Outstanding'],
+            rows: [
+              ['Delta Packaging', 50000],
+              ['Orion Freight', 32000],
+            ],
+            grandTotalLabel: 'Total',
+            grandTotalMinor: 8200000,
+          }),
+        },
+        {
+          name: 'erp-ap-report.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — Payables Report', bold: true },
+            { text: 'As at: 31 Dec 2026' },
+            { text: 'Report Date & Time : 06-01-2027 11:20 AM' },
+            { text: 'Delta Packaging 50,000.00' },
+            { text: 'Orion Freight 32,000.00' },
+            { text: 'Total: 82,000.00', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // GV2-holder-wrong-03: Bank statement with A/C Title: Apex Trading Limited vs Acme Trading Ltd -> fail WRONG_ENTITY
+    addCase({
+      caseJson: {
+        id: 'GV2-holder-wrong-03',
+        kind: 'document',
+        meta: {
+          issueKey: 'VCH-GV2-03',
+          ref: 'PBC-GV2-03',
+          area: 'Cash',
+          kind: 'document',
+          title: 'Bank statement with wrong entity under A/C Title',
+          sampleLines: [],
+          status: 'submitted',
+          document: {
+            entityName: 'Acme Trading Ltd',
+            accountRef: '4471',
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['bank-stmt-wrong-holder.pdf'],
+        expected: { overall: 'fail', codes: ['WRONG_ENTITY'] },
+        defect: 'linked',
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'bank-stmt-wrong-holder.pdf',
+          data: await makeLinesPdf([
+            { text: 'Harbour Commercial Bank', bold: true },
+            { text: 'Bank Statement', bold: true },
+            { text: 'A/C Title: Apex Trading Limited' },
+            { text: 'Account Number: 100234471' },
+            { text: 'Statement Period: 01 Dec 2026 to 31 Dec 2026' },
+            { text: 'Opening Balance: 150,000.00' },
+            { text: 'Closing Balance: 210,000.00' },
+            { text: 'Page 1 of 1' },
+          ]),
+        },
+      ],
+    });
+
+    // GV2-holder-right-04: Bank statement with A/C Title: Acme Trading Limited vs Acme Trading Ltd -> pass
+    addCase({
+      caseJson: {
+        id: 'GV2-holder-right-04',
+        kind: 'document',
+        meta: {
+          issueKey: 'VCH-GV2-04',
+          ref: 'PBC-GV2-04',
+          area: 'Cash',
+          kind: 'document',
+          title: 'Bank statement with matching entity under A/C Title',
+          sampleLines: [],
+          status: 'submitted',
+          document: {
+            entityName: 'Acme Trading Ltd',
+            accountRef: '4471',
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['bank-stmt-acme.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'bank-stmt-acme.pdf',
+          data: await makeLinesPdf([
+            { text: 'Harbour Commercial Bank', bold: true },
+            { text: 'Bank Statement', bold: true },
+            { text: 'A/C Title: Acme Trading Limited' },
+            { text: 'Account Number: 100234471' },
+            { text: 'Statement Period: 01 Dec 2026 to 31 Dec 2026' },
+            { text: 'Opening Balance: 150,000.00' },
+            { text: 'Closing Balance: 210,000.00' },
+            { text: 'Page 1 of 1' },
+          ]),
+        },
+      ],
+    });
+
+    // GV2-receipt-mismatch-05: Money receipt prose amount ("the sum of Taka 15,000.00") vs ledger 51,000.00 -> fail AMOUNT_MISMATCH
+    addCase({
+      caseJson: {
+        id: 'GV2-receipt-mismatch-05',
+        kind: 'sample',
+        meta: {
+          issueKey: 'VCH-GV2-05',
+          ref: 'PBC-GV2-05',
+          area: 'Payables',
+          kind: 'sample',
+          title: 'Money receipt with prose Taka amount mismatching ledger',
+          sampleLines: [
+            {
+              id: 'MR-01',
+              docNumber: 'MR-2026-501',
+              date: '2026-08-10',
+              amountMinor: 5100000,
+              counterparty: 'Riverview Logistics',
+            },
+          ],
+          status: 'submitted',
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['MR-2026-501.pdf'],
+        expected: { overall: 'fail', codes: ['AMOUNT_MISMATCH'] },
+        defect: 'linked',
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'MR-2026-501.pdf',
+          data: await makeLinesPdf([
+            { text: 'Riverview Logistics Ltd', bold: true },
+            { text: 'MONEY RECEIPT', bold: true },
+            { text: 'Receipt No: MR-2026-501' },
+            { text: 'Date: 10/08/2026' },
+            { text: 'Received with thanks from Acme Trading Ltd the sum of Taka 15,000.00 only.' },
+          ]),
+        },
+      ],
+    });
+
+    // GV2-closing-only-06: 3-row schedule + closing-balance-only report -> pass (no ROW_COUNT_DIFFERS)
+    addCase({
+      caseJson: {
+        id: 'GV2-closing-only-06',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-GV2-06',
+          ref: 'PBC-GV2-06',
+          area: 'Payables',
+          kind: 'schedule',
+          title: 'Three-row schedule with closing-balance-only control report',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 177850000 },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: 'BDT' },
+        files: ['ap-3rows.xlsx', 'gl-closing-report.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['gap-v2'],
+      },
+      blobs: [
+        {
+          name: 'ap-3rows.xlsx',
+          data: buildScheduleXlsx({
+            title: 'AP Control Schedule as at 31 Dec 2026',
+            headers: ['Vendor', 'Closing Balance BDT'],
+            rows: [
+              ['Delta Raw Materials', 700000],
+              ['Metro Freight', 600000],
+              ['Apex Packaging', 478500],
+            ],
+            grandTotalLabel: 'Grand Total',
+            grandTotalMinor: 177850000,
+          }),
+        },
+        {
+          name: 'gl-closing-report.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd — GL Control Account Report', bold: true },
+            { text: 'As at 31 Dec 2026' },
+            { text: 'Run on 04/01/2027 09:15' },
+            { text: 'Closing balance 1,778,500.00 Cr', bold: true },
+          ]),
+        },
+      ],
+    });
   }
 
   // Write all cases deterministically

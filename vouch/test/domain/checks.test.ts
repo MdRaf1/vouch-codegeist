@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { RULE_VERSION, runSampleChecks } from '../../src/domain/checks';
+import { RULE_VERSION, runChecks, runSampleChecks } from '../../src/domain/checks';
+import { extractDocs } from '../../src/domain/extract';
 import { formatAmountMinor, notFoundYetMessage } from '../../src/domain/messages';
 import type { ExtractedDoc, FileRecord, RequestMeta, SampleLine, Settings } from '../../src/domain/types';
 
@@ -671,5 +672,59 @@ describe('runSampleChecks', () => {
   test("notFoundYetMessage uses singular for 1 file and plural for multiple files", () => {
     expect(notFoundYetMessage(1)).toBe("Not found yet: 1 file couldn't be read.");
     expect(notFoundYetMessage(2)).toBe("Not found yet: 2 files couldn't be read.");
+  });
+
+  test("money receipt prose amount (the sum of Taka 15,000.00): 51,000.00 ledger -> AMOUNT_MISMATCH; 15,000.00 -> pass", () => {
+    const receiptText = [
+      "MONEY RECEIPT",
+      "Receipt No: MR-2026-501",
+      "Date: 10/08/2026",
+      "Received with thanks from Acme Trading Ltd the sum of Taka 15,000.00 only.",
+    ].join("\n");
+    const docs = extractDocs([receiptText], [], "DMY");
+    const file: FileRecord = {
+      attachmentId: "att-mr-1",
+      issueKey: "AUD-MR",
+      displayName: "MR-2026-501.pdf",
+      sha256: "sha-mr-1",
+      mime: "application/pdf",
+      size: 1024,
+      state: "active",
+      uploadedAt: "2026-08-12T00:00:00Z",
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs,
+        parsedAt: "2026-08-12T00:00:00Z",
+      },
+    };
+
+    const mismatchMeta: RequestMeta = {
+      issueKey: "AUD-MR",
+      ref: "PBC-MR-1",
+      area: "Payables",
+      kind: "sample",
+      title: "Money receipts",
+      sampleLines: [
+        {
+          id: "MR-01",
+          docNumber: "MR-2026-501",
+          date: "2026-08-10",
+          amountMinor: 5100000,
+        },
+      ],
+      status: "submitted",
+    };
+    const mismatchOut = runChecks(mismatchMeta, [file], { "att-mr-1": [receiptText] }, baseSettings);
+    expect(mismatchOut.overall).toBe("fail");
+    const linked = mismatchOut.results.find((r) => r.check === "linked")!;
+    expect(linked.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(true);
+
+    const matchMeta: RequestMeta = {
+      ...mismatchMeta,
+      sampleLines: [{ ...mismatchMeta.sampleLines[0], amountMinor: 1500000 }],
+    };
+    const matchOut = runChecks(matchMeta, [file], { "att-mr-1": [receiptText] }, baseSettings);
+    expect(matchOut.overall).toBe("pass");
   });
 });
