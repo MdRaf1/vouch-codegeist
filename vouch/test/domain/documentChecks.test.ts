@@ -379,4 +379,85 @@ describe('runDocumentChecks', () => {
     expect(out.warnings).toHaveLength(1);
     expect(out.warnings[0].code).toBe('DUPLICATE_FILE');
   });
+  test("monthly Oct-Dec with an unparsed period on Nov downgrades to review instead of hard-failing", () => {
+    const meta = makeMeta({
+      periodStart: "2026-10-01",
+      periodEnd: "2026-12-31",
+      monthly: true,
+    });
+    const oct = makeFile("att-oct", "oct-2026.pdf");
+    const nov = makeFile("att-nov", "nov-2026.pdf");
+    const dec = makeFile("att-dec", "dec-2026.pdf");
+    const pagesByFile = {
+      "att-oct": ["ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Oct-2026 to 31-Oct-2026"],
+      "att-nov": ["ACME TRADING LIMITED\nA/C ****4471\nOpening balance: 1,000.00\nClosing balance: 2,500.00"],
+      "att-dec": ["ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026"],
+    };
+
+    const out = runDocumentChecks(meta, [oct, nov, dec], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === "complete")!;
+
+    expect(complete.verdict).toBe("review");
+    expect(out.overall).toBe("review");
+    expect(complete.reasons.some((r) => r.code === "PERIOD_UNREAD" && r.audience === "auditor")).toBe(true);
+  });
+
+  test("non-monthly multi-file upload with an unparsed period downgrades PERIOD_SHORT to review", () => {
+    const meta = makeMeta();
+    const part1 = makeFile("att-1", "dec-part1.pdf");
+    const part2 = makeFile("att-2", "dec-part2.pdf");
+    const pagesByFile = {
+      "att-1": ["ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 15-Dec-2026"],
+      "att-2": ["ACME TRADING LIMITED\nA/C ****4471\nTransactions continued\nClosing balance: 4,000.00"],
+    };
+
+    const out = runDocumentChecks(meta, [part1, part2], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === "complete")!;
+
+    expect(complete.verdict).toBe("review");
+    expect(out.overall).toBe("review");
+    expect(complete.reasons.some((r) => r.code === "PERIOD_UNREAD" && r.audience === "auditor")).toBe(true);
+  });
+
+  test("repeated Page n of m in both header and footer of each page does not trigger PAGES_MISSING", () => {
+    const meta = makeMeta();
+    const file = makeFile("att-1", "dec-2026.pdf", {
+      parse: { pageCount: 3, scannedPages: [], docs: [], parsedAt: "2027-01-05T00:00:00Z" },
+    });
+    const pagesByFile = {
+      "att-1": [
+        "Page 1 of 3\nACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 31-Dec-2026\nPage 1 of 3",
+        "Page 2 of 3\nTransactions\nPage 2 of 3",
+        "Page 3 of 3\nClosing balance: 10,000.00\nPage 3 of 3",
+      ],
+    };
+
+    const out = runDocumentChecks(meta, [file], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === "complete")!;
+
+    expect(complete.verdict).toBe("pass");
+    expect(complete.reasons).toEqual([]);
+    expect(out.overall).toBe("pass");
+  });
+
+  test("non-contiguous intervals fail with non-contradictory PERIOD_SHORT dates", () => {
+    const meta = makeMeta();
+    const early = makeFile("att-1", "dec-early.pdf");
+    const late = makeFile("att-2", "dec-late.pdf");
+    const pagesByFile = {
+      "att-1": ["ACME TRADING LIMITED\nA/C ****4471\nStatement period: 01-Dec-2026 to 10-Dec-2026"],
+      "att-2": ["ACME TRADING LIMITED\nA/C ****4471\nStatement period: 20-Dec-2026 to 31-Dec-2026"],
+    };
+
+    const out = runDocumentChecks(meta, [early, late], pagesByFile, baseSettings);
+    const complete = out.results.find((r) => r.check === "complete")!;
+
+    expect(complete.verdict).toBe("fail");
+    const reason = complete.reasons.find((r) => r.code === "PERIOD_SHORT")!;
+    expect(reason).toBeDefined();
+    expect(reason.message).toBe(
+      "Statement covers 2026-12-20 to 2026-12-31; the request asks for 2026-12-01 to 2026-12-31. Upload the statement for the full period."
+    );
+  });
+
 });

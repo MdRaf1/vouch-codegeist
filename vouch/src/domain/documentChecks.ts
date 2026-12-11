@@ -331,12 +331,17 @@ function findMissingPages(pages: string[]): { missing: number[]; total: number }
   const markers: { n: number; m: number }[] = [];
   for (const pageText of pages) {
     PAGE_OF_MARKER_RE.lastIndex = 0;
+    const seenOnPage = new Set<string>();
     let match: RegExpExecArray | null;
     while ((match = PAGE_OF_MARKER_RE.exec(pageText)) !== null) {
       const n = Number(match[1]);
       const m = Number(match[2]);
       if (Number.isFinite(n) && Number.isFinite(m) && m >= 2 && n >= 1 && n <= m) {
-        markers.push({ n, m });
+        const key = `${n}/${m}`;
+        if (!seenOnPage.has(key)) {
+          seenOnPage.add(key);
+          markers.push({ n, m });
+        }
       }
     }
   }
@@ -398,6 +403,22 @@ function intervalsCoverRange(
 ): boolean {
   const merged = mergeIntervals(intervals);
   return merged.some((iv) => iv.from <= start && iv.to >= end);
+}
+
+function pickRepresentativeInterval(
+  intervals: { from: string; to: string }[]
+): { from: string; to: string } {
+  const merged = mergeIntervals(intervals);
+  let best = merged[0];
+  let bestSpan = Date.parse(best.to) - Date.parse(best.from);
+  for (let i = 1; i < merged.length; i += 1) {
+    const span = Date.parse(merged[i].to) - Date.parse(merged[i].from);
+    if (span > bestSpan) {
+      best = merged[i];
+      bestSpan = span;
+    }
+  }
+  return best;
 }
 
 function enumerateMonths(periodStart: string, periodEnd: string): ExpectedMonth[] {
@@ -518,16 +539,20 @@ export function runDocumentChecks(
 
   // 1b. Statement period & monthly coverage
   const parsedPeriods: ParsedPeriod[] = [];
+  const unparsedPeriodFiles: FileRecord[] = [];
   for (const entry of readableFiles) {
     const period = extractStatementPeriod(entry.text, settings.dateOrder, refYear);
     if (period) {
       parsedPeriods.push({ file: entry.file, from: period.from, to: period.to });
+    } else {
+      unparsedPeriodFiles.push(entry.file);
     }
   }
 
   const { periodStart, periodEnd, monthly } = docSpec;
   const expectedMonths = enumerateMonths(periodStart, periodEnd);
-  const periodFailureVerdict: Verdict = unreadableFileCount > 0 ? 'review' : 'fail';
+  const periodFailureVerdict: Verdict =
+    unreadableFileCount > 0 || unparsedPeriodFiles.length > 0 ? 'review' : 'fail';
 
   if (parsedPeriods.length === 0) {
     completeVerdict = bumpVerdict(completeVerdict, 'review');
@@ -539,6 +564,7 @@ export function runDocumentChecks(
     });
   } else if (monthly && expectedMonths.length > 1) {
     const missingMonths: string[] = [];
+    let hadPeriodGap = false;
     for (const m of expectedMonths) {
       const reqStart = periodStart > m.monthStart ? periodStart : m.monthStart;
       const reqEnd = periodEnd < m.monthEnd ? periodEnd : m.monthEnd;
@@ -549,12 +575,12 @@ export function runDocumentChecks(
       if (overlapping.length === 0) {
         missingMonths.push(m.label);
       } else if (!intervalsCoverRange(overlapping, reqStart, reqEnd)) {
-        const minFrom = overlapping.reduce((acc, p) => (p.from < acc ? p.from : acc), overlapping[0].from);
-        const maxTo = overlapping.reduce((acc, p) => (p.to > acc ? p.to : acc), overlapping[0].to);
+        hadPeriodGap = true;
+        const rep = pickRepresentativeInterval(overlapping);
         completeVerdict = bumpVerdict(completeVerdict, periodFailureVerdict);
         completeReasons.push({
           code: 'PERIOD_SHORT',
-          message: periodShortMessage(minFrom, maxTo, reqStart, reqEnd),
+          message: periodShortMessage(rep.from, rep.to, reqStart, reqEnd),
           evidence: overlapping.map((p) => fileEvidence(p.file)),
           audience: 'both',
         });
@@ -562,6 +588,7 @@ export function runDocumentChecks(
     }
 
     if (missingMonths.length > 0) {
+      hadPeriodGap = true;
       completeVerdict = bumpVerdict(completeVerdict, periodFailureVerdict);
       completeReasons.push({
         code: 'MONTHS_MISSING',
@@ -569,23 +596,33 @@ export function runDocumentChecks(
         audience: 'both',
       });
     }
+
+    if (hadPeriodGap && unparsedPeriodFiles.length > 0) {
+      completeReasons.push({
+        code: 'PERIOD_UNREAD',
+        message: periodUnreadMessage(periodStart, periodEnd),
+        evidence: unparsedPeriodFiles.map((f) => fileEvidence(f)),
+        audience: 'auditor',
+      });
+    }
   } else {
     if (!intervalsCoverRange(parsedPeriods, periodStart, periodEnd)) {
-      const minFrom = parsedPeriods.reduce(
-        (acc, p) => (p.from < acc ? p.from : acc),
-        parsedPeriods[0].from
-      );
-      const maxTo = parsedPeriods.reduce(
-        (acc, p) => (p.to > acc ? p.to : acc),
-        parsedPeriods[0].to
-      );
+      const rep = pickRepresentativeInterval(parsedPeriods);
       completeVerdict = bumpVerdict(completeVerdict, periodFailureVerdict);
       completeReasons.push({
         code: 'PERIOD_SHORT',
-        message: periodShortMessage(minFrom, maxTo, periodStart, periodEnd),
+        message: periodShortMessage(rep.from, rep.to, periodStart, periodEnd),
         evidence: parsedPeriods.map((p) => fileEvidence(p.file)),
         audience: 'both',
       });
+      if (unparsedPeriodFiles.length > 0) {
+        completeReasons.push({
+          code: 'PERIOD_UNREAD',
+          message: periodUnreadMessage(periodStart, periodEnd),
+          evidence: unparsedPeriodFiles.map((f) => fileEvidence(f)),
+          audience: 'auditor',
+        });
+      }
     }
   }
 
