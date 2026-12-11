@@ -1,0 +1,54 @@
+{
+  "id": "SD-missing-07",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-07",
+    "ref": "PBC-SD-missing-07",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Credit note missing from 3-line sample",
+    "sampleLines": [
+      {
+        "id": "DM7-1",
+        "docNumber": "INV-2026-611",
+        "date": "2026-11-14",
+        "amountMinor": 1500000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "DM7-2",
+        "docNumber": "CN-2026-612",
+        "date": "2026-11-25",
+        "amountMinor": -125000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "DM7-3",
+        "docNumber": "INV-2026-613",
+        "date": "2026-12-03",
+        "amountMinor": 2530000,
+        "counterparty": "Bluewater Foods Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM7-1.pdf",
+    "DM7-3.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

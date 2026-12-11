@@ -32,3 +32,7 @@ export function runKey(issueKey: string, seq: number): string {
 export function latestRunKey(issueKey: string): string {
   return `run:${issueKey}:latest`;
 }
+
+export function runsIndexKey(issueKey: string): string {
+  return `runs:${issueKey}`;
+}

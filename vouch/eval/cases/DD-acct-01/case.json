@@ -1,0 +1,37 @@
+{
+  "id": "DD-acct-01",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-A1",
+    "ref": "PBC-DD-A1",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement for wrong account 9912 instead of 4471",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-wrong-acct.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ACCOUNT"
+    ]
+  },
+  "defect": "linked"
+}

@@ -11,9 +11,11 @@ import {
   pageKey,
   requestKey,
   runKey,
+  runsIndexKey,
 } from './keys';
 
 export const MAX_PAGE_BYTES = 200 * 1024;
+export const MAX_RUNS_HISTORY = 10;
 
 export interface KvsLike {
   get<T>(key: string): Promise<T | undefined>;
@@ -40,6 +42,7 @@ export interface VouchRepo {
   savePagesByHash(sha256: string, pages: string[]): Promise<void>;
   loadPagesByHash(sha256: string): Promise<string[] | null>;
   getLatestRun(issueKey: string): Promise<CheckRun | null>;
+  listRuns(issueKey: string, limit?: number): Promise<CheckRun[]>;
   saveRun(run: CheckRun): Promise<'saved' | 'stale'>;
 }
 
@@ -142,6 +145,28 @@ export function createRepo(client: KvsLike): VouchRepo {
       return value ?? null;
     },
 
+    async listRuns(issueKey: string, limit = MAX_RUNS_HISTORY): Promise<CheckRun[]> {
+      if (limit <= 0) return [];
+      const seqs = await client.get<number[]>(runsIndexKey(issueKey));
+      if (Array.isArray(seqs) && seqs.length > 0) {
+        const uniqueSorted = Array.from(
+          new Set(seqs.filter((s): s is number => typeof s === 'number' && Number.isFinite(s)))
+        )
+          .sort((a, b) => b - a)
+          .slice(0, limit);
+        const runs: CheckRun[] = [];
+        for (const seq of uniqueSorted) {
+          const run = await client.get<CheckRun>(runKey(issueKey, seq));
+          if (run) {
+            runs.push(run);
+          }
+        }
+        return runs;
+      }
+      const latest = await client.get<CheckRun>(latestRunKey(issueKey));
+      return latest ? [latest] : [];
+    },
+
     async saveRun(run: CheckRun): Promise<'saved' | 'stale'> {
       const latest = await client.get<CheckRun>(latestRunKey(run.issueKey));
       if (latest && run.seq < latest.seq) {
@@ -149,6 +174,16 @@ export function createRepo(client: KvsLike): VouchRepo {
       }
       await client.set(runKey(run.issueKey, run.seq), run);
       await client.set(latestRunKey(run.issueKey), run);
+      const existingSeqs = (await client.get<number[]>(runsIndexKey(run.issueKey))) ?? [];
+      const nextSeqs = Array.from(
+        new Set([
+          ...existingSeqs.filter((s): s is number => typeof s === 'number' && Number.isFinite(s)),
+          run.seq,
+        ])
+      )
+        .sort((a, b) => b - a)
+        .slice(0, MAX_RUNS_HISTORY);
+      await client.set(runsIndexKey(run.issueKey), nextSeqs);
       return 'saved';
     },
   };
@@ -168,4 +203,5 @@ export const loadPages = defaultRepo.loadPages;
 export const savePagesByHash = defaultRepo.savePagesByHash;
 export const loadPagesByHash = defaultRepo.loadPagesByHash;
 export const getLatestRun = defaultRepo.getLatestRun;
+export const listRuns = defaultRepo.listRuns;
 export const saveRun = defaultRepo.saveRun;

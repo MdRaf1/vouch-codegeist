@@ -109,8 +109,8 @@ describe('formatAmountMinor', () => {
 });
 
 describe('runSampleChecks', () => {
-  test('exports RULE_VERSION as sample-1', () => {
-    expect(RULE_VERSION).toBe('sample-1');
+  test('exports RULE_VERSION as v2', () => {
+    expect(RULE_VERSION).toBe('v2');
   });
 
   test('all 10 lines matched -> overall pass', () => {

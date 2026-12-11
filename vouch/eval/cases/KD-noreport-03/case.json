@@ -1,0 +1,35 @@
+{
+  "id": "KD-noreport-03",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-NR3",
+    "ref": "PBC-KD-NR3",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments CSV schedule uploaded without system report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 15000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "prepayments.csv"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source"
+}

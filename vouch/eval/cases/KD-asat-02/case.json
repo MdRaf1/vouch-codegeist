@@ -1,0 +1,36 @@
+{
+  "id": "KD-asat-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-asat-02",
+    "ref": "PBC-KD-asat-02",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "AP schedule & CSV report dated 2026-09-30 instead of 2026-12-31",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 50000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "schedule.xlsx",
+    "report.csv"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked"
+}

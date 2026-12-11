@@ -1,0 +1,45 @@
+{
+  "id": "SC-07",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-07",
+    "ref": "PBC-SC-07",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sample within rounding tolerance",
+    "sampleLines": [
+      {
+        "id": "E07-1",
+        "docNumber": "INV-2026-451",
+        "date": "2026-05-16",
+        "amountMinor": 2185000,
+        "counterparty": "Global Utilities Group"
+      },
+      {
+        "id": "E07-2",
+        "docNumber": "INV-2026-452",
+        "date": "2026-06-19",
+        "amountMinor": 483000,
+        "counterparty": "Rapid Maintenance Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E07-1.pdf",
+    "E07-2.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

@@ -1,0 +1,39 @@
+{
+  "id": "SR-reg-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-SR-R2",
+    "ref": "PBC-011",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Schedule with unrelated readable PDF abstains to review",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 5420000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-ageing-schedule.xlsx",
+    "cover-note.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "REPORT_UNCONFIRMED"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "regression"
+  ]
+}

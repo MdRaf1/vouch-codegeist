@@ -1,0 +1,35 @@
+{
+  "id": "KC-09",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-09",
+    "ref": "PBC-KC-09",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Schedule request with only scanned PDF (abstention)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 30000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inventory-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "NOT_FOUND_YET"
+    ]
+  },
+  "defect": null
+}

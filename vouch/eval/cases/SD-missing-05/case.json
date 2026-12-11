@@ -1,0 +1,46 @@
+{
+  "id": "SD-missing-05",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-05",
+    "ref": "PBC-SD-missing-05",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Only delivery note uploaded — all lines missing",
+    "sampleLines": [
+      {
+        "id": "DM5-1",
+        "docNumber": "INV-2026-591",
+        "date": "2026-11-15",
+        "amountMinor": 1932000,
+        "counterparty": "Redwood Supply Co"
+      },
+      {
+        "id": "DM5-2",
+        "docNumber": "INV-2026-592",
+        "date": "2026-11-26",
+        "amountMinor": 874000,
+        "counterparty": "Crown Cold Storage"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "delivery-note.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

@@ -1,5 +1,6 @@
 import api, { route } from '@forge/api';
 import { DEMO_ENGAGEMENT } from '../demo/demoData';
+import { formatDisplayDate } from '../domain/messages';
 import type { DateOrder, RequestMeta, Settings, VouchStatus } from '../domain/types';
 import {
   getSettings,
@@ -380,9 +381,16 @@ export async function loadDemoEngagementWithDeps(
 
     for (const demoReq of toCreate) {
       const summary = `${demoReq.ref} — ${demoReq.title}`;
+      const periodLabel = `${formatDisplayDate(periodStart)} to ${formatDisplayDate(periodEnd)}`;
       const description =
-        `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodStart} to ${periodEnd}). ` +
-        `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`;
+        demoReq.kind === 'sample'
+          ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+            `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`
+          : demoReq.kind === 'schedule'
+            ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+              `Please attach the schedule and system report as at ${formatDisplayDate(demoReq.schedule?.asAt ?? periodEnd)}.`
+            : `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+              `Please attach the supporting statement covering ${formatDisplayDate(demoReq.document?.periodStart ?? periodStart)} to ${formatDisplayDate(demoReq.document?.periodEnd ?? periodEnd)}.`;
 
       const createdReq = await postServiceDeskRequest(
         serviceDeskId,
@@ -401,6 +409,8 @@ export async function loadDemoEngagementWithDeps(
         kind: demoReq.kind,
         title: demoReq.title,
         sampleLines: demoReq.sampleLines,
+        ...(demoReq.schedule ? { schedule: demoReq.schedule } : {}),
+        ...(demoReq.document ? { document: demoReq.document } : {}),
         status: 'requested',
       };
       await deps.repo.saveRequest(meta);

@@ -1,0 +1,37 @@
+{
+  "id": "DD-pages-02",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-P2",
+    "ref": "PBC-DD-P2",
+    "area": "Cash",
+    "kind": "document",
+    "title": "4-page bank statement missing page 3",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8820",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-missing-p3.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PAGES_MISSING"
+    ]
+  },
+  "defect": "complete"
+}

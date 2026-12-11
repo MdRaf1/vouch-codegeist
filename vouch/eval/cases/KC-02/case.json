@@ -1,0 +1,34 @@
+{
+  "id": "KC-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-02",
+    "ref": "PBC-KC-02",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Clean AP ageing XLSX + CSV report matching TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 84210000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-ageing.xlsx",
+    "ap-ageing-report.csv"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

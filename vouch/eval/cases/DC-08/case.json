@@ -1,0 +1,37 @@
+{
+  "id": "DC-08",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-08",
+    "ref": "PBC-DC-08",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Scanned bank statement (abstention)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "NOT_FOUND_YET"
+    ]
+  },
+  "defect": null
+}

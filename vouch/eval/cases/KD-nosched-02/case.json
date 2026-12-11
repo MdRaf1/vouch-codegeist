@@ -1,0 +1,35 @@
+{
+  "id": "KD-nosched-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-NS2",
+    "ref": "PBC-KD-NS2",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "CSV system report uploaded without schedule",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 84210000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-system-report.csv"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_SCHEDULE"
+    ]
+  },
+  "defect": "source"
+}

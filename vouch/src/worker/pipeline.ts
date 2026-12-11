@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { RULE_VERSION, runSampleChecks } from '../domain/checks';
+import { RULE_VERSION, runChecks } from '../domain/checks';
 import { extractDocs } from '../domain/extract';
 import { stripJiraDuplicateSuffix } from '../domain/parse';
+import { chunkTextPages, parseSpreadsheetBuffer } from '../domain/sheet';
 import type {
   CheckRun,
   FileRecord,
@@ -11,7 +12,6 @@ import type {
   Trigger,
   VouchStatus,
 } from '../domain/types';
-import { vouchDocs, type DocEvidence } from '../domain/vouch';
 import type { JiraAttachment } from '../lib/jsm';
 import { extractPdfPages as defaultExtractPdfPages, looksScanned } from '../lib/pdf';
 import type { VouchRepo } from '../store/repo';
@@ -67,11 +67,30 @@ function sha256Hex(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
-function isPdfAttachment(filename: string, mimeType: string): boolean {
-  return (
-    mimeType.toLowerCase() === 'application/pdf' ||
-    filename.toLowerCase().endsWith('.pdf')
-  );
+type AttachmentFormat = 'pdf' | 'spreadsheet' | 'txt' | 'unsupported';
+
+function detectAttachmentFormat(filename: string, mimeType: string): AttachmentFormat {
+  const lowerName = filename.toLowerCase();
+  const lowerMime = mimeType.toLowerCase();
+  if (lowerMime === 'application/pdf' || lowerName.endsWith('.pdf')) {
+    return 'pdf';
+  }
+  if (
+    lowerName.endsWith('.xlsx') ||
+    lowerName.endsWith('.xls') ||
+    lowerName.endsWith('.ods') ||
+    lowerName.endsWith('.csv') ||
+    lowerMime === 'text/csv' ||
+    lowerMime === 'application/csv' ||
+    lowerMime.includes('spreadsheet') ||
+    lowerMime.includes('excel')
+  ) {
+    return 'spreadsheet';
+  }
+  if (lowerName.endsWith('.txt') || lowerMime === 'text/plain') {
+    return 'txt';
+  }
+  return 'unsupported';
 }
 
 export function fingerprint(run: CheckRun): string {
@@ -122,23 +141,6 @@ function activeFilesSignature(
     .map((f) => `${f.attachmentId}:${f.sha256}`)
     .sort()
     .join('|');
-}
-
-function hashesDifferFromSnapshot(
-  activeFiles: FileRecord[],
-  snapshotHashes: Record<string, string>
-): boolean {
-  const currentKeys = activeFiles.map((f) => f.attachmentId);
-  const snapKeys = Object.keys(snapshotHashes);
-  if (currentKeys.length !== snapKeys.length) {
-    return true;
-  }
-  for (const file of activeFiles) {
-    if (snapshotHashes[file.attachmentId] !== file.sha256) {
-      return true;
-    }
-  }
-  return false;
 }
 
 async function trySetStatus(
@@ -233,59 +235,93 @@ export async function processJob(
           },
         };
         dirty = true;
-      } else if (!isPdfAttachment(att.filename, att.mimeType)) {
-        record = {
-          ...record,
-          parse: {
-            pageCount: 0,
-            scannedPages: [],
-            docs: [],
-            error: 'unsupported type',
-            parsedAt: now(),
-          },
-        };
-        dirty = true;
       } else {
-        const bytes = await deps.downloadAttachment(att.id);
-        const hash = sha256Hex(bytes);
-        const cachedParse = parseCacheByHash.get(hash);
-
-        if (cachedParse) {
+        const format = detectAttachmentFormat(att.filename, att.mimeType);
+        if (format === 'unsupported') {
           record = {
             ...record,
-            sha256: hash,
             parse: {
-              ...cachedParse,
+              pageCount: 0,
+              scannedPages: [],
+              docs: [],
+              error: 'unsupported type',
               parsedAt: now(),
             },
           };
           dirty = true;
         } else {
-          try {
-            const pages = await extractPages(bytes);
-            const scannedPages: number[] = [];
-            for (let i = 0; i < pages.length; i += 1) {
-              if (looksScanned(pages[i])) {
-                scannedPages.push(i + 1);
-              }
-            }
-            const docs = extractDocs(pages, scannedPages, settings.dateOrder);
-            await deps.repo.savePages(att.id, pages);
-            await deps.repo.savePagesByHash(hash, pages);
-            inMemoryPagesByHash.set(hash, pages);
-            const parsed: NonNullable<FileRecord['parse']> = {
-              pageCount: pages.length,
-              scannedPages,
-              docs,
-              parsedAt: now(),
-            };
-            parseCacheByHash.set(hash, parsed);
+          const bytes = await deps.downloadAttachment(att.id);
+          const hash = sha256Hex(bytes);
+          const cachedParse = parseCacheByHash.get(hash);
+
+          if (cachedParse) {
             record = {
               ...record,
               sha256: hash,
-              parse: parsed,
+              parse: {
+                ...cachedParse,
+                parsedAt: now(),
+              },
             };
-          } catch (err) {
+            dirty = true;
+          } else {
+            try {
+              let parsed: NonNullable<FileRecord['parse']>;
+              if (format === 'pdf') {
+                const pages = await extractPages(bytes);
+                const scannedPages: number[] = [];
+                for (let i = 0; i < pages.length; i += 1) {
+                  if (looksScanned(pages[i])) {
+                    scannedPages.push(i + 1);
+                  }
+                }
+                const docs = extractDocs(pages, scannedPages, settings.dateOrder);
+                await deps.repo.savePages(att.id, pages);
+                await deps.repo.savePagesByHash(hash, pages);
+                inMemoryPagesByHash.set(hash, pages);
+                parsed = {
+                  pageCount: pages.length,
+                  scannedPages,
+                  docs,
+                  parsedAt: now(),
+                };
+              } else if (format === 'spreadsheet') {
+                const { sheets, textPages } = parseSpreadsheetBuffer(
+                  bytes,
+                  att.filename || att.mimeType,
+                  settings.dateOrder
+                );
+                await deps.repo.savePages(att.id, textPages);
+                await deps.repo.savePagesByHash(hash, textPages);
+                inMemoryPagesByHash.set(hash, textPages);
+                parsed = {
+                  pageCount: textPages.length,
+                  scannedPages: [],
+                  docs: [],
+                  sheets,
+                  parsedAt: now(),
+                };
+              } else {
+                const rawText = new TextDecoder('utf-8').decode(bytes);
+                const textPages = chunkTextPages(rawText);
+                const docs = extractDocs(textPages, [], settings.dateOrder);
+                await deps.repo.savePages(att.id, textPages);
+                await deps.repo.savePagesByHash(hash, textPages);
+                inMemoryPagesByHash.set(hash, textPages);
+                parsed = {
+                  pageCount: textPages.length,
+                  scannedPages: [],
+                  docs,
+                  parsedAt: now(),
+                };
+              }
+              parseCacheByHash.set(hash, parsed);
+              record = {
+                ...record,
+                sha256: hash,
+                parse: parsed,
+              };
+            } catch (err) {
             record = {
               ...record,
               sha256: hash,
@@ -297,8 +333,9 @@ export async function processJob(
                 parsedAt: now(),
               },
             };
+            }
+            dirty = true;
           }
-          dirty = true;
         }
       }
     }
@@ -309,8 +346,8 @@ export async function processJob(
     updatedFiles.push(record);
   }
 
-  // Load cached page text per active parsed file and run ledger-guided vouching.
-  const evidenceByFile: Record<string, DocEvidence[]> = {};
+  // Load cached page text per active parsed file.
+  const pagesByFile: Record<string, string[]> = {};
   for (const file of updatedFiles) {
     if (file.state !== 'active') continue;
     if (!file.parse || file.parse.error) continue;
@@ -324,31 +361,15 @@ export async function processJob(
     }
 
     if (pages !== null) {
-      evidenceByFile[file.attachmentId] = vouchDocs(
-        pages,
-        file.parse.scannedPages,
-        meta.sampleLines,
-        settings
-      );
-    } else {
-      evidenceByFile[file.attachmentId] = [
-        {
-          pages: [1],
-          lineId: null,
-          amount: { status: 'unread', foundMinor: null },
-          date: { status: 'unread', foundIso: null },
-          otherDocNumbers: [],
-          readable: false,
-        },
-      ];
+      pagesByFile[file.attachmentId] = pages;
     }
   }
 
-  const { lines, results, warnings, overall } = runSampleChecks(
+  const { lines, results, warnings, overall } = runChecks(
     meta,
     updatedFiles,
-    settings,
-    evidenceByFile
+    pagesByFile,
+    settings
   );
 
   const run: CheckRun = {
@@ -375,7 +396,7 @@ export async function processJob(
     return 'stale';
   }
 
-  if (job.trigger === 'submit') {
+  if (job.trigger === 'submit' && meta.status !== 'accepted') {
     const nextStatus: VouchStatus =
       run.overall === 'pass'
         ? 'ready_review'
@@ -423,24 +444,6 @@ export async function processJob(
         changedAfterSubmit: true,
       });
       return 'saved';
-    }
-  }
-
-  // Reopen only if already accepted and active file hashes differ from snapshot.
-  if (meta.status === 'accepted' && meta.snapshot) {
-    const activeFiles = updatedFiles.filter((f) => f.state === 'active');
-    if (hashesDifferFromSnapshot(activeFiles, meta.snapshot.fileHashes)) {
-      const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
-      const { snapshot: _prev, ...rest } = meta;
-      await deps.repo.saveRequest({
-        ...rest,
-        status: nextStatus,
-      });
-      await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
-      await deps.postCustomerComment(
-        job.issueKey,
-        'New files arrived after acceptance. The auditor will review again.'
-      );
     }
   }
 

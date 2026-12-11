@@ -1,0 +1,35 @@
+{
+  "id": "DC-02",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-02",
+    "ref": "PBC-DC-02",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean 3-page bank statement",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8820",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-8820-dec.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

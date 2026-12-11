@@ -1,0 +1,48 @@
+{
+  "id": "SD-twodocs-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-T1",
+    "ref": "PBC-SD-T1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Two distinct PDFs matching one sales sample line",
+    "sampleLines": [
+      {
+        "id": "DT1-1",
+        "docNumber": "INV-2026-541",
+        "date": "2026-06-15",
+        "amountMinor": 2530000,
+        "counterparty": "Bluewater Foods Ltd"
+      },
+      {
+        "id": "DT1-2",
+        "docNumber": "INV-2026-542",
+        "date": "2026-07-19",
+        "amountMinor": 1058000,
+        "counterparty": "Orion Electronics PLC"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DT1-1-v1.pdf",
+    "DT1-1-v2.pdf",
+    "DT1-2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked"
+}

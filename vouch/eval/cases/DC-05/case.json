@@ -1,0 +1,35 @@
+{
+  "id": "DC-05",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-05",
+    "ref": "PBC-DC-05",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean statement with corporate suffix normalization",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-limited.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

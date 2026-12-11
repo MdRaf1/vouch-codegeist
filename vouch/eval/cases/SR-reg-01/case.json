@@ -1,0 +1,37 @@
+{
+  "id": "SR-reg-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-SR-R1",
+    "ref": "PBC-010",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Trade receivables ageing schedule with ERP report (lakh/Dr)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing-schedule.xlsx",
+    "erp-receivables.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "regression"
+  ]
+}

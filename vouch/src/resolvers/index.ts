@@ -11,6 +11,7 @@ import {
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
 import { defaultAuditorHandlers } from './auditor';
+import { defaultImporterHandlers } from './importer';
 
 const resolver = new Resolver();
 
@@ -93,6 +94,10 @@ export function createPortalHandlers(deps: PortalDeps) {
       if (!contextKey) {
         return { error: 'Missing request context' };
       }
+      const meta = await deps.getRequest(contextKey);
+      if (meta?.status === 'accepted') {
+        return { error: 'This request has already been accepted and cannot be changed.' };
+      }
       const attachmentId = readOptionalString(req.payload, 'attachmentId');
       const files = await deps.listFiles(contextKey);
       const target = attachmentId
@@ -104,10 +109,7 @@ export function createPortalHandlers(deps: PortalDeps) {
       const updatedFile: FileRecord = { ...target, state: 'withdrawn' };
       await deps.saveFile(updatedFile);
       await deps.enqueue(contextKey, 'withdraw');
-      const [meta, run] = await Promise.all([
-        deps.getRequest(contextKey),
-        deps.getLatestRun(contextKey),
-      ]);
+      const run = await deps.getLatestRun(contextKey);
       const updatedFiles = files.map((f) =>
         f.attachmentId === target.attachmentId ? updatedFile : f
       );
@@ -166,7 +168,11 @@ resolver.define('loadDemoEngagement', async (req) => {
 
 resolver.define('getAuditorView', (req) => defaultAuditorHandlers.getAuditorView(req));
 resolver.define('acceptEvidence', (req) => defaultAuditorHandlers.acceptEvidence(req));
+resolver.define('overrideAndAccept', (req) => defaultAuditorHandlers.overrideAndAccept(req));
 resolver.define('sendBack', (req) => defaultAuditorHandlers.sendBack(req));
 resolver.define('recheck', (req) => defaultAuditorHandlers.recheck(req));
+
+resolver.define('previewImport', (req) => defaultImporterHandlers.previewImport(req));
+resolver.define('runImport', (req) => defaultImporterHandlers.runImport(req));
 
 export const handler = resolver.getDefinitions();

@@ -27,7 +27,7 @@ const SPACED_DOC_TOKEN_RE =
 const LABELED_DOC_NUMBER_RE =
   /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|invoice|inv|bill|cn|document|voucher|receipt|ref)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/.]*|[A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)(?![A-Za-z0-9])/gi;
 
-const DATE_TOKEN_RE =
+export const DATE_TOKEN_RE =
   /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|\d{2}))(?![A-Za-z0-9-])/gi;
 
 const PRIMARY_LABELED_DATE_RE =
@@ -59,8 +59,10 @@ const CURRENCY_PREFIX =
 const CURRENCY_SUFFIX =
   '(?:\\s*(?:\\(\\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])\\s*\\)|[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]))?';
 
+const DR_CR_SUFFIX = '(?:\\s*(?:[Dd][Rr]|[Cc][Rr])\\.?(?![A-Za-z0-9]))?';
+
 const AMOUNT_TOKEN_RE = new RegExp(
-  `(?:${CURRENCY_PREFIX}\\s*)?(?:\\(\\s*(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?\\s*\\)|(?:[-+]\\s*)?(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?)${CURRENCY_SUFFIX}`,
+  `(?:${CURRENCY_PREFIX}\\s*)?(?:\\(\\s*(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?\\s*\\)|(?:[-+]\\s*)?(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?)${CURRENCY_SUFFIX}${DR_CR_SUFFIX}`,
   'g'
 );
 
@@ -73,6 +75,7 @@ const QUANTITY_TOKEN_RE =
 const ORDINAL_RE = /^\d+(?:st|nd|rd|th)$/i;
 
 const GLUED_CURRENCY_AMOUNT_RE = /^(?:bdt|tk\.?|usd|eur|gbp|inr)\d/i;
+const GLUED_DR_CR_RE = /^\d+(?:\.\d+)?(?:dr|cr)\.?$/i;
 
 const NON_DOC_PREFIXES = new Set([
   'bdt',
@@ -107,9 +110,9 @@ const NON_DOC_PREFIXES = new Set([
 ]);
 
 const MONEY_SIGNIFIER_RE =
-  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])/;
+  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|\b(?:dr|cr)\.?$)/i;
 
-function referenceYearFromSettings(s: Settings): number {
+export function referenceYearFromSettings(s: Settings): number {
   for (const candidate of [s.periodEnd, s.periodStart]) {
     const m = /^(\d{4})/.exec(candidate?.trim() ?? '');
     if (m) return Number(m[1]);
@@ -220,7 +223,7 @@ function maskNonMoneyTokens(text: string): string {
   // Mask alphanumeric doc-number tokens (must contain both letters and digits)
   CONTIGUOUS_DOC_TOKEN_RE.lastIndex = 0;
   masked = masked.replace(CONTIGUOUS_DOC_TOKEN_RE, (full) => {
-    if (/[A-Za-z]/.test(full) && /\d/.test(full) && !GLUED_CURRENCY_AMOUNT_RE.test(full)) {
+    if (/[A-Za-z]/.test(full) && /\d/.test(full) && !GLUED_CURRENCY_AMOUNT_RE.test(full) && !GLUED_DR_CR_RE.test(full)) {
       return ' '.repeat(full.length);
     }
     return full;
@@ -228,13 +231,13 @@ function maskNonMoneyTokens(text: string): string {
   return masked;
 }
 
-interface ScannedMoneyToken {
+export interface ScannedMoneyToken {
   minor: number;
   raw: string;
   looksLikeMoney: boolean;
 }
 
-function scanMoneyTokens(text: string): ScannedMoneyToken[] {
+export function scanMoneyTokens(text: string): ScannedMoneyToken[] {
   const masked = maskNonMoneyTokens(text);
   const tokens: ScannedMoneyToken[] = [];
   AMOUNT_TOKEN_RE.lastIndex = 0;
@@ -262,7 +265,7 @@ function scanMoneyTokens(text: string): ScannedMoneyToken[] {
   return tokens;
 }
 
-function extractLabeledTotal(text: string): number | null {
+export function extractLabeledTotal(text: string): number | null {
   const nonEmptyLines = text
     .split(/\r?\n/)
     .map((l) => l.trim())

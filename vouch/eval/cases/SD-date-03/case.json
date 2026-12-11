@@ -1,0 +1,39 @@
+{
+  "id": "SD-date-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-D3",
+    "ref": "PBC-SD-D3",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Purchase bill date wrong day",
+    "sampleLines": [
+      {
+        "id": "DD3-1",
+        "docNumber": "BILL-2026-534",
+        "date": "2026-04-14",
+        "amountMinor": 977500,
+        "counterparty": "Apex Packaging Corp"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DD3-1.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

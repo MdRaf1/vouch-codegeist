@@ -1,0 +1,53 @@
+{
+  "id": "SC-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-02",
+    "ref": "PBC-SC-02",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sales sample — Layout B numeric DMY",
+    "sampleLines": [
+      {
+        "id": "E02-1",
+        "docNumber": "INV-2026-404",
+        "date": "2026-04-14",
+        "amountMinor": 736000,
+        "counterparty": "Summit Packaging Inc"
+      },
+      {
+        "id": "E02-2",
+        "docNumber": "INV-2026-405",
+        "date": "2026-05-21",
+        "amountMinor": 2530000,
+        "counterparty": "Bluewater Foods Ltd"
+      },
+      {
+        "id": "E02-3",
+        "docNumber": "INV-2026-406",
+        "date": "2026-06-18",
+        "amountMinor": 1437500,
+        "counterparty": "Crestline Textiles Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E02-1.pdf",
+    "E02-2.pdf",
+    "E02-3.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

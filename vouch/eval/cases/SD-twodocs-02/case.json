@@ -1,0 +1,40 @@
+{
+  "id": "SD-twodocs-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-T2",
+    "ref": "PBC-SD-T2",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Two distinct PDFs matching one purchase bill line",
+    "sampleLines": [
+      {
+        "id": "DT2-1",
+        "docNumber": "BILL-2026-545",
+        "date": "2026-09-18",
+        "amountMinor": 2185000,
+        "counterparty": "Global Utilities Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DT2-1-orig.pdf",
+    "DT2-1-revised.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "KD-schedtb-03",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-schedtb-03",
+    "ref": "PBC-KD-schedtb-03",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory schedule with subtotals off from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 56000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "schedule.xlsx",
+    "system-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source"
+}

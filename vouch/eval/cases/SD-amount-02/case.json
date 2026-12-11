@@ -1,0 +1,47 @@
+{
+  "id": "SD-amount-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-A2",
+    "ref": "PBC-SD-A2",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Purchase bill amount off by 250.00",
+    "sampleLines": [
+      {
+        "id": "DA2-1",
+        "docNumber": "BILL-2026-511",
+        "date": "2026-05-12",
+        "amountMinor": 1380000,
+        "counterparty": "Metro Freight Services"
+      },
+      {
+        "id": "DA2-2",
+        "docNumber": "BILL-2026-512",
+        "date": "2026-06-18",
+        "amountMinor": 575000,
+        "counterparty": "Delta Raw Materials Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DA2-1.pdf",
+    "DA2-2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

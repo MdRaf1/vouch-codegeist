@@ -1,0 +1,35 @@
+{
+  "id": "DC-01",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-01",
+    "ref": "PBC-DC-01",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean December 2026 bank statement (1 page)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-2026-12.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

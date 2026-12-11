@@ -1,0 +1,34 @@
+{
+  "id": "KC-06",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-06",
+    "ref": "PBC-KC-06",
+    "area": "Accruals",
+    "kind": "schedule",
+    "title": "Clean mid-year accruals XLSX + CSV report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-06-30",
+      "tbAmountMinor": 7600000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "accruals-h1.xlsx",
+    "accruals-h1-report.csv"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

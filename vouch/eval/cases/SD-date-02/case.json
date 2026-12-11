@@ -1,0 +1,39 @@
+{
+  "id": "SD-date-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-D2",
+    "ref": "PBC-SD-D2",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Invoice date prior-year cutoff error",
+    "sampleLines": [
+      {
+        "id": "DD2-1",
+        "docNumber": "INV-2026-533",
+        "date": "2026-12-28",
+        "amountMinor": 1725000,
+        "counterparty": "Meridian Retail Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DD2-1.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

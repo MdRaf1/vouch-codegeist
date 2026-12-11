@@ -1,0 +1,45 @@
+{
+  "id": "SC-08",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-08",
+    "ref": "PBC-SC-08",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sample with MDY date format",
+    "sampleLines": [
+      {
+        "id": "E08-1",
+        "docNumber": "INV-2026-461",
+        "date": "2026-03-15",
+        "amountMinor": 1200000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "E08-2",
+        "docNumber": "INV-2026-462",
+        "date": "2026-04-22",
+        "amountMinor": 1650000,
+        "counterparty": "Redwood Supply Co"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "MDY"
+  },
+  "files": [
+    "E08-1.pdf",
+    "E08-2.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

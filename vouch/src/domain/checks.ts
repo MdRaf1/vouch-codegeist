@@ -25,9 +25,14 @@ import type {
   Settings,
   Verdict,
 } from './types';
-import type { DocEvidence } from './vouch';
+import { runDocumentChecks } from './documentChecks';
+import { runScheduleChecks } from './scheduleChecks';
+import { vouchDocs, type DocEvidence } from './vouch';
 
-export const RULE_VERSION = 'sample-1';
+export { runDocumentChecks } from './documentChecks';
+export { runScheduleChecks } from './scheduleChecks';
+
+export const RULE_VERSION = 'v2';
 
 interface MatchedDoc {
   file: FileRecord;
@@ -513,4 +518,47 @@ export function runSampleChecks(
   const overall = worstVerdict([linkedVerdict, completeVerdict]);
 
   return { lines, results, warnings, overall };
+}
+
+export function runChecks(
+  meta: RequestMeta,
+  files: FileRecord[],
+  pagesByFile: Record<string, string[]>,
+  settings: Settings
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  if (meta.kind === 'sample') {
+    const evidenceByFile: Record<string, DocEvidence[]> = {};
+    for (const file of files) {
+      if (file.state !== 'active') continue;
+      if (!file.parse || file.parse.error) continue;
+      const pages = pagesByFile[file.attachmentId];
+      if (pages !== undefined) {
+        evidenceByFile[file.attachmentId] = vouchDocs(
+          pages,
+          file.parse.scannedPages,
+          meta.sampleLines,
+          settings
+        );
+      } else {
+        evidenceByFile[file.attachmentId] = [
+          {
+            pages: [1],
+            lineId: null,
+            amount: { status: 'unread', foundMinor: null },
+            date: { status: 'unread', foundIso: null },
+            otherDocNumbers: [],
+            readable: false,
+          },
+        ];
+      }
+    }
+    return runSampleChecks(meta, files, settings, evidenceByFile);
+  }
+  if (meta.kind === 'schedule') {
+    return runScheduleChecks(meta, files, pagesByFile, settings);
+  }
+  if (meta.kind === 'document') {
+    return runDocumentChecks(meta, files, pagesByFile, settings);
+  }
+  throw new Error(`Unknown request kind: ${String(meta.kind)}`);
 }

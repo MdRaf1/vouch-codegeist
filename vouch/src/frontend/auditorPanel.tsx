@@ -16,10 +16,12 @@ import { invoke } from '@forge/bridge';
 import { formatAmountMinor } from '../domain/messages';
 import {
   AUDITOR_EVIDENCE_COLUMNS,
+  formatAuditorFileLabel,
   formatLocalTime,
+  formatMatchedFile,
   normalizeAuditorView,
+  verdictAppearance,
   type AuditorView,
-  type EvidenceRow,
 } from './auditorViewModel';
 
 const POLL_INTERVAL_MS = 5000;
@@ -42,22 +44,25 @@ function extractError(raw: unknown): string | null {
   return null;
 }
 
-function formatMatchedFile(row: EvidenceRow): string {
-  if (!row.matchedFile) {
-    return '—';
-  }
-  if (row.matchedPages.length === 0) {
-    return row.matchedFile;
-  }
-  const pagesLabel =
-    row.matchedPages.length === 1
-      ? `p. ${row.matchedPages[0]}`
-      : `pp. ${row.matchedPages[0]}–${row.matchedPages[row.matchedPages.length - 1]}`;
-  return `${row.matchedFile} (${pagesLabel})`;
-}
-
 const EVIDENCE_HEAD = {
   cells: [...AUDITOR_EVIDENCE_COLUMNS],
+};
+
+const SUMMARY_HEAD = {
+  cells: [
+    { key: 'field', content: 'Item' },
+    { key: 'found', content: 'Found' },
+    { key: 'expected', content: 'Expected / Source' },
+  ],
+};
+
+const RUNS_HEAD = {
+  cells: [
+    { key: 'seq', content: 'Run' },
+    { key: 'trigger', content: 'Trigger' },
+    { key: 'at', content: 'Checked at' },
+    { key: 'overall', content: 'Overall' },
+  ],
 };
 
 const AuditorPanel = () => {
@@ -66,6 +71,7 @@ const AuditorPanel = () => {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [overrideReason, setOverrideReason] = useState('');
 
   const mountedRef = useRef(true);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -131,6 +137,30 @@ const AuditorPanel = () => {
         setError(errMsg);
       } else {
         setView(normalizeAuditorView(res));
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  const handleOverrideAndAccept = async () => {
+    setBusyAction('override');
+    setError(null);
+    try {
+      const res = await invoke<unknown>('overrideAndAccept', { reason: overrideReason });
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        setView(normalizeAuditorView(res));
+        setOverrideReason('');
       }
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -226,7 +256,7 @@ const AuditorPanel = () => {
       },
       {
         key: 'file',
-        content: formatMatchedFile(row),
+        content: formatMatchedFile(row, current.files),
       },
       {
         key: 'docAmount',
@@ -247,6 +277,113 @@ const AuditorPanel = () => {
       {
         key: 'status',
         content: <Lozenge appearance={row.statusAppearance}>{row.statusLabel}</Lozenge>,
+      },
+    ],
+  }));
+
+  const scheduleRows = current.scheduleEvidence
+    ? [
+        {
+          key: 'scheduleTotal',
+          cells: [
+            { key: 'field', content: 'Schedule total' },
+            {
+              key: 'found',
+              content:
+                current.scheduleEvidence.scheduleTotalMinor !== null
+                  ? formatAmountMinor(current.scheduleEvidence.scheduleTotalMinor)
+                  : '—',
+            },
+            { key: 'expected', content: formatAuditorFileLabel(current.scheduleEvidence.scheduleFile, current.files) },
+          ],
+        },
+        {
+          key: 'reportTotal',
+          cells: [
+            { key: 'field', content: 'Report total' },
+            {
+              key: 'found',
+              content:
+                current.scheduleEvidence.reportTotalMinor !== null
+                  ? formatAmountMinor(current.scheduleEvidence.reportTotalMinor)
+                  : '—',
+            },
+            { key: 'expected', content: formatAuditorFileLabel(current.scheduleEvidence.reportFile, current.files) },
+          ],
+        },
+        {
+          key: 'tbAmount',
+          cells: [
+            { key: 'field', content: 'Trial balance (TB)' },
+            {
+              key: 'found',
+              content:
+                current.scheduleEvidence.tbAmountMinor !== null
+                  ? formatAmountMinor(current.scheduleEvidence.tbAmountMinor)
+                  : '—',
+            },
+            { key: 'expected', content: 'Request TB' },
+          ],
+        },
+        {
+          key: 'asAt',
+          cells: [
+            { key: 'field', content: 'As-at date' },
+            { key: 'found', content: current.scheduleEvidence.asAtFound ?? '—' },
+            { key: 'expected', content: current.scheduleEvidence.asAtExpected ?? '—' },
+          ],
+        },
+      ]
+    : [];
+
+  const documentRows = current.documentEvidence
+    ? [
+        {
+          key: 'entity',
+          cells: [
+            { key: 'field', content: 'Entity' },
+            { key: 'found', content: current.documentEvidence.entityFound ?? '—' },
+            { key: 'expected', content: current.documentEvidence.entityExpected ?? '—' },
+          ],
+        },
+        {
+          key: 'account',
+          cells: [
+            { key: 'field', content: 'Account' },
+            { key: 'found', content: current.documentEvidence.accountFound ?? '—' },
+            { key: 'expected', content: current.documentEvidence.accountExpected ?? '—' },
+          ],
+        },
+        {
+          key: 'period',
+          cells: [
+            { key: 'field', content: 'Period' },
+            { key: 'found', content: current.documentEvidence.periodFound ?? '—' },
+            { key: 'expected', content: current.documentEvidence.periodExpected ?? '—' },
+          ],
+        },
+        {
+          key: 'pages',
+          cells: [
+            { key: 'field', content: 'Pages' },
+            { key: 'found', content: String(current.documentEvidence.pages) },
+            { key: 'expected', content: 'Active files' },
+          ],
+        },
+      ]
+    : [];
+
+  const runRows = current.runs.map((runItem) => ({
+    key: `run-${runItem.seq}`,
+    cells: [
+      { key: 'seq', content: `#${runItem.seq}` },
+      { key: 'trigger', content: runItem.trigger },
+      { key: 'at', content: formatLocalTime(runItem.at) || '—' },
+      {
+        key: 'overall',
+        content: (
+          <Lozenge appearance={verdictAppearance(runItem.overall)}>{runItem.overall}</Lozenge>
+        ),
       },
     ],
   }));
@@ -272,8 +409,14 @@ const AuditorPanel = () => {
       )}
 
       {current.status === 'accepted' && current.snapshot && (
-        <SectionMessage appearance="success" title="Accepted snapshot">
+        <SectionMessage
+          appearance={current.acceptedOverride ? 'warning' : 'success'}
+          title="Accepted snapshot"
+        >
           <Stack space="space.050">
+            {current.acceptedOverride && (
+              <Text>{`Accepted with override: ${current.acceptedOverride.reason}`}</Text>
+            )}
             <Inline space="space.050" alignBlock="center">
               <Text>Accepted by</Text>
               {current.snapshot.acceptedBy &&
@@ -295,14 +438,34 @@ const AuditorPanel = () => {
         </SectionMessage>
       )}
 
-      <Stack space="space.100">
-        <Heading as="h4">Evidence grid</Heading>
-        {tableRows.length > 0 ? (
-          <DynamicTable head={EVIDENCE_HEAD} rows={tableRows} />
-        ) : (
-          <Text>No sample lines configured for this request.</Text>
-        )}
-      </Stack>
+      {current.kind === 'schedule' ? (
+        <Stack space="space.100">
+          <Heading as="h4">Schedule evidence</Heading>
+          {scheduleRows.length > 0 ? (
+            <DynamicTable head={SUMMARY_HEAD} rows={scheduleRows} />
+          ) : (
+            <Text>No schedule evidence parsed yet.</Text>
+          )}
+        </Stack>
+      ) : current.kind === 'document' ? (
+        <Stack space="space.100">
+          <Heading as="h4">Document evidence</Heading>
+          {documentRows.length > 0 ? (
+            <DynamicTable head={SUMMARY_HEAD} rows={documentRows} />
+          ) : (
+            <Text>No document evidence parsed yet.</Text>
+          )}
+        </Stack>
+      ) : (
+        <Stack space="space.100">
+          <Heading as="h4">Evidence grid</Heading>
+          {tableRows.length > 0 ? (
+            <DynamicTable head={EVIDENCE_HEAD} rows={tableRows} />
+          ) : (
+            <Text>No sample lines configured for this request.</Text>
+          )}
+        </Stack>
+      )}
 
       {current.results.length > 0 && (
         <Stack space="space.100">
@@ -345,6 +508,32 @@ const AuditorPanel = () => {
         </SectionMessage>
       )}
 
+      {current.canOverride && (
+        <Stack space="space.100">
+          <Label labelFor="vouch-override-reason">
+            Override reason (required, at least 10 characters)
+          </Label>
+          <TextArea
+            id="vouch-override-reason"
+            name="overrideReason"
+            placeholder="Explain why you are accepting despite failed checks…"
+            value={overrideReason}
+            onChange={(e) => setOverrideReason(e.target.value)}
+          />
+          <Inline space="space.100">
+            <Button
+              appearance="warning"
+              isDisabled={busyAction !== null}
+              onClick={() => {
+                void handleOverrideAndAccept();
+              }}
+            >
+              {busyAction === 'override' ? 'Overriding…' : 'Override and accept'}
+            </Button>
+          </Inline>
+        </Stack>
+      )}
+
       <Stack space="space.100">
         <Label labelFor="vouch-send-back-note">Note for client (required to send back)</Label>
         <TextArea
@@ -385,6 +574,13 @@ const AuditorPanel = () => {
           {busyAction === 'recheck' ? 'Re-checking…' : 'Re-check'}
         </Button>
       </Inline>
+
+      {runRows.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h4">Past check runs</Heading>
+          <DynamicTable head={RUNS_HEAD} rows={runRows} />
+        </Stack>
+      )}
     </Stack>
   );
 };

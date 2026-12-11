@@ -1,0 +1,67 @@
+{
+  "id": "SD-amount-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-A3",
+    "ref": "PBC-SD-A3",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Merged 5-invoice PDF with 1 wrong total",
+    "sampleLines": [
+      {
+        "id": "DA3-1",
+        "docNumber": "INV-2026-521",
+        "date": "2026-08-15",
+        "amountMinor": 1150000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "DA3-2",
+        "docNumber": "INV-2026-522",
+        "date": "2026-08-22",
+        "amountMinor": 920000,
+        "counterparty": "Silverline Exports Ltd"
+      },
+      {
+        "id": "DA3-3",
+        "docNumber": "INV-2026-523",
+        "date": "2026-09-14",
+        "amountMinor": 1932000,
+        "counterparty": "Redwood Supply Co"
+      },
+      {
+        "id": "DA3-4",
+        "docNumber": "INV-2026-524",
+        "date": "2026-10-15",
+        "amountMinor": 874000,
+        "counterparty": "Crown Cold Storage"
+      },
+      {
+        "id": "DA3-5",
+        "docNumber": "INV-2026-525",
+        "date": "2026-10-22",
+        "amountMinor": 2875000,
+        "counterparty": "Keystone Beverages Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "merged-wrong-amt.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

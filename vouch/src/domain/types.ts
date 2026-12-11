@@ -1,3 +1,6 @@
+import type { SheetSummary } from './sheet';
+export type { SheetSummary, SheetMetaDate } from './sheet';
+
 export type RequestKind = 'sample' | 'schedule' | 'document';
 export type VouchStatus =
   | 'requested'
@@ -30,6 +33,14 @@ export interface SampleLine {
   counterparty?: string;
 }
 
+export interface Override {
+  runId: string;
+  by: string;
+  at: string;
+  reason: string;
+  checks: ('linked' | 'complete' | 'source')[];
+}
+
 export interface RequestMeta {
   issueKey: string;
   ref: string;
@@ -41,6 +52,17 @@ export interface RequestMeta {
   snapshot?: Snapshot;
   lastPostedFingerprint?: string;
   changedAfterSubmit?: boolean;
+  owner?: string;
+  dueDate?: string;
+  schedule?: { asAt: string; tbAmountMinor?: number };
+  document?: {
+    entityName?: string;
+    accountRef?: string;
+    periodStart: string;
+    periodEnd: string;
+    monthly: boolean;
+  };
+  overrides?: Override[];
 }
 
 export interface ExtractedDoc {
@@ -68,6 +90,7 @@ export interface FileRecord {
     pageCount: number;
     scannedPages: number[];
     docs: ExtractedDoc[];
+    sheets?: SheetSummary[];
     error?: string;
     parsedAt: string;
   };
@@ -88,7 +111,7 @@ export interface Reason {
 }
 
 export interface CheckResult {
-  check: 'linked' | 'complete';
+  check: 'linked' | 'complete' | 'source';
   verdict: Verdict;
   reasons: Reason[];
 }

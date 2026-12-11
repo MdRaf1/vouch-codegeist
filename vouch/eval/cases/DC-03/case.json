@@ -1,0 +1,37 @@
+{
+  "id": "DC-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-03",
+    "ref": "PBC-DC-03",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean Q4 monthly bank statements (3 PDFs)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt-2026-10.pdf",
+    "stmt-2026-11.pdf",
+    "stmt-2026-12.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

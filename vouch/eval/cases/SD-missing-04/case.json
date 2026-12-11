@@ -1,0 +1,62 @@
+{
+  "id": "SD-missing-04",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-04",
+    "ref": "PBC-SD-missing-04",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Missing 1 of 4 invoices",
+    "sampleLines": [
+      {
+        "id": "DM4-1",
+        "docNumber": "INV-2026-581",
+        "date": "2026-09-14",
+        "amountMinor": 1610000,
+        "counterparty": "Beacon Hardware Ltd"
+      },
+      {
+        "id": "DM4-2",
+        "docNumber": "INV-2026-582",
+        "date": "2026-09-25",
+        "amountMinor": 3450000,
+        "counterparty": "Atlas Distribution Ltd"
+      },
+      {
+        "id": "DM4-3",
+        "docNumber": "INV-2026-583",
+        "date": "2026-10-16",
+        "amountMinor": 5420000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "DM4-4",
+        "docNumber": "INV-2026-584",
+        "date": "2026-10-28",
+        "amountMinor": 1265000,
+        "counterparty": "Silverline Exports Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM4-1.pdf",
+    "DM4-2.pdf",
+    "DM4-3.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

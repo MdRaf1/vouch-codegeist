@@ -1,0 +1,36 @@
+{
+  "id": "KD-asat-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-asat-01",
+    "ref": "PBC-KD-asat-01",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "AR schedule & PDF report dated 30 Nov 2026 instead of 31 Dec 2026",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 50000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "schedule.xlsx",
+    "report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked"
+}

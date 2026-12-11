@@ -1,0 +1,46 @@
+{
+  "id": "SC-10",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-10",
+    "ref": "PBC-SC-10",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sample with duplicate upload (warning only)",
+    "sampleLines": [
+      {
+        "id": "E10-1",
+        "docNumber": "INV-2026-481",
+        "date": "2026-09-16",
+        "amountMinor": 1800000,
+        "counterparty": "Atlas Distribution Ltd"
+      },
+      {
+        "id": "E10-2",
+        "docNumber": "INV-2026-482",
+        "date": "2026-09-28",
+        "amountMinor": 1100000,
+        "counterparty": "Beacon Hardware Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E10-1.pdf",
+    "E10-1-copy.pdf",
+    "E10-2.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

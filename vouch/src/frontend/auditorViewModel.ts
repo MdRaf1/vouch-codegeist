@@ -3,13 +3,24 @@ import type {
   CheckRun,
   FileRecord,
   LineMatch,
+  Override,
   Reason,
+  RequestKind,
   RequestMeta,
   Snapshot,
+  Trigger,
   Verdict,
   VouchStatus,
 } from '../domain/types';
-import { STATUS_LABELS, type LozengeAppearance } from './viewModel';
+import {
+  STATUS_LABELS,
+  formatPortalFileCount,
+  isSpreadsheetFileName,
+  normalizePortalFileList,
+  toPortalFileItem,
+  type LozengeAppearance,
+  type PortalFileItem,
+} from './viewModel';
 
 export interface EvidenceRow {
   lineId: string;
@@ -39,11 +50,45 @@ export interface AuditorCheckResult {
   reasons: AuditorReason[];
 }
 
+export interface AuditorRunSummary {
+  seq: number;
+  trigger: Trigger;
+  at: string;
+  overall: Verdict;
+}
+
+export interface ScheduleEvidence {
+  scheduleFile: string | null;
+  reportFile: string | null;
+  scheduleTotalMinor: number | null;
+  reportTotalMinor: number | null;
+  tbAmountMinor: number | null;
+  asAtExpected: string | null;
+  asAtFound: string | null;
+}
+
+export interface DocumentEvidence {
+  entityExpected: string | null;
+  entityFound: string | null;
+  accountExpected: string | null;
+  accountFound: string | null;
+  periodExpected: string | null;
+  periodFound: string | null;
+  pages: number;
+}
+
+export interface AuditorViewExtras {
+  runs?: CheckRun[];
+  scheduleEvidence?: ScheduleEvidence | null;
+  documentEvidence?: DocumentEvidence | null;
+}
+
 export interface AuditorView {
   isVouchRequest: boolean;
   issueKey: string | null;
   ref: string | null;
   area: string | null;
+  kind: RequestKind;
   title: string | null;
   status: VouchStatus;
   statusLabel: string;
@@ -51,13 +96,34 @@ export interface AuditorView {
   overall: Verdict | null;
   lastCheckedAt: string | null;
   changedAfterSubmit: boolean;
+  files: PortalFileItem[];
   evidenceRows: EvidenceRow[];
+  scheduleEvidence: ScheduleEvidence | null;
+  documentEvidence: DocumentEvidence | null;
   results: AuditorCheckResult[];
   warnings: AuditorReason[];
+  runs: AuditorRunSummary[];
   snapshot: Snapshot | null;
+  acceptedOverride: Override | null;
   canAccept: boolean;
+  canOverride: boolean;
   error?: string;
 }
+
+const VALID_KINDS: ReadonlySet<RequestKind> = new Set(['sample', 'schedule', 'document']);
+
+const VALID_CHECKS: ReadonlySet<CheckResult['check']> = new Set([
+  'linked',
+  'complete',
+  'source',
+]);
+
+const VALID_TRIGGERS: ReadonlySet<Trigger> = new Set([
+  'upload',
+  'submit',
+  'withdraw',
+  'recheck',
+]);
 
 const VALID_STATUSES: ReadonlySet<VouchStatus> = new Set([
   'requested',
@@ -111,6 +177,18 @@ const STATUS_APPEARANCES: Record<VouchStatus, LozengeAppearance> = {
   accepted: 'success',
 };
 
+function isRequestKind(value: unknown): value is RequestKind {
+  return typeof value === 'string' && VALID_KINDS.has(value as RequestKind);
+}
+
+function isCheckName(value: unknown): value is CheckResult['check'] {
+  return typeof value === 'string' && VALID_CHECKS.has(value as CheckResult['check']);
+}
+
+function isTrigger(value: unknown): value is Trigger {
+  return typeof value === 'string' && VALID_TRIGGERS.has(value as Trigger);
+}
+
 function isVouchStatus(value: unknown): value is VouchStatus {
   return typeof value === 'string' && VALID_STATUSES.has(value as VouchStatus);
 }
@@ -131,7 +209,7 @@ function isAppearance(value: unknown): value is LozengeAppearance {
   return typeof value === 'string' && VALID_APPEARANCES.has(value as LozengeAppearance);
 }
 
-function verdictAppearance(verdict: Verdict): LozengeAppearance {
+export function verdictAppearance(verdict: Verdict): LozengeAppearance {
   switch (verdict) {
     case 'pass':
       return 'success';
@@ -169,10 +247,27 @@ function toAuditorReason(reason: Reason): AuditorReason {
   };
 }
 
+function findAcceptedOverride(
+  snapshot: Snapshot | null,
+  overrides: Override[] | undefined
+): Override | null {
+  if (!snapshot || !Array.isArray(overrides) || overrides.length === 0) {
+    return null;
+  }
+  for (let i = overrides.length - 1; i >= 0; i -= 1) {
+    const candidate = overrides[i];
+    if (candidate && candidate.runId === snapshot.runId) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 export function toAuditorView(
   meta: RequestMeta | null | undefined,
-  _files: FileRecord[] | null | undefined,
-  run: CheckRun | null | undefined
+  files: FileRecord[] | null | undefined,
+  run: CheckRun | null | undefined,
+  extras?: AuditorViewExtras
 ): AuditorView {
   const safeMeta = meta ?? null;
   const safeRun = run ?? null;
@@ -183,6 +278,7 @@ export function toAuditorView(
       issueKey: null,
       ref: null,
       area: null,
+      kind: 'sample',
       title: null,
       status: 'requested',
       statusLabel: STATUS_LABELS.requested,
@@ -190,14 +286,25 @@ export function toAuditorView(
       overall: null,
       lastCheckedAt: null,
       changedAfterSubmit: false,
+      files: [],
       evidenceRows: [],
+      scheduleEvidence: null,
+      documentEvidence: null,
       results: [],
       warnings: [],
+      runs: [],
       snapshot: null,
+      acceptedOverride: null,
       canAccept: false,
+      canOverride: false,
     };
   }
 
+  const safeFiles = Array.isArray(files) ? files : [];
+  const activeFiles: PortalFileItem[] = safeFiles
+    .filter((f): f is FileRecord => Boolean(f) && f.state === 'active')
+    .map(toPortalFileItem);
+  const kind: RequestKind = isRequestKind(safeMeta.kind) ? safeMeta.kind : 'sample';
   const status: VouchStatus = isVouchStatus(safeMeta.status) ? safeMeta.status : 'requested';
   const overall: Verdict | null = safeRun && isVerdict(safeRun.overall) ? safeRun.overall : null;
 
@@ -237,7 +344,7 @@ export function toAuditorView(
   });
 
   const results: AuditorCheckResult[] = (Array.isArray(safeRun?.results) ? safeRun.results : [])
-    .filter((r): r is CheckResult => Boolean(r) && (r.check === 'linked' || r.check === 'complete'))
+    .filter((r): r is CheckResult => Boolean(r) && isCheckName(r.check))
     .map((r) => {
       const verdict: Verdict = isVerdict(r.verdict) ? r.verdict : 'review';
       const reasons = Array.isArray(r.reasons)
@@ -257,14 +364,34 @@ export function toAuditorView(
     .filter((w): w is Reason => Boolean(w) && typeof w.message === 'string')
     .map(toAuditorReason);
 
+  const rawRuns =
+    Array.isArray(extras?.runs) && extras.runs.length > 0
+      ? extras.runs
+      : safeRun
+        ? [safeRun]
+        : [];
+  const runs: AuditorRunSummary[] = [...rawRuns]
+    .filter((r): r is CheckRun => Boolean(r) && typeof r.seq === 'number')
+    .sort((a, b) => b.seq - a.seq)
+    .slice(0, 10)
+    .map((r) => ({
+      seq: r.seq,
+      trigger: isTrigger(r.trigger) ? r.trigger : 'recheck',
+      at: typeof r.at === 'string' ? r.at : '',
+      overall: isVerdict(r.overall) ? r.overall : 'review',
+    }));
+
   const snapshot = safeMeta.snapshot ?? null;
+  const acceptedOverride = findAcceptedOverride(snapshot, safeMeta.overrides);
   const canAccept = overall !== null && overall !== 'fail' && status !== 'accepted';
+  const canOverride = overall === 'fail' && status !== 'accepted';
 
   return {
     isVouchRequest: true,
     issueKey: safeMeta.issueKey,
     ref: safeMeta.ref,
     area: safeMeta.area,
+    kind,
     title: safeMeta.title,
     status,
     statusLabel: STATUS_LABELS[status],
@@ -272,11 +399,17 @@ export function toAuditorView(
     overall,
     lastCheckedAt: typeof safeRun?.at === 'string' && safeRun.at ? safeRun.at : null,
     changedAfterSubmit: Boolean(safeMeta.changedAfterSubmit),
+    files: activeFiles,
     evidenceRows,
+    scheduleEvidence: extras?.scheduleEvidence ?? null,
+    documentEvidence: extras?.documentEvidence ?? null,
     results,
     warnings,
+    runs,
     snapshot,
+    acceptedOverride,
     canAccept,
+    canOverride,
   };
 }
 
@@ -326,6 +459,82 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
   };
 }
 
+function normalizeOverride(raw: unknown): Override | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.runId !== 'string' || typeof rec.reason !== 'string' || !rec.reason.trim()) {
+    return null;
+  }
+  const checks = Array.isArray(rec.checks)
+    ? rec.checks.filter((c): c is CheckResult['check'] => isCheckName(c))
+    : [];
+  return {
+    runId: rec.runId,
+    by: typeof rec.by === 'string' ? rec.by : 'unknown',
+    at: typeof rec.at === 'string' ? rec.at : '',
+    reason: rec.reason.trim(),
+    checks,
+  };
+}
+
+function normalizeNullableString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function normalizeNullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function normalizeScheduleEvidence(raw: unknown): ScheduleEvidence | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const rec = raw as Record<string, unknown>;
+  return {
+    scheduleFile: normalizeNullableString(rec.scheduleFile),
+    reportFile: normalizeNullableString(rec.reportFile),
+    scheduleTotalMinor: normalizeNullableNumber(rec.scheduleTotalMinor),
+    reportTotalMinor: normalizeNullableNumber(rec.reportTotalMinor),
+    tbAmountMinor: normalizeNullableNumber(rec.tbAmountMinor),
+    asAtExpected: normalizeNullableString(rec.asAtExpected),
+    asAtFound: normalizeNullableString(rec.asAtFound),
+  };
+}
+
+function normalizeDocumentEvidence(raw: unknown): DocumentEvidence | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const rec = raw as Record<string, unknown>;
+  return {
+    entityExpected: normalizeNullableString(rec.entityExpected),
+    entityFound: normalizeNullableString(rec.entityFound),
+    accountExpected: normalizeNullableString(rec.accountExpected),
+    accountFound: normalizeNullableString(rec.accountFound),
+    periodExpected: normalizeNullableString(rec.periodExpected),
+    periodFound: normalizeNullableString(rec.periodFound),
+    pages: typeof rec.pages === 'number' && Number.isFinite(rec.pages) ? rec.pages : 0,
+  };
+}
+
+function normalizeRuns(raw: unknown): AuditorRunSummary[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .filter((item) => typeof item.seq === 'number' && Number.isFinite(item.seq))
+    .map((item) => ({
+      seq: item.seq as number,
+      trigger: isTrigger(item.trigger) ? item.trigger : 'recheck',
+      at: typeof item.at === 'string' ? item.at : '',
+      overall: isVerdict(item.overall) ? item.overall : 'review',
+    }))
+    .slice(0, 10);
+}
+
 export function normalizeAuditorView(raw: unknown): AuditorView {
   const candidate = unwrapBody(raw);
   if (!candidate || typeof candidate !== 'object') {
@@ -336,6 +545,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
     typeof rec.error === 'string' && rec.error.trim() ? rec.error.trim() : undefined;
 
   const isVouchRequest = Boolean(rec.isVouchRequest);
+  const kind: RequestKind = isRequestKind(rec.kind) ? rec.kind : 'sample';
   const status: VouchStatus = isVouchStatus(rec.status) ? rec.status : 'requested';
   const statusLabel =
     typeof rec.statusLabel === 'string' && rec.statusLabel.trim()
@@ -386,7 +596,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
   const results: AuditorCheckResult[] = Array.isArray(rec.results)
     ? rec.results
         .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-        .filter((item) => item.check === 'linked' || item.check === 'complete')
+        .filter((item) => isCheckName(item.check))
         .map((item) => {
           const verdict: Verdict = isVerdict(item.verdict) ? item.verdict : 'review';
           return {
@@ -400,18 +610,28 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
         })
     : [];
 
+  const normalizedFiles = normalizePortalFileList(rec.files, 'active');
   const warnings = normalizeReasons(rec.warnings);
+  const runs = normalizeRuns(rec.runs);
   const snapshot = normalizeSnapshot(rec.snapshot);
+  const acceptedOverride = normalizeOverride(rec.acceptedOverride);
+  const scheduleEvidence = normalizeScheduleEvidence(rec.scheduleEvidence);
+  const documentEvidence = normalizeDocumentEvidence(rec.documentEvidence);
   const canAccept =
     typeof rec.canAccept === 'boolean'
       ? rec.canAccept
       : isVouchRequest && overall !== null && overall !== 'fail' && status !== 'accepted';
+  const canOverride =
+    typeof rec.canOverride === 'boolean'
+      ? rec.canOverride
+      : isVouchRequest && overall === 'fail' && status !== 'accepted';
 
   return {
     isVouchRequest,
     issueKey: typeof rec.issueKey === 'string' ? rec.issueKey : null,
     ref: typeof rec.ref === 'string' ? rec.ref : null,
     area: typeof rec.area === 'string' ? rec.area : null,
+    kind,
     title: typeof rec.title === 'string' ? rec.title : null,
     status,
     statusLabel,
@@ -422,11 +642,17 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
         ? rec.lastCheckedAt
         : null,
     changedAfterSubmit: Boolean(rec.changedAfterSubmit),
+    files: normalizedFiles,
     evidenceRows,
+    scheduleEvidence,
+    documentEvidence,
     results,
     warnings,
+    runs,
     snapshot,
+    acceptedOverride,
     canAccept,
+    canOverride,
     ...(error ? { error } : {}),
   };
 }
@@ -451,4 +677,42 @@ export function formatLocalTime(iso: string | null | undefined): string {
   } catch {
     return date.toLocaleString();
   }
+}
+
+export function formatAuditorFileLabel(
+  fileName: string | null,
+  files: PortalFileItem[]
+): string {
+  if (!fileName) {
+    return '—';
+  }
+  const match = files.find((f) => f.name === fileName);
+  if (!match) {
+    return fileName;
+  }
+  const countText = formatPortalFileCount(match, { showChecking: false });
+  return countText ? `${fileName} (${countText})` : fileName;
+}
+
+export function formatMatchedFile(row: EvidenceRow, files: PortalFileItem[] = []): string {
+  if (!row.matchedFile) {
+    return '—';
+  }
+  const matchedRecord = files.find((f) => f.name === row.matchedFile);
+  if (matchedRecord?.isSpreadsheet || isSpreadsheetFileName(row.matchedFile)) {
+    const countText = matchedRecord
+      ? formatPortalFileCount(matchedRecord, { showChecking: false })
+      : row.matchedPages.length > 0
+        ? `${row.matchedPages.length} ${row.matchedPages.length === 1 ? 'sheet' : 'sheets'}`
+        : null;
+    return countText ? `${row.matchedFile} (${countText})` : row.matchedFile;
+  }
+  if (row.matchedPages.length === 0) {
+    return row.matchedFile;
+  }
+  const pagesLabel =
+    row.matchedPages.length === 1
+      ? `p. ${row.matchedPages[0]}`
+      : `pp. ${row.matchedPages[0]}–${row.matchedPages[row.matchedPages.length - 1]}`;
+  return `${row.matchedFile} (${pagesLabel})`;
 }

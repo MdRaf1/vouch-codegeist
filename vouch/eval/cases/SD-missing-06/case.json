@@ -1,0 +1,55 @@
+{
+  "id": "SD-missing-06",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-06",
+    "ref": "PBC-SD-missing-06",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "2 of 3 invoices provided plus stray delivery note",
+    "sampleLines": [
+      {
+        "id": "DM6-1",
+        "docNumber": "INV-2026-601",
+        "date": "2026-07-18",
+        "amountMinor": 2875000,
+        "counterparty": "Keystone Beverages Ltd"
+      },
+      {
+        "id": "DM6-2",
+        "docNumber": "INV-2026-602",
+        "date": "2026-08-19",
+        "amountMinor": 1150000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "DM6-3",
+        "docNumber": "INV-2026-603",
+        "date": "2026-09-21",
+        "amountMinor": 920000,
+        "counterparty": "Harbour Freight Co"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM6-1.pdf",
+    "DM6-2.pdf",
+    "delivery-note.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

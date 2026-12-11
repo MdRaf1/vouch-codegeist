@@ -1,0 +1,53 @@
+{
+  "id": "SD-missing-08",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-08",
+    "ref": "PBC-SD-missing-08",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Missing 2 of 3 invoices (MDY settings)",
+    "sampleLines": [
+      {
+        "id": "DM8-1",
+        "docNumber": "INV-2026-621",
+        "date": "2026-03-15",
+        "amountMinor": 1200000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "DM8-2",
+        "docNumber": "INV-2026-622",
+        "date": "2026-04-22",
+        "amountMinor": 1650000,
+        "counterparty": "Redwood Supply Co"
+      },
+      {
+        "id": "DM8-3",
+        "docNumber": "INV-2026-623",
+        "date": "2026-05-28",
+        "amountMinor": 890000,
+        "counterparty": "Crown Cold Storage"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "MDY"
+  },
+  "files": [
+    "DM8-1.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}
