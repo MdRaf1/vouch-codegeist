@@ -77,3 +77,59 @@ export function missingLinesMessage(
 export function unreadableFileMessage(name: string): string {
   return `We couldn't read ${name}. The auditor will check it.`;
 }
+
+export function noReportMessage(): string {
+  return 'This schedule has no supporting report. Attach the system report it was built from, showing the report name and run date.';
+}
+
+export function noScheduleMessage(): string {
+  return 'We found the report but no schedule. Attach the schedule (XLSX or CSV) built from it.';
+}
+
+export function scheduleTbMismatchMessage(
+  scheduleTotalMinor: number,
+  tbMinor: number
+): string {
+  return `The schedule totals ${formatAmountMinor(scheduleTotalMinor)}, but the trial balance shows ${formatAmountMinor(tbMinor)}. Correct the schedule or explain the difference in a reply.`;
+}
+
+export function reportTbMismatchMessage(
+  reportTotalMinor: number,
+  tbMinor: number
+): string {
+  return `The report totals ${formatAmountMinor(reportTotalMinor)}, but the trial balance shows ${formatAmountMinor(tbMinor)}. Correct the schedule or explain the difference in a reply.`;
+}
+
+export function reportTotalUnreadMessage(expectedMinor: number): string {
+  return `Couldn't read the report's total. Check it against ${formatAmountMinor(expectedMinor)}.`;
+}
+
+export function scheduleReportMismatchMessage(
+  scheduleTotalMinor: number,
+  reportTotalMinor: number
+): string {
+  return `The schedule totals ${formatAmountMinor(scheduleTotalMinor)}, but the report totals ${formatAmountMinor(reportTotalMinor)}. Correct the schedule or attach the matching report.`;
+}
+
+export function reportRunDateUnreadMessage(): string {
+  return "Couldn't find the report's run date. Check that it's a system export.";
+}
+
+export function wrongAsAtMessage(foundIso: string, asAtIso: string): string {
+  return `This report is as at ${foundIso}; the request asks for ${asAtIso}. Export it again as at ${asAtIso}.`;
+}
+
+export function asAtUnreadMessage(asAtIso: string): string {
+  return `Couldn't confirm the as-at date (${asAtIso}). Check the report header.`;
+}
+
+export function blankAmountsMessage(rows: number[]): string {
+  return `Rows ${rows.join(', ')} have no amount. Fill them in or remove them.`;
+}
+
+export function rowCountDiffersMessage(
+  scheduleRows: number,
+  reportRows: number
+): string {
+  return `The schedule has ${scheduleRows} rows; the report has ${reportRows}. ERP reports often wrap lines, so check manually.`;
+}

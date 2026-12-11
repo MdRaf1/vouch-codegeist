@@ -27,7 +27,7 @@ const SPACED_DOC_TOKEN_RE =
 const LABELED_DOC_NUMBER_RE =
   /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|invoice|inv|bill|cn|document|voucher|receipt|ref)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/.]*|[A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)(?![A-Za-z0-9])/gi;
 
-const DATE_TOKEN_RE =
+export const DATE_TOKEN_RE =
   /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|\d{2}))(?![A-Za-z0-9-])/gi;
 
 const PRIMARY_LABELED_DATE_RE =
@@ -109,7 +109,7 @@ const NON_DOC_PREFIXES = new Set([
 const MONEY_SIGNIFIER_RE =
   /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])/;
 
-function referenceYearFromSettings(s: Settings): number {
+export function referenceYearFromSettings(s: Settings): number {
   for (const candidate of [s.periodEnd, s.periodStart]) {
     const m = /^(\d{4})/.exec(candidate?.trim() ?? '');
     if (m) return Number(m[1]);
@@ -228,13 +228,13 @@ function maskNonMoneyTokens(text: string): string {
   return masked;
 }
 
-interface ScannedMoneyToken {
+export interface ScannedMoneyToken {
   minor: number;
   raw: string;
   looksLikeMoney: boolean;
 }
 
-function scanMoneyTokens(text: string): ScannedMoneyToken[] {
+export function scanMoneyTokens(text: string): ScannedMoneyToken[] {
   const masked = maskNonMoneyTokens(text);
   const tokens: ScannedMoneyToken[] = [];
   AMOUNT_TOKEN_RE.lastIndex = 0;
@@ -262,7 +262,7 @@ function scanMoneyTokens(text: string): ScannedMoneyToken[] {
   return tokens;
 }
 
-function extractLabeledTotal(text: string): number | null {
+export function extractLabeledTotal(text: string): number | null {
   const nonEmptyLines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
