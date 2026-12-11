@@ -271,6 +271,67 @@ describe('confirmedFields in schedule checks', () => {
     expect(reason).toBeDefined();
     expect(reason?.evidence?.[0].displayName).toContain('(confirmed by auditor)');
   });
+
+  test('extractScheduleEvidence reports confirmed asAt even when raw text contains expected asAt', () => {
+    const scheduleWithoutMetaDate: FileRecord = {
+      ...scheduleFile,
+      parse: {
+        ...scheduleFile.parse!,
+        sheets: [
+          {
+            ...scheduleFile.parse!.sheets![0],
+            metaDates: [],
+          },
+        ],
+      },
+    };
+    const reportFile: FileRecord = {
+      attachmentId: 'att-rep',
+      issueKey: 'VCH-20',
+      displayName: 'erp-report.pdf',
+      sha256: 'sha-rep',
+      mime: 'application/pdf',
+      size: 4096,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:05:00.000Z',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T01:05:01.000Z',
+      },
+      confirmedFields: {
+        fields: {
+          role: 'report',
+          total: 500000,
+          runDate: '2026-12-31',
+          asAt: '2026-11-30',
+        },
+        by: 'auditor-1',
+        at: '2026-12-11T00:00:00.000Z',
+        proposalId: 'prop-sched-3',
+      },
+    };
+    const pagesByFile = {
+      'att-sched': ['Customer,Amount\nA,5000.00'],
+      'att-rep': ['Aged Receivables Report\nPrinted 31 Dec 2026\nTotal 5,000.00'],
+    };
+
+    const res = runChecks(scheduleMeta, [scheduleWithoutMetaDate, reportFile], pagesByFile, SETTINGS);
+    expect(res.results.find((r) => r.check === 'linked')?.verdict).toBe('fail');
+    expect(
+      res.results.find((r) => r.check === 'linked')?.reasons.some((r) => r.code === 'WRONG_AS_AT')
+    ).toBe(true);
+
+    const summary = extractScheduleEvidence(
+      scheduleMeta,
+      [scheduleWithoutMetaDate, reportFile],
+      pagesByFile,
+      SETTINGS
+    );
+    expect(summary.asAtExpected).toBe('2026-12-31');
+    expect(summary.asAtFound).toBe('2026-11-30');
+  });
 });
 
 describe('confirmedFields in document checks', () => {

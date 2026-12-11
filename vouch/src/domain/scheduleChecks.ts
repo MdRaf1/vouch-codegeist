@@ -351,6 +351,34 @@ function findLabeledAsAtDate(
   return null;
 }
 
+function matchesExpectedAsAt(
+  primarySchedule: ClassifiedEntry | null,
+  primaryReport: ClassifiedEntry | null,
+  expectedIso: string,
+  dateOrder: DateOrder,
+  refYear: number
+): boolean {
+  const schedConfirmedAsAt = primarySchedule?.file.confirmedFields?.fields.asAt;
+  const repConfirmedAsAt = primaryReport?.file.confirmedFields?.fields.asAt;
+  const foundInScheduleMeta = schedConfirmedAsAt
+    ? schedConfirmedAsAt === expectedIso
+    : Boolean(primarySchedule?.sheet?.metaDates.some((m) => m.iso === expectedIso));
+  const foundInScheduleLabeled = Boolean(
+    primarySchedule &&
+      findLabeledAsAtDate(primarySchedule, dateOrder, refYear)?.iso === expectedIso
+  );
+  const foundInReportMeta = repConfirmedAsAt
+    ? repConfirmedAsAt === expectedIso
+    : Boolean(primaryReport?.sheet?.metaDates.some((m) => m.iso === expectedIso));
+  const foundInReportText = repConfirmedAsAt
+    ? repConfirmedAsAt === expectedIso
+    : Boolean(
+        primaryReport &&
+          textContainsDate(primaryReport.text, expectedIso, dateOrder, refYear)
+      );
+  return foundInScheduleMeta || foundInScheduleLabeled || foundInReportMeta || foundInReportText;
+}
+
 function countReportDataRows(
   text: string,
   sheet: SheetSummary | null
@@ -709,26 +737,7 @@ export function runScheduleChecks(
   if (!asAt || (!primarySchedule && !primaryReport)) {
     linkedVerdict = 'review';
   } else {
-    const schedConfirmedAsAt = primarySchedule?.file.confirmedFields?.fields.asAt;
-    const repConfirmedAsAt = primaryReport?.file.confirmedFields?.fields.asAt;
-    const foundInScheduleMeta = schedConfirmedAsAt
-      ? schedConfirmedAsAt === asAt
-      : Boolean(primarySchedule?.sheet?.metaDates.some((m) => m.iso === asAt));
-    const foundInScheduleLabeled = Boolean(
-      primarySchedule &&
-        findLabeledAsAtDate(primarySchedule, settings.dateOrder, refYear)?.iso === asAt
-    );
-    const foundInReportMeta = repConfirmedAsAt
-      ? repConfirmedAsAt === asAt
-      : Boolean(primaryReport?.sheet?.metaDates.some((m) => m.iso === asAt));
-    const foundInReportText = repConfirmedAsAt
-      ? repConfirmedAsAt === asAt
-      : Boolean(
-          primaryReport &&
-            textContainsDate(primaryReport.text, asAt, settings.dateOrder, refYear)
-        );
-
-    if (foundInScheduleMeta || foundInScheduleLabeled || foundInReportMeta || foundInReportText) {
+    if (matchesExpectedAsAt(primarySchedule, primaryReport, asAt, settings.dateOrder, refYear)) {
       linkedVerdict = 'pass';
     } else {
       const labeled =
@@ -832,23 +841,11 @@ export function extractScheduleEvidence(
 
   const asAtExpected = meta.schedule?.asAt?.trim() || null;
   let asAtFound: string | null = null;
-  if (asAtExpected) {
-    const foundInScheduleMeta = Boolean(
-      primarySchedule?.sheet?.metaDates.some((m) => m.iso === asAtExpected)
-    );
-    const foundInScheduleLabeled = Boolean(
-      primarySchedule &&
-        findLabeledAsAtDate(primarySchedule, dateOrder, refYear)?.iso === asAtExpected
-    );
-    const foundInReportMeta = Boolean(
-      primaryReport?.sheet?.metaDates.some((m) => m.iso === asAtExpected)
-    );
-    const foundInReportText = Boolean(
-      primaryReport && textContainsDate(primaryReport.text, asAtExpected, dateOrder, refYear)
-    );
-    if (foundInScheduleMeta || foundInScheduleLabeled || foundInReportMeta || foundInReportText) {
-      asAtFound = asAtExpected;
-    }
+  if (
+    asAtExpected &&
+    matchesExpectedAsAt(primarySchedule, primaryReport, asAtExpected, dateOrder, refYear)
+  ) {
+    asAtFound = asAtExpected;
   }
   if (!asAtFound) {
     const labeled =
