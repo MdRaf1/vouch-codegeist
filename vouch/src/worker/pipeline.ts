@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { RULE_VERSION, runSampleChecks } from '../domain/checks';
+import { RULE_VERSION, runChecks } from '../domain/checks';
 import { extractDocs } from '../domain/extract';
 import { stripJiraDuplicateSuffix } from '../domain/parse';
 import type {
@@ -11,7 +11,6 @@ import type {
   Trigger,
   VouchStatus,
 } from '../domain/types';
-import { vouchDocs, type DocEvidence } from '../domain/vouch';
 import type { JiraAttachment } from '../lib/jsm';
 import { extractPdfPages as defaultExtractPdfPages, looksScanned } from '../lib/pdf';
 import type { VouchRepo } from '../store/repo';
@@ -309,8 +308,8 @@ export async function processJob(
     updatedFiles.push(record);
   }
 
-  // Load cached page text per active parsed file and run ledger-guided vouching.
-  const evidenceByFile: Record<string, DocEvidence[]> = {};
+  // Load cached page text per active parsed file.
+  const pagesByFile: Record<string, string[]> = {};
   for (const file of updatedFiles) {
     if (file.state !== 'active') continue;
     if (!file.parse || file.parse.error) continue;
@@ -324,31 +323,15 @@ export async function processJob(
     }
 
     if (pages !== null) {
-      evidenceByFile[file.attachmentId] = vouchDocs(
-        pages,
-        file.parse.scannedPages,
-        meta.sampleLines,
-        settings
-      );
-    } else {
-      evidenceByFile[file.attachmentId] = [
-        {
-          pages: [1],
-          lineId: null,
-          amount: { status: 'unread', foundMinor: null },
-          date: { status: 'unread', foundIso: null },
-          otherDocNumbers: [],
-          readable: false,
-        },
-      ];
+      pagesByFile[file.attachmentId] = pages;
     }
   }
 
-  const { lines, results, warnings, overall } = runSampleChecks(
+  const { lines, results, warnings, overall } = runChecks(
     meta,
     updatedFiles,
-    settings,
-    evidenceByFile
+    pagesByFile,
+    settings
   );
 
   const run: CheckRun = {

@@ -25,9 +25,9 @@ import type {
   Settings,
   Verdict,
 } from './types';
-import type { DocEvidence } from './vouch';
+import { vouchDocs, type DocEvidence } from './vouch';
 
-export const RULE_VERSION = 'sample-1';
+export const RULE_VERSION = 'v2';
 
 interface MatchedDoc {
   file: FileRecord;
@@ -513,4 +513,82 @@ export function runSampleChecks(
   const overall = worstVerdict([linkedVerdict, completeVerdict]);
 
   return { lines, results, warnings, overall };
+}
+
+export function runScheduleChecks(
+  _meta: RequestMeta,
+  _files: FileRecord[],
+  _pagesByFile: Record<string, string[]>,
+  _settings: Settings
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  return {
+    lines: [],
+    results: [
+      { check: 'source', verdict: 'review', reasons: [] },
+      { check: 'complete', verdict: 'review', reasons: [] },
+      { check: 'linked', verdict: 'review', reasons: [] },
+    ],
+    warnings: [],
+    overall: 'review',
+  };
+}
+
+export function runDocumentChecks(
+  _meta: RequestMeta,
+  _files: FileRecord[],
+  _pagesByFile: Record<string, string[]>,
+  _settings: Settings
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  return {
+    lines: [],
+    results: [
+      { check: 'complete', verdict: 'review', reasons: [] },
+      { check: 'linked', verdict: 'review', reasons: [] },
+    ],
+    warnings: [],
+    overall: 'review',
+  };
+}
+
+export function runChecks(
+  meta: RequestMeta,
+  files: FileRecord[],
+  pagesByFile: Record<string, string[]>,
+  settings: Settings
+): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
+  if (meta.kind === 'sample') {
+    const evidenceByFile: Record<string, DocEvidence[]> = {};
+    for (const file of files) {
+      if (file.state !== 'active') continue;
+      if (!file.parse || file.parse.error) continue;
+      const pages = pagesByFile[file.attachmentId];
+      if (pages !== undefined) {
+        evidenceByFile[file.attachmentId] = vouchDocs(
+          pages,
+          file.parse.scannedPages,
+          meta.sampleLines,
+          settings
+        );
+      } else {
+        evidenceByFile[file.attachmentId] = [
+          {
+            pages: [1],
+            lineId: null,
+            amount: { status: 'unread', foundMinor: null },
+            date: { status: 'unread', foundIso: null },
+            otherDocNumbers: [],
+            readable: false,
+          },
+        ];
+      }
+    }
+    return runSampleChecks(meta, files, settings, evidenceByFile);
+  }
+  if (meta.kind === 'schedule') {
+    return runScheduleChecks(meta, files, pagesByFile, settings);
+  }
+  if (meta.kind === 'document') {
+    return runDocumentChecks(meta, files, pagesByFile, settings);
+  }
+  throw new Error(`Unknown request kind: ${String(meta.kind)}`);
 }
