@@ -1,14 +1,46 @@
 import api, { route } from '@forge/api';
-import { DEMO_ENGAGEMENT } from '../demo/demoData';
+import { Queue } from '@forge/events';
+import { kvs } from '@forge/kvs';
+import { DEMO_ENGAGEMENT, resolveDemoDueDate, type DemoRequest } from '../demo/demoData';
+import { getDemoFile } from '../demo/demoFiles';
+import { projectFromIssueKey } from '../domain/engagement';
 import { formatDisplayDate } from '../domain/messages';
-import type { DateOrder, RequestMeta, Settings, VouchStatus } from '../domain/types';
+import type {
+  DateOrder,
+  FileRecord,
+  Override,
+  RequestMeta,
+  Settings,
+  Snapshot,
+  VouchStatus,
+} from '../domain/types';
+import { demoProgressKey } from '../store/keys';
 import {
+  getLatestRun,
+  getRequest,
   getSettings,
+  listFiles,
   listRequests,
+  loadPages,
+  loadPagesByHash,
+  saveFile,
+  savePages,
+  savePagesByHash,
   saveRequest,
+  saveRun,
   saveSettings,
+  type KvsLike,
   type VouchRepo,
 } from '../store/repo';
+import { QUEUE_KEY } from '../worker/onEvent';
+import { processJob, type CheckJob } from '../worker/pipeline';
+import { attachFile, type UploadedAttachment } from './attach';
+import {
+  downloadAttachment,
+  listAttachments,
+  postCustomerComment,
+  setStatus,
+} from './jsm';
 
 export const DEFAULT_PROJECT_KEY = 'VCH';
 export const DEFAULT_REQUEST_TYPE_NAME = 'Questions for finance';
@@ -25,6 +57,34 @@ export const DEFAULT_STATUS_MAP: Partial<Record<VouchStatus, string>> = {
 
 const ALLOWED_REQUIRED_FIELDS = new Set(['summary', 'description', 'duedate']);
 const DUE_DATE_OFFSET_DAYS = 7;
+const RUNNING_STALE_MS = 15 * 60 * 1000;
+
+export type DemoProgressState = 'idle' | 'running' | 'done' | 'failed';
+
+export interface DemoProgress {
+  state: DemoProgressState;
+  created: number;
+  total: number;
+  current?: string;
+  problems: string[];
+  updatedAt?: string;
+}
+
+export type DemoLoadJob = {
+  type: 'demo-load';
+  projectKey: string;
+  requestTypeName: string;
+  entityName: string;
+  periodStart: string;
+  periodEnd: string;
+  accountId: string;
+}
+
+export interface AdminServiceProject {
+  projectKey: string;
+  projectName: string;
+  serviceDeskId: string;
+}
 
 export interface DemoJiraResponse {
   ok: boolean;
@@ -70,25 +130,45 @@ export interface SetupInput {
   statusMap?: Partial<Record<VouchStatus, string>>;
 }
 
-export interface LoadDemoEngagementResult {
-  created: string[];
-  skipped: string[];
-}
-
-export interface LoadDemoEngagementDeps {
+export interface StartDemoLoadDeps {
   accountId: string;
-  repo: Pick<VouchRepo, 'getSettings' | 'saveSettings' | 'listRequests' | 'saveRequest'>;
-  requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>;
   projectKey?: string;
   requestTypeName?: string;
   entityName?: string;
   periodStart?: string;
   periodEnd?: string;
+  kvs: KvsLike;
+  repo: Pick<VouchRepo, 'getSettings' | 'listRequests'>;
+  enqueueDemoLoad: (job: DemoLoadJob) => Promise<void>;
+  now?: () => Date;
+}
+
+export interface RunDemoLoadDeps {
+  kvs: KvsLike;
+  repo: Pick<
+    VouchRepo,
+    | 'getSettings'
+    | 'saveSettings'
+    | 'listRequests'
+    | 'getRequest'
+    | 'saveRequest'
+    | 'listFiles'
+    | 'getLatestRun'
+  >;
+  requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>;
+  attachFile: (
+    issueKey: string,
+    filename: string,
+    bytes: Uint8Array,
+    mime: string
+  ) => Promise<UploadedAttachment>;
+  runPipeline: (job: CheckJob) => Promise<'saved' | 'stale' | 'ignored'>;
+  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'already' | 'no-match'>;
   now?: () => Date;
 }
 
 type ServiceDeskList = {
-  values?: Array<{ id?: string; projectKey?: string }>;
+  values?: Array<{ id?: string; projectKey?: string; projectName?: string }>;
 };
 
 type RequestTypeList = {
@@ -104,6 +184,10 @@ type CreatedRequestResponse = {
   _links?: { web?: string };
 };
 
+type MyPermissionsResponse = {
+  permissions?: Record<string, { havePermission?: unknown } | undefined>;
+};
+
 function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
@@ -113,37 +197,46 @@ function formatDatePlusDays(base: Date, days: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-function createAsUserRequestJira(): (
-  path: string,
-  init?: DemoRequestInit
-) => Promise<DemoJiraResponse> {
+function createRouteRequestJira(
+  mode: 'asUser' | 'asApp'
+): (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse> {
+  const caller = () => (mode === 'asApp' ? api.asApp() : api.asUser());
   return (path, init) => {
     if (path === '/rest/servicedeskapi/servicedesk') {
-      return api.asUser().requestJira(route`/rest/servicedeskapi/servicedesk`, init);
+      return caller().requestJira(route`/rest/servicedeskapi/servicedesk`, init);
+    }
+    if (path === '/rest/servicedeskapi/servicedesk?limit=50') {
+      return caller().requestJira(route`/rest/servicedeskapi/servicedesk?limit=50`, init);
     }
     if (path === '/rest/servicedeskapi/request') {
-      return api.asUser().requestJira(route`/rest/servicedeskapi/request`, init);
+      return caller().requestJira(route`/rest/servicedeskapi/request`, init);
+    }
+    const permMatch = /^\/rest\/api\/3\/mypermissions\?projectKey=([^&]+)&permissions=ADMINISTER_PROJECTS$/.exec(
+      path
+    );
+    if (permMatch) {
+      const projectKey = decodeURIComponent(permMatch[1]);
+      return caller().requestJira(
+        route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=ADMINISTER_PROJECTS`,
+        init
+      );
     }
     const fieldMatch =
       /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype\/([^/]+)\/field$/.exec(path);
     if (fieldMatch) {
       const [, serviceDeskId, requestTypeId] = fieldMatch;
-      return api
-        .asUser()
-        .requestJira(
-          route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype/${requestTypeId}/field`,
-          init
-        );
+      return caller().requestJira(
+        route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype/${requestTypeId}/field`,
+        init
+      );
     }
     const typeMatch = /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype$/.exec(path);
     if (typeMatch) {
       const serviceDeskId = typeMatch[1];
-      return api
-        .asUser()
-        .requestJira(
-          route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype`,
-          init
-        );
+      return caller().requestJira(
+        route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype`,
+        init
+      );
     }
     throw new Error(`Unsupported JSM path: ${path}`);
   };
@@ -159,7 +252,9 @@ async function resolveServiceDeskAndRequestType(
     throw new Error(`Failed to list service desks (${desksRes.status}): ${await desksRes.text()}`);
   }
   const desksData = (await desksRes.json()) as ServiceDeskList;
-  const desk = (desksData.values ?? []).find((d) => d.projectKey === projectKey);
+  const desk = (desksData.values ?? []).find(
+    (d) => d.projectKey?.toUpperCase() === projectKey.toUpperCase()
+  );
   if (!desk?.id) {
     throw new Error(`Service desk not found for project ${projectKey}`);
   }
@@ -331,12 +426,90 @@ export async function saveSetupWithDeps(
   };
 }
 
-export async function loadDemoEngagementWithDeps(
-  deps: LoadDemoEngagementDeps
-): Promise<LoadDemoEngagementResult> {
+export async function listAdminServiceProjectsWithDeps(
+  requestJiraAsUser: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>
+): Promise<{ projects: AdminServiceProject[] }> {
+  const desksRes = await requestJiraAsUser('/rest/servicedeskapi/servicedesk?limit=50');
+  if (!desksRes.ok) {
+    throw new Error(
+      `Failed to list service desks (${desksRes.status}): ${await desksRes.text()}`
+    );
+  }
+  const desksData = (await desksRes.json()) as ServiceDeskList;
+  const desks = (desksData.values ?? []).filter(
+    (d): d is { id: string; projectKey: string; projectName?: string } =>
+      Boolean(d.id && d.projectKey && d.projectKey.trim())
+  );
+
+  const projects: AdminServiceProject[] = [];
+  for (const desk of desks) {
+    const key = desk.projectKey.trim();
+    try {
+      const permRes = await requestJiraAsUser(
+        `/rest/api/3/mypermissions?projectKey=${encodeURIComponent(key)}&permissions=ADMINISTER_PROJECTS`
+      );
+      if (!permRes.ok) continue;
+      const permData = (await permRes.json()) as MyPermissionsResponse;
+      if (permData?.permissions?.ADMINISTER_PROJECTS?.havePermission) {
+        projects.push({
+          projectKey: key,
+          projectName: desk.projectName?.trim() || key,
+          serviceDeskId: String(desk.id),
+        });
+      }
+    } catch {
+      // Skip projects where permission lookup fails
+    }
+  }
+
+  projects.sort((a, b) => a.projectKey.localeCompare(b.projectKey));
+  return { projects };
+}
+
+export async function getDemoProgressWithDeps(
+  projectKey: string,
+  store: KvsLike
+): Promise<DemoProgress> {
+  const saved = await store.get<DemoProgress>(demoProgressKey(projectKey));
+  if (!saved) {
+    return {
+      state: 'idle',
+      created: 0,
+      total: DEMO_ENGAGEMENT.requests.length,
+      problems: [],
+    };
+  }
+  return {
+    state: saved.state,
+    created: typeof saved.created === 'number' ? saved.created : 0,
+    total: typeof saved.total === 'number' ? saved.total : DEMO_ENGAGEMENT.requests.length,
+    ...(saved.current ? { current: saved.current } : {}),
+    problems: Array.isArray(saved.problems) ? saved.problems : [],
+    ...(saved.updatedAt ? { updatedAt: saved.updatedAt } : {}),
+  };
+}
+
+function isRunningAndFresh(progress: DemoProgress | undefined, nowMs: number): boolean {
+  if (!progress || progress.state !== 'running') return false;
+  if (!progress.updatedAt) return false;
+  const updatedMs = Date.parse(progress.updatedAt);
+  if (!Number.isFinite(updatedMs)) return false;
+  return nowMs - updatedMs < RUNNING_STALE_MS;
+}
+
+export async function startDemoLoadWithDeps(deps: StartDemoLoadDeps): Promise<DemoProgress> {
+  if (!deps.accountId) {
+    throw new Error('Missing calling user accountId for raiseOnBehalfOf');
+  }
+
+  const now = deps.now ?? (() => new Date());
+  const nowDate = now();
   const savedSettings = await deps.repo.getSettings();
-  const projectKey =
-    nonEmpty(deps.projectKey) ?? nonEmpty(savedSettings?.projectKey) ?? DEFAULT_PROJECT_KEY;
+  const projectKey = (
+    nonEmpty(deps.projectKey) ??
+    nonEmpty(savedSettings?.projectKey) ??
+    DEFAULT_PROJECT_KEY
+  ).toUpperCase();
   const requestTypeName = nonEmpty(deps.requestTypeName) ?? DEFAULT_REQUEST_TYPE_NAME;
   const entityName =
     nonEmpty(deps.entityName) ?? nonEmpty(savedSettings?.entityName) ?? DEMO_ENGAGEMENT.entityName;
@@ -346,107 +519,332 @@ export async function loadDemoEngagementWithDeps(
     DEMO_ENGAGEMENT.periodStart;
   const periodEnd =
     nonEmpty(deps.periodEnd) ?? nonEmpty(savedSettings?.periodEnd) ?? DEMO_ENGAGEMENT.periodEnd;
-  const now = deps.now ?? (() => new Date());
 
-  const existingRequests = await deps.repo.listRequests();
-  const existingRefs = new Set(existingRequests.map((r) => r.ref));
+  const progressKey = demoProgressKey(projectKey);
+  const existing = await deps.kvs.get<DemoProgress>(progressKey);
+  if (isRunningAndFresh(existing, nowDate.getTime())) {
+    return existing!;
+  }
 
-  const skipped: string[] = [];
-  const toCreate = DEMO_ENGAGEMENT.requests.filter((demoReq) => {
-    if (existingRefs.has(demoReq.ref)) {
-      skipped.push(demoReq.ref);
-      return false;
-    }
-    return true;
+  const demoRefs = new Set(DEMO_ENGAGEMENT.requests.map((r) => r.ref));
+  const existingReqs = await deps.repo.listRequests();
+  const existingCount = existingReqs.filter(
+    (r) => projectFromIssueKey(r.issueKey) === projectKey && demoRefs.has(r.ref)
+  ).length;
+
+  const initialProgress: DemoProgress = {
+    state: 'running',
+    created: existingCount,
+    total: DEMO_ENGAGEMENT.requests.length,
+    current: 'Starting…',
+    problems: [],
+    updatedAt: nowDate.toISOString(),
+  };
+  await deps.kvs.set(progressKey, initialProgress);
+
+  await deps.enqueueDemoLoad({
+    type: 'demo-load',
+    projectKey,
+    requestTypeName,
+    entityName,
+    periodStart,
+    periodEnd,
+    accountId: deps.accountId,
   });
 
-  let serviceDeskId = savedSettings?.serviceDeskId ?? '';
-  let requestTypeId = savedSettings?.requestTypeId ?? '';
-  const created: string[] = [];
+  return initialProgress;
+}
 
-  if (toCreate.length > 0) {
-    if (!deps.accountId) {
-      throw new Error('Missing calling user accountId for raiseOnBehalfOf');
+function buildDemoDescription(
+  demoReq: DemoRequest,
+  entityName: string,
+  periodStart: string,
+  periodEnd: string
+): string {
+  const periodLabel = `${formatDisplayDate(periodStart)} to ${formatDisplayDate(periodEnd)}`;
+  if (demoReq.kind === 'sample') {
+    return (
+      `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+      `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`
+    );
+  }
+  if (demoReq.kind === 'schedule') {
+    return (
+      `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+      `Please attach the schedule and system report as at ${formatDisplayDate(demoReq.schedule?.asAt ?? periodEnd)}.`
+    );
+  }
+  return (
+    `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
+    `Please attach the supporting statement covering ${formatDisplayDate(demoReq.document?.periodStart ?? periodStart)} to ${formatDisplayDate(demoReq.document?.periodEnd ?? periodEnd)}.`
+  );
+}
+
+function buildActiveFileHashes(files: FileRecord[]): Record<string, string> {
+  const hashes: Record<string, string> = {};
+  for (const file of files) {
+    if (file.state === 'active') {
+      hashes[file.attachmentId] = file.sha256;
     }
+  }
+  return hashes;
+}
 
+async function trySetStatus(
+  setStatusFn: RunDemoLoadDeps['setStatus'],
+  issueKey: string,
+  targetStatus: string | undefined
+): Promise<void> {
+  if (!targetStatus?.trim()) return;
+  try {
+    await setStatusFn(issueKey, targetStatus.trim());
+  } catch (err) {
+    console.warn(`[demo] setStatus(${issueKey}, "${targetStatus}") failed:`, err);
+  }
+}
+
+export async function runDemoLoadJob(
+  job: DemoLoadJob,
+  deps: RunDemoLoadDeps
+): Promise<DemoProgress> {
+  const now = deps.now ?? (() => new Date());
+  const projectKey = job.projectKey.trim().toUpperCase();
+  const progressKey = demoProgressKey(projectKey);
+  const total = DEMO_ENGAGEMENT.requests.length;
+  const problems: string[] = [];
+  let created = 0;
+  let lastSeq = 0;
+  const nextSeq = (): number => {
+    const candidate = now().getTime();
+    lastSeq = candidate > lastSeq ? candidate : lastSeq + 1;
+    return lastSeq;
+  };
+
+  const writeProgress = async (state: DemoProgressState, current?: string): Promise<DemoProgress> => {
+    const progress: DemoProgress = {
+      state,
+      created,
+      total,
+      ...(current ? { current } : {}),
+      problems: [...problems],
+      updatedAt: now().toISOString(),
+    };
+    await deps.kvs.set(progressKey, progress);
+    return progress;
+  };
+
+  try {
+    const savedSettings = await deps.repo.getSettings();
     const resolved = await resolveServiceDeskAndRequestType(
       projectKey,
-      requestTypeName,
+      job.requestTypeName,
       deps.requestJira
     );
-    serviceDeskId = resolved.serviceDeskId;
-    requestTypeId = resolved.requestTypeId;
 
-    const dueDate = formatDatePlusDays(now(), DUE_DATE_OFFSET_DAYS);
+    const settingsToSave: Settings = {
+      projectKey,
+      serviceDeskId: resolved.serviceDeskId,
+      requestTypeId: resolved.requestTypeId,
+      entityName: job.entityName,
+      periodStart: job.periodStart,
+      periodEnd: job.periodEnd,
+      currency: DEMO_ENGAGEMENT.currency,
+      amountToleranceMinor: DEMO_ENGAGEMENT.amountToleranceMinor,
+      dateOrder: DEMO_ENGAGEMENT.dateOrder,
+      statusMap: {
+        ...DEFAULT_STATUS_MAP,
+        ...(savedSettings?.statusMap ?? {}),
+      },
+    };
+    await deps.repo.saveSettings(settingsToSave);
 
-    for (const demoReq of toCreate) {
+    const existingReqs = await deps.repo.listRequests();
+    const existingRefsInProject = new Set(
+      existingReqs
+        .filter((r) => projectFromIssueKey(r.issueKey) === projectKey)
+        .map((r) => r.ref)
+    );
+
+    const todayIso = now().toISOString().slice(0, 10);
+
+    for (const demoReq of DEMO_ENGAGEMENT.requests) {
+      if (existingRefsInProject.has(demoReq.ref)) {
+        created += 1;
+        await writeProgress('running', `${demoReq.ref} (skipped)`);
+        continue;
+      }
+
+      await writeProgress('running', demoReq.ref);
+
+      const dueDate = resolveDemoDueDate(demoReq.dueOffsetDays, todayIso);
       const summary = `${demoReq.ref} — ${demoReq.title}`;
-      const periodLabel = `${formatDisplayDate(periodStart)} to ${formatDisplayDate(periodEnd)}`;
-      const description =
-        demoReq.kind === 'sample'
-          ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
-            `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`
-          : demoReq.kind === 'schedule'
-            ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
-              `Please attach the schedule and system report as at ${formatDisplayDate(demoReq.schedule?.asAt ?? periodEnd)}.`
-            : `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodLabel}). ` +
-              `Please attach the supporting statement covering ${formatDisplayDate(demoReq.document?.periodStart ?? periodStart)} to ${formatDisplayDate(demoReq.document?.periodEnd ?? periodEnd)}.`;
+      const description = buildDemoDescription(
+        demoReq,
+        job.entityName,
+        job.periodStart,
+        job.periodEnd
+      );
 
       const createdReq = await postServiceDeskRequest(
-        serviceDeskId,
-        requestTypeId,
+        resolved.serviceDeskId,
+        resolved.requestTypeId,
         summary,
         description,
         dueDate,
-        deps.accountId,
+        job.accountId,
         deps.requestJira
       );
 
-      const meta: RequestMeta = {
+      const initialMeta: RequestMeta = {
         issueKey: createdReq.issueKey,
         ref: demoReq.ref,
         area: demoReq.area,
         kind: demoReq.kind,
         title: demoReq.title,
+        owner: demoReq.owner,
+        dueDate,
+        createdAt: now().toISOString(),
         sampleLines: demoReq.sampleLines,
         ...(demoReq.schedule ? { schedule: demoReq.schedule } : {}),
         ...(demoReq.document ? { document: demoReq.document } : {}),
         status: 'requested',
       };
-      await deps.repo.saveRequest(meta);
-      created.push(createdReq.issueKey);
+      await deps.repo.saveRequest(initialMeta);
+
+      // Attach initial files
+      for (const filename of demoReq.seed.files) {
+        const file = getDemoFile(filename);
+        await deps.attachFile(createdReq.issueKey, filename, file.bytes, file.mime);
+      }
+
+      // Submit through the real check pipeline
+      if (
+        demoReq.seed.action === 'submit' ||
+        demoReq.seed.action === 'accept' ||
+        demoReq.seed.action === 'reopen'
+      ) {
+        await deps.runPipeline({
+          issueKey: createdReq.issueKey,
+          seq: nextSeq(),
+          trigger: 'submit',
+        });
+
+        if (demoReq.seed.bounceTwice) {
+          await deps.runPipeline({
+            issueKey: createdReq.issueKey,
+            seq: nextSeq(),
+            trigger: 'submit',
+          });
+        }
+      }
+
+      // Accept (or override & accept) through the same snapshot/override model as auditor.ts
+      if (demoReq.seed.action === 'accept' || demoReq.seed.action === 'reopen') {
+        const [metaAfterSubmit, files, run] = await Promise.all([
+          deps.repo.getRequest(createdReq.issueKey),
+          deps.repo.listFiles(createdReq.issueKey),
+          deps.repo.getLatestRun(createdReq.issueKey),
+        ]);
+
+        if (metaAfterSubmit && run) {
+          const acceptedAt = now().toISOString();
+          const snapshot: Snapshot = {
+            runId: run.id,
+            seq: run.seq,
+            acceptedBy: job.accountId,
+            acceptedAt,
+            fileHashes: buildActiveFileHashes(files),
+            note: 'Demo data',
+          };
+
+          if (demoReq.seed.overrideReason && run.overall === 'fail') {
+            const failedChecks = run.results
+              .filter((r) => r.verdict === 'fail')
+              .map((r) => r.check);
+            const override: Override = {
+              runId: run.id,
+              by: job.accountId,
+              at: acceptedAt,
+              reason: demoReq.seed.overrideReason,
+              checks: failedChecks,
+            };
+            const { reopened: _prevReopened, ...rest } = metaAfterSubmit;
+            await deps.repo.saveRequest({
+              ...rest,
+              status: 'accepted',
+              snapshot,
+              overrides: [...(metaAfterSubmit.overrides ?? []), override],
+              changedAfterSubmit: false,
+            });
+            await trySetStatus(deps.setStatus, createdReq.issueKey, settingsToSave.statusMap.accepted);
+          } else if (run.overall !== 'fail') {
+            const { reopened: _prevReopened, ...rest } = metaAfterSubmit;
+            await deps.repo.saveRequest({
+              ...rest,
+              status: 'accepted',
+              snapshot,
+              changedAfterSubmit: false,
+            });
+            await trySetStatus(deps.setStatus, createdReq.issueKey, settingsToSave.statusMap.accepted);
+          }
+        }
+      }
+
+      // Reopen by uploading extra file(s) and running upload trigger through the real pipeline
+      if (demoReq.seed.action === 'reopen' && demoReq.seed.extraFiles?.length) {
+        for (const extraName of demoReq.seed.extraFiles) {
+          const extra = getDemoFile(extraName);
+          await deps.attachFile(createdReq.issueKey, extraName, extra.bytes, extra.mime);
+        }
+        await deps.runPipeline({
+          issueKey: createdReq.issueKey,
+          seq: nextSeq(),
+          trigger: 'upload',
+        });
+      }
+
+      // Verify actual status against planned target — NEVER force a state
+      const finalMeta = await deps.repo.getRequest(createdReq.issueKey);
+      if (demoReq.seed.target === 'changed_after_acceptance') {
+        if (!finalMeta || finalMeta.status !== 'ready_review' || !finalMeta.reopened) {
+          const actual = finalMeta
+            ? `${finalMeta.status}${finalMeta.reopened ? ' (reopened)' : ''}`
+            : 'missing';
+          problems.push(`${demoReq.ref}: expected changed_after_acceptance, got ${actual}`);
+        }
+      } else {
+        const expectedStatus: VouchStatus =
+          demoReq.seed.target === 'requested_overdue' ? 'requested' : demoReq.seed.target;
+        if (!finalMeta || finalMeta.status !== expectedStatus) {
+          problems.push(
+            `${demoReq.ref}: expected ${expectedStatus}, got ${finalMeta?.status ?? 'missing'}`
+          );
+        }
+      }
+
+      created += 1;
+      await writeProgress('running', demoReq.ref);
     }
+
+    return await writeProgress('done');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    problems.push(message);
+    return await writeProgress('failed');
   }
-
-  const settingsToSave: Settings = {
-    projectKey,
-    serviceDeskId,
-    requestTypeId,
-    entityName,
-    periodStart,
-    periodEnd,
-    currency: DEFAULT_CURRENCY,
-    amountToleranceMinor: DEFAULT_AMOUNT_TOLERANCE_MINOR,
-    dateOrder: DEFAULT_DATE_ORDER,
-    statusMap: {
-      ...DEFAULT_STATUS_MAP,
-      ...(savedSettings?.statusMap ?? {}),
-    },
-  };
-  await deps.repo.saveSettings(settingsToSave);
-
-  return { created, skipped };
 }
 
-const defaultRepoSlice: Pick<
-  VouchRepo,
-  'getSettings' | 'saveSettings' | 'listRequests' | 'saveRequest'
-> = {
+const defaultRepoSlice = {
   getSettings,
   saveSettings,
   listRequests,
+  getRequest,
   saveRequest,
+  listFiles,
+  getLatestRun,
 };
+
+const demoQueue = new Queue<DemoLoadJob>({ key: QUEUE_KEY });
 
 export async function getSetup(): Promise<SetupData> {
   return getSetupWithDeps(defaultRepoSlice);
@@ -456,17 +854,61 @@ export async function saveSetup(input: SetupInput): Promise<SetupData> {
   return saveSetupWithDeps(input, defaultRepoSlice);
 }
 
-export async function loadDemoEngagement(
+export async function listAdminServiceProjects(): Promise<{ projects: AdminServiceProject[] }> {
+  return listAdminServiceProjectsWithDeps(createRouteRequestJira('asUser'));
+}
+
+export async function getDemoProgress(projectKey: string): Promise<DemoProgress> {
+  return getDemoProgressWithDeps(projectKey, kvs);
+}
+
+export async function startDemoLoad(
   accountId: string,
   overrides: Pick<
     SetupInput,
     'projectKey' | 'requestTypeName' | 'entityName' | 'periodStart' | 'periodEnd'
   > = {}
-): Promise<LoadDemoEngagementResult> {
-  return loadDemoEngagementWithDeps({
+): Promise<DemoProgress> {
+  return startDemoLoadWithDeps({
     accountId,
+    kvs,
     repo: defaultRepoSlice,
-    requestJira: createAsUserRequestJira(),
+    enqueueDemoLoad: async (job) => {
+      await demoQueue.push({
+        body: job,
+        concurrency: { key: `demo-load:${job.projectKey}`, limit: 1 },
+      });
+    },
     ...overrides,
+  });
+}
+
+export async function runDemoLoadJobDefault(job: DemoLoadJob): Promise<DemoProgress> {
+  return runDemoLoadJob(job, {
+    kvs,
+    repo: defaultRepoSlice,
+    requestJira: createRouteRequestJira('asApp'),
+    attachFile,
+    runPipeline: (checkJob) =>
+      processJob(checkJob, {
+        repo: {
+          getSettings,
+          getRequest,
+          getLatestRun,
+          saveRequest,
+          listFiles,
+          saveFile,
+          savePages,
+          loadPages,
+          savePagesByHash,
+          loadPagesByHash,
+          saveRun,
+        },
+        listAttachments,
+        downloadAttachment,
+        setStatus,
+        postCustomerComment,
+      }),
+    setStatus,
   });
 }

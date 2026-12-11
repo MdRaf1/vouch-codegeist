@@ -1,7 +1,15 @@
 import Resolver from '@forge/resolver';
 import type { CheckRun, FileRecord, RequestMeta, Trigger } from '../domain/types';
 import { toPortalView, type PortalView } from '../frontend/viewModel';
-import { getSetup, loadDemoEngagement, saveSetup, type SetupInput } from '../lib/demo';
+import { canBrowseProject } from '../lib/access';
+import {
+  getDemoProgress,
+  getSetup,
+  listAdminServiceProjects,
+  saveSetup,
+  startDemoLoad,
+  type SetupInput,
+} from '../lib/demo';
 import {
   getLatestRun,
   getRequest,
@@ -152,6 +160,14 @@ resolver.define('saveSetup', async (req) => {
   }
 });
 
+resolver.define('listAdminServiceProjects', async () => {
+  try {
+    return await listAdminServiceProjects();
+  } catch (err: unknown) {
+    return { projects: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
 resolver.define('loadDemoEngagement', async (req) => {
   const accountId = typeof req.context?.accountId === 'string' ? req.context.accountId : '';
   const overrides = {
@@ -162,7 +178,27 @@ resolver.define('loadDemoEngagement', async (req) => {
     periodEnd: readOptionalString(req.payload, 'periodEnd'),
   };
   try {
-    return await loadDemoEngagement(accountId, overrides);
+    const setup = await getSetup();
+    const targetProject = overrides.projectKey ?? setup.projectKey;
+    const allowed = await canBrowseProject(targetProject);
+    if (!allowed) {
+      return { error: 'Not allowed to access this project' };
+    }
+    return await startDemoLoad(accountId, { ...overrides, projectKey: targetProject });
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+resolver.define('getDemoProgress', async (req) => {
+  try {
+    const requestedProject = readOptionalString(req.payload, 'projectKey');
+    const targetProject = requestedProject ?? (await getSetup()).projectKey;
+    const allowed = await canBrowseProject(targetProject);
+    if (!allowed) {
+      return { error: 'Not allowed to access this project' };
+    }
+    return await getDemoProgress(targetProject);
   } catch (err: unknown) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
