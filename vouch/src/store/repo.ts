@@ -5,6 +5,7 @@ import {
   projectFromIssueKey,
   type RequestSummary,
 } from '../domain/engagement';
+import type { Proposal } from '../domain/proposals';
 import type { CheckRun, FileRecord, RequestMeta, Settings } from '../domain/types';
 import {
   REQUESTS_INDEX_KEY,
@@ -15,6 +16,7 @@ import {
   hashPagesCountKey,
   latestRunKey,
   pageKey,
+  proposalsKey,
   requestKey,
   runKey,
   runsIndexKey,
@@ -23,6 +25,7 @@ import {
 
 export const MAX_PAGE_BYTES = 200 * 1024;
 export const MAX_RUNS_HISTORY = 10;
+export const MAX_PROPOSALS_PER_REQUEST = 20;
 
 export interface KvsLike {
   get<T>(key: string): Promise<T | undefined>;
@@ -53,6 +56,8 @@ export interface VouchRepo {
   getLatestRun(issueKey: string): Promise<CheckRun | null>;
   listRuns(issueKey: string, limit?: number): Promise<CheckRun[]>;
   saveRun(run: CheckRun): Promise<'saved' | 'stale'>;
+  listProposals(issueKey: string): Promise<Proposal[]>;
+  saveProposal(proposal: Proposal): Promise<void>;
 }
 
 export interface RepoOptions {
@@ -291,6 +296,37 @@ export function createRepo(client: KvsLike, opts?: RepoOptions): VouchRepo {
 
       return 'saved';
     },
+    async listProposals(issueKey: string): Promise<Proposal[]> {
+      return (await client.get<Proposal[]>(proposalsKey(issueKey))) ?? [];
+    },
+
+    async saveProposal(proposal: Proposal): Promise<void> {
+      const key = proposalsKey(proposal.issueKey);
+      const existing = (await client.get<Proposal[]>(key)) ?? [];
+      const idx = existing.findIndex((p) => p.id === proposal.id);
+      const next = idx >= 0
+        ? existing.map((p, i) => (i === idx ? proposal : p))
+        : [...existing, proposal];
+
+      if (next.length > MAX_PROPOSALS_PER_REQUEST) {
+        const dropCount = next.length - MAX_PROPOSALS_PER_REQUEST;
+        const indexed = next.map((p, i) => ({ p, i }));
+        indexed.sort((a, b) => {
+          const aRej = a.p.state === 'rejected' ? 0 : 1;
+          const bRej = b.p.state === 'rejected' ? 0 : 1;
+          if (aRej !== bRej) return aRej - bRej;
+          const aTime = a.p.state === 'rejected' ? (a.p.decidedAt ?? a.p.at) : a.p.at;
+          const bTime = b.p.state === 'rejected' ? (b.p.decidedAt ?? b.p.at) : b.p.at;
+          const cmp = aTime.localeCompare(bTime);
+          return cmp !== 0 ? cmp : a.i - b.i;
+        });
+        const toDrop = new Set(indexed.slice(0, dropCount).map((entry) => entry.i));
+        await client.set(key, next.filter((_, i) => !toDrop.has(i)));
+        return;
+      }
+
+      await client.set(key, next);
+    },
   };
 }
 
@@ -312,3 +348,5 @@ export const loadPagesByHash = defaultRepo.loadPagesByHash;
 export const getLatestRun = defaultRepo.getLatestRun;
 export const listRuns = defaultRepo.listRuns;
 export const saveRun = defaultRepo.saveRun;
+export const listProposals = defaultRepo.listProposals;
+export const saveProposal = defaultRepo.saveProposal;

@@ -42,6 +42,8 @@ modules:
         - list-blockers
         - explain-request
         - draft-follow-up
+        - read-file-text
+        - propose-fields
   rovo:mcp:
     - key: vouch-mcp
       name: Vouch MCP
@@ -102,6 +104,55 @@ modules:
           type: string
           required: false
           description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: read-file-text
+      name: Read file text
+      function: read-file-text-fn
+      actionVerb: GET
+      description: >
+        Read stored text pages for an uploaded file on a Vouch request (PDF, spreadsheet CSV pages, or text), capped at 6,000 characters per call.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+        file:
+          title: File
+          type: string
+          required: false
+          description: Name of the uploaded file on the request (for example, INV-1001.pdf).
+        fromPage:
+          title: From page
+          type: integer
+          required: false
+          description: 1-based starting page number (defaults to 1).
+        toPage:
+          title: To page
+          type: integer
+          required: false
+          description: 1-based ending page number (defaults to the last page).
+    - key: propose-fields
+      name: Propose fields
+      function: propose-fields-fn
+      actionVerb: UPDATE
+      description: >
+        Propose extracted fields for an uploaded file on a Vouch request for an auditor to review and confirm in the Vouch evidence panel.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+        file:
+          title: File
+          type: string
+          required: false
+          description: Name of the uploaded file on the request (for example, INV-1001.pdf).
+        fields:
+          title: Fields
+          type: string
+          required: false
+          description: 'JSON object of proposed fields for the request kind (for example, {"docNumber":"INV-001","date":"2026-12-31","amount":"1250.00"}).'
   trigger:
     - key: vouch-upload-trigger
       function: on-upload
@@ -131,6 +182,10 @@ modules:
       handler: rovo/actions.explainRequest
     - key: draft-follow-up-fn
       handler: rovo/actions.draftFollowUp
+    - key: read-file-text-fn
+      handler: rovo/actions.readFileText
+    - key: propose-fields-fn
+      handler: rovo/actions.proposeFields
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx

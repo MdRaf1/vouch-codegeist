@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { classifyFile, type FileKind } from '../domain/classify';
 import {
   blockers,
@@ -8,6 +9,7 @@ import {
   type RequestSummary,
 } from '../domain/engagement';
 import { formatDisplayDate } from '../domain/messages';
+import { validateProposal, type Proposal, type ProposedFields } from '../domain/proposals';
 import type {
   CheckResult,
   CheckRun,
@@ -18,7 +20,7 @@ import type {
   Verdict,
   VouchStatus,
 } from '../domain/types';
-import { canBrowseIssue, canBrowseProject } from '../lib/access';
+import { canAudit, canBrowseIssue, canBrowseProject } from '../lib/access';
 import { resolveProject, resolveRequest } from '../lib/resolve';
 import {
   getLatestRun,
@@ -29,11 +31,14 @@ import {
   listRequestSummaries,
   listRequests,
   listRuns,
+  listProposals,
   loadPages,
   loadPagesByHash,
+  saveProposal,
 } from '../store/repo';
 
 const MAX_LIST_ITEMS = 10;
+export const MAX_READ_FILE_CHARS = 6000;
 const ISO_DATE_GLOBAL_RE = /\b(\d{4}-\d{2}-\d{2})\b/g;
 
 export interface ActionError {
@@ -83,9 +88,29 @@ export type DraftFollowUpActionResult =
   | { owners: { owner: string; open: number; overdue: number }[]; more?: number }
   | ActionError;
 
+export type ReadFileTextActionResult =
+  | {
+      file: string;
+      totalPages: number;
+      pages: { n: number; text: string }[];
+      truncated: boolean;
+      nextPage?: number;
+    }
+  | ActionError;
+
+export type ProposeFieldsActionResult =
+  | {
+      proposalId: string;
+      file: string;
+      fields: ProposedFields;
+      next: string;
+    }
+  | ActionError;
+
 export interface ReadActionsDeps {
   canBrowseProject: (projectKey: string) => Promise<boolean>;
   canBrowseIssue: (issueKey: string) => Promise<boolean>;
+  canAudit?: (issueKey: string) => Promise<boolean>;
   listProjects: () => Promise<string[]>;
   listRequests: () => Promise<Pick<RequestMeta, 'issueKey' | 'ref'>[]>;
   listRequestSummaries: (project: string) => Promise<RequestSummary[]>;
@@ -97,13 +122,17 @@ export interface ReadActionsDeps {
   listRuns: (issueKey: string, limit?: number) => Promise<CheckRun[]>;
   getSettings: () => Promise<Settings | null>;
   listProposals?: (issueKey: string) => Promise<{ state: string }[]>;
+  saveProposal?: (proposal: Proposal) => Promise<void>;
   today?: () => string;
+  now?: () => string;
+  generateId?: () => string;
 }
 
 function defaultDeps(): ReadActionsDeps {
   return {
     canBrowseProject,
     canBrowseIssue,
+    canAudit,
     listProjects,
     listRequests,
     listRequestSummaries,
@@ -114,8 +143,11 @@ function defaultDeps(): ReadActionsDeps {
     getLatestRun,
     listRuns,
     getSettings,
-    listProposals: async () => [],
+    listProposals,
+    saveProposal,
     today: () => new Date().toISOString().slice(0, 10),
+    now: () => new Date().toISOString(),
+    generateId: () => randomUUID(),
   };
 }
 
@@ -519,6 +551,234 @@ export async function handleDraftFollowUp(
   };
 }
 
+
+function extractCallerIdentity(raw: unknown): string | undefined {
+  const root = asRecord(raw);
+  if (!root) return undefined;
+  const principal = asRecord(root.principal);
+  const user = asRecord(root.user);
+  return (
+    asNonEmptyString(root.accountId) ??
+    asNonEmptyString(principal?.accountId) ??
+    asNonEmptyString(root.principal) ??
+    asNonEmptyString(user?.accountId) ??
+    asNonEmptyString(root.user)
+  );
+}
+
+function extractAskedBy(context: unknown, payload?: unknown): string {
+  return (
+    extractCallerIdentity(context) ??
+    extractCallerIdentity(asRecord(payload)?.context) ??
+    'rovo'
+  );
+}
+
+function parseOptionalPositiveInt(
+  value: unknown
+): { ok: true; value: number | undefined } | { ok: false } {
+  if (value === undefined || value === null || value === '') {
+    return { ok: true, value: undefined };
+  }
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 1 ? { ok: true, value } : { ok: false };
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return { ok: true, value: undefined };
+    if (!/^\d+$/.test(trimmed)) return { ok: false };
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) && parsed >= 1 ? { ok: true, value: parsed } : { ok: false };
+  }
+  return { ok: false };
+}
+
+function findActiveFileByName(
+  files: FileRecord[],
+  fileInput: string
+): { file: FileRecord } | { activeNames: string } {
+  const activeFiles = files.filter((f) => f.state === 'active');
+  const query = fileInput.trim().toLowerCase();
+  const matched = activeFiles.find((f) => f.displayName.trim().toLowerCase() === query);
+  if (matched) {
+    return { file: matched };
+  }
+  const activeNames =
+    activeFiles.length > 0 ? activeFiles.map((f) => f.displayName).join(', ') : 'none';
+  return { activeNames };
+}
+
+export async function handleReadFileText(
+  payload:
+    | { request?: unknown; file?: unknown; fromPage?: unknown; toPage?: unknown; context?: unknown }
+    | undefined,
+  context: unknown,
+  deps: ReadActionsDeps
+): Promise<ReadFileTextActionResult> {
+  const ctx = extractRovoContext(context, payload);
+  const requestInput = asNonEmptyString(payload?.request);
+
+  const resolved = await resolveRequest(requestInput, ctx, {
+    listRequests: deps.listRequests,
+    canBrowseProject: deps.canBrowseProject,
+  });
+  if ('error' in resolved) {
+    return resolved;
+  }
+
+  if (!deps.canAudit || !(await deps.canAudit(resolved.issueKey))) {
+    return NOT_FOUND_ERROR;
+  }
+
+  const meta = await deps.getRequest(resolved.issueKey);
+  if (!meta) {
+    return NOT_FOUND_ERROR;
+  }
+
+  const allFiles = await deps.listFiles(resolved.issueKey);
+  const fileInput = asNonEmptyString(payload?.file);
+  if (!fileInput) {
+    const activeFiles = allFiles.filter((f) => f.state === 'active');
+    const names =
+      activeFiles.length > 0 ? activeFiles.map((f) => f.displayName).join(', ') : 'none';
+    return { error: `Specify which file to read. Files on ${meta.ref}: ${names}.` };
+  }
+
+  const match = findActiveFileByName(allFiles, fileInput);
+  if ('activeNames' in match) {
+    return { error: `No file called ${fileInput}. Files on ${meta.ref}: ${match.activeNames}.` };
+  }
+
+  const fromParsed = parseOptionalPositiveInt(payload?.fromPage);
+  if (!fromParsed.ok) {
+    return { error: 'fromPage must be a positive integer.' };
+  }
+  const toParsed = parseOptionalPositiveInt(payload?.toPage);
+  if (!toParsed.ok) {
+    return { error: 'toPage must be a positive integer.' };
+  }
+
+  const storedPages = await loadFilePages(match.file, deps);
+  const totalPages = storedPages.length;
+  const start = fromParsed.value ?? 1;
+  const end = toParsed.value !== undefined ? Math.min(toParsed.value, totalPages) : totalPages;
+
+  if (totalPages === 0 || start > totalPages || start > end) {
+    return {
+      file: match.file.displayName,
+      totalPages,
+      pages: [],
+      truncated: false,
+    };
+  }
+
+  const pages: { n: number; text: string }[] = [];
+  let remaining = MAX_READ_FILE_CHARS;
+  let truncated = false;
+  let nextPage: number | undefined;
+
+  for (let p = start; p <= end; p += 1) {
+    const text = storedPages[p - 1] ?? '';
+    if (text.length <= remaining) {
+      pages.push({ n: p, text });
+      remaining -= text.length;
+    } else {
+      if (pages.length === 0) {
+        pages.push({ n: p, text: text.slice(0, MAX_READ_FILE_CHARS) });
+        truncated = true;
+        if (p < totalPages) {
+          nextPage = p + 1;
+        }
+      } else {
+        truncated = true;
+        nextPage = p;
+      }
+      break;
+    }
+  }
+
+  const result: Extract<ReadFileTextActionResult, { file: string }> = {
+    file: match.file.displayName,
+    totalPages,
+    pages,
+    truncated,
+  };
+  if (nextPage !== undefined) {
+    result.nextPage = nextPage;
+  }
+  return result;
+}
+
+export async function handleProposeFields(
+  payload: { request?: unknown; file?: unknown; fields?: unknown; context?: unknown } | undefined,
+  context: unknown,
+  deps: ReadActionsDeps
+): Promise<ProposeFieldsActionResult> {
+  const ctx = extractRovoContext(context, payload);
+  const requestInput = asNonEmptyString(payload?.request);
+
+  const resolved = await resolveRequest(requestInput, ctx, {
+    listRequests: deps.listRequests,
+    canBrowseProject: deps.canBrowseProject,
+  });
+  if ('error' in resolved) {
+    return resolved;
+  }
+
+  if (!deps.canAudit || !(await deps.canAudit(resolved.issueKey))) {
+    return NOT_FOUND_ERROR;
+  }
+
+  const meta = await deps.getRequest(resolved.issueKey);
+  if (!meta) {
+    return NOT_FOUND_ERROR;
+  }
+
+  const allFiles = await deps.listFiles(resolved.issueKey);
+  const fileInput = asNonEmptyString(payload?.file);
+  if (!fileInput) {
+    const activeFiles = allFiles.filter((f) => f.state === 'active');
+    const names =
+      activeFiles.length > 0 ? activeFiles.map((f) => f.displayName).join(', ') : 'none';
+    return { error: `Specify which file to propose fields for. Files on ${meta.ref}: ${names}.` };
+  }
+
+  const match = findActiveFileByName(allFiles, fileInput);
+  if ('activeNames' in match) {
+    return { error: `No file called ${fileInput}. Files on ${meta.ref}: ${match.activeNames}.` };
+  }
+
+  const settings = await deps.getSettings();
+  const rawFields = typeof payload?.fields === 'string' ? payload.fields : '';
+  const validated = validateProposal(meta.kind, rawFields, settings?.dateOrder ?? 'DMY');
+  if ('error' in validated) {
+    return { error: validated.error };
+  }
+
+  const proposal: Proposal = {
+    id: deps.generateId ? deps.generateId() : randomUUID(),
+    issueKey: meta.issueKey,
+    fileId: match.file.attachmentId,
+    fileName: match.file.displayName,
+    sha256: match.file.sha256,
+    fields: validated.fields,
+    askedBy: extractAskedBy(context, payload),
+    at: deps.now ? deps.now() : new Date().toISOString(),
+    state: 'proposed',
+  };
+
+  if (deps.saveProposal) {
+    await deps.saveProposal(proposal);
+  }
+
+  return {
+    proposalId: proposal.id,
+    file: match.file.displayName,
+    fields: validated.fields,
+    next: 'Ask an auditor to confirm these in the Vouch evidence panel.',
+  };
+}
+
 export async function getEngagementStatus(
   payload: { project?: unknown; context?: unknown } | undefined,
   context?: unknown
@@ -545,4 +805,20 @@ export async function draftFollowUp(
   context?: unknown
 ): Promise<DraftFollowUpActionResult> {
   return handleDraftFollowUp(payload, context, defaultDeps());
+}
+
+export async function readFileText(
+  payload:
+    | { request?: unknown; file?: unknown; fromPage?: unknown; toPage?: unknown; context?: unknown }
+    | undefined,
+  context?: unknown
+): Promise<ReadFileTextActionResult> {
+  return handleReadFileText(payload, context, defaultDeps());
+}
+
+export async function proposeFields(
+  payload: { request?: unknown; file?: unknown; fields?: unknown; context?: unknown } | undefined,
+  context?: unknown
+): Promise<ProposeFieldsActionResult> {
+  return handleProposeFields(payload, context, defaultDeps());
 }
