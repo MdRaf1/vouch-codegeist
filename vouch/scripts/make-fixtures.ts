@@ -513,7 +513,27 @@ export const DEMO_ENGAGEMENT: DemoEngagement = ${JSON.stringify(demoEngagement, 
 `;
 }
 
+function parseEvalOutDir(argv: string[]): string | null {
+  const idx = argv.indexOf('--eval-out-dir');
+  if (idx === -1) return null;
+  const val = argv[idx + 1];
+  if (!val) throw new Error('--eval-out-dir requires a path argument');
+  return resolve(val);
+}
+
 async function main() {
+  const evalOutDirOverride = parseEvalOutDir(process.argv.slice(2));
+  if (evalOutDirOverride) {
+    const evalCases = await generateAllEvalCases(evalOutDirOverride, {
+      buildSingleInvoicePdf,
+      buildMergedFiveInvoicesPdf,
+      buildDeliveryNotePdf,
+      buildScanWatermarkPdf,
+    });
+    console.log(`Generated ${evalCases.length} labelled cases in ${evalOutDirOverride}`);
+    return;
+  }
+
   mkdirSync(fixturesDir, { recursive: true });
   mkdirSync(genDir, { recursive: true });
   mkdirSync(demoDir, { recursive: true });

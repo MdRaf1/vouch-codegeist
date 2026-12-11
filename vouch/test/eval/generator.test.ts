@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, extname, resolve } from 'node:path';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { runChecks } from '../../src/domain/checks';
@@ -30,14 +31,14 @@ interface EvalCaseJson {
   defect: 'linked' | 'complete' | 'source' | null;
 }
 
-function loadAllCases(): Array<{ dir: string; raw: string; data: EvalCaseJson }> {
-  const dirs = readdirSync(casesDir, { withFileTypes: true })
+function loadAllCases(rootDir = casesDir): Array<{ dir: string; raw: string; data: EvalCaseJson }> {
+  const dirs = readdirSync(rootDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
     .sort();
 
   return dirs.map((name) => {
-    const dir = resolve(casesDir, name);
+    const dir = resolve(rootDir, name);
     const raw = readFileSync(resolve(dir, 'case.json'), 'utf8');
     const data = JSON.parse(raw) as EvalCaseJson;
     return { dir, raw, data };
@@ -221,17 +222,28 @@ describe('eval generator v2 (80 labelled cases)', () => {
   }, 30_000);
 
   test('re-running scripts/make-fixtures.ts produces byte-identical case.json files', () => {
-    const before = new Map(allCases.map((c) => [c.data.id, c.raw]));
+    const committed = new Map(allCases.map((c) => [c.data.id, c.raw]));
+    const tmpDir = mkdtempSync(join(tmpdir(), 'vouch-eval-gen-'));
 
-    execFileSync(process.execPath, [resolve(vouchDir, 'scripts/make-fixtures.ts')], {
-      cwd: vouchDir,
-      stdio: 'pipe',
-    });
+    try {
+      execFileSync(
+        process.execPath,
+        [resolve(vouchDir, 'scripts/make-fixtures.ts'), '--eval-out-dir', tmpDir],
+        {
+          cwd: vouchDir,
+          stdio: 'pipe',
+        }
+      );
 
-    const afterCases = loadAllCases();
-    expect(afterCases).toHaveLength(before.size);
-    for (const c of afterCases) {
-      expect(c.raw, `non-deterministic case.json for ${c.data.id}`).toBe(before.get(c.data.id));
+      const regenerated = loadAllCases(tmpDir);
+      expect(regenerated).toHaveLength(committed.size);
+      for (const c of regenerated) {
+        expect(c.raw, `non-deterministic case.json for ${c.data.id}`).toBe(
+          committed.get(c.data.id)
+        );
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   }, 30_000);
 });
