@@ -71,6 +71,14 @@ export function amountMismatchMessage(
 }
 
 
+export function foreignCurrencyMessage(
+  docNumber: string,
+  currency: string,
+  engagementCurrency: string
+): string {
+  return `${docNumber} is in ${currency}; the ledger is in ${engagementCurrency}. Check the converted amount.`;
+}
+
 export function amountUnreadMessage(
   docNumber: string,
   lineId: string,
@@ -269,6 +277,7 @@ export const REASON_LABELS: Record<string, string> = {
   TWO_DOCS_ONE_LINE: 'Multiple documents for one item',
   AMOUNT_MISMATCH: 'Amount differs',
   AMOUNT_UNREAD: 'Amount unreadable',
+  FOREIGN_CURRENCY: 'Foreign currency',
   DATE_MISMATCH: 'Date differs',
   DATE_UNCERTAIN: 'Date unclear',
   DATE_UNREAD: 'Date unreadable',

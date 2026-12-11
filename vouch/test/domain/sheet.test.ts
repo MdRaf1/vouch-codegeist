@@ -457,4 +457,17 @@ describe('spreadsheet summary and parsing', () => {
     expect(withBlank.dataRows).toBe(3);
     expect(withBlank.blankAmountRows).toEqual([4]);
   });
+
+  test("grouped schedule continuation row with empty customer cell, order ref, and blank amount is recorded in blankAmountRows", () => {
+    const rows: string[][] = [
+      ["Customer", "Order Ref", "Amount"],
+      ["Acme Corp", "ORD-101", "50,000.00"],
+      ["", "ORD-102", ""],
+      ["Beta Ltd", "ORD-103", "25,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.dataRows).toBe(3);
+    expect(summary.blankAmountRows).toEqual([3]);
+    expect(summary.sumMinor).toBe(7500000);
+  });
 });

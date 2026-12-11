@@ -703,6 +703,7 @@ describe('worker pipeline v2', () => {
       ],
       bytesById: { 'att-1': fakeBytes1, 'att-2': fakeBytes2 },
     });
+    await h.repo.saveSettings({ ...(await h.repo.getSettings()), currency: 'BDT' });
 
     let extractCalls = 0;
     const depsWithSyntheticPdf: PipelineDeps = {

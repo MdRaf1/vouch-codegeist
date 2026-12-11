@@ -1185,4 +1185,45 @@ describe('formatDisplayDate and client-facing date messages', () => {
     expect(source.reasons.some((r) => r.code === "NO_SCHEDULE")).toBe(true);
     expect(source.reasons.some((r) => r.code === "NO_REPORT")).toBe(false);
   });
+
+  test("grouped schedule with blank continuation row amount fails with BLANK_AMOUNTS, not SCHEDULE_UNCONFIRMED", () => {
+    const rows: string[][] = [
+      ["Customer", "Order Ref", "Amount"],
+      ["Acme Corp", "ORD-101", "50,000.00"],
+      ["", "ORD-102", ""],
+      ["Beta Ltd", "ORD-103", "25,000.00"],
+    ];
+    const sheet = summarizeSheet(rows, "DMY");
+    const schedFile = makeScheduleFile(sheet, {
+      attachmentId: "sched-grp",
+      displayName: "grouped-ar-schedule.xlsx",
+    });
+    const reportText = [
+      "Report: Accounts Receivable Ageing Report",
+      "As at: 31 Dec 2026",
+      "Run date: 05 Jan 2027",
+      "Acme Corp   75,000.00",
+      "Beta Ltd    25,000.00",
+      "Grand Total: 100,000.00",
+    ].join("\n");
+    const repFile = makeReportFile({
+      attachmentId: "rep-grp",
+      displayName: "ar-report.pdf",
+    });
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 10000000 }),
+      [schedFile, repFile],
+      {
+        "sched-grp": [rows.map((r) => r.join(",")).join("\n")],
+        "rep-grp": [reportText],
+      },
+      baseSettings
+    );
+    expect(out.overall).toBe("fail");
+    const complete = out.results.find((r) => r.check === "complete")!;
+    expect(complete.verdict).toBe("fail");
+    expect(complete.reasons.some((r) => r.code === "BLANK_AMOUNTS")).toBe(true);
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.reasons.some((r) => r.code === "SCHEDULE_UNCONFIRMED")).toBe(false);
+  });
 });

@@ -1,0 +1,41 @@
+{
+  "id": "GV6-columnar-short-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV6-03",
+    "ref": "PBC-GV6-03",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Columnar statement header short period",
+    "sampleLines": [],
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    },
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt-columnar-short.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "gap-v6"
+  ]
+}

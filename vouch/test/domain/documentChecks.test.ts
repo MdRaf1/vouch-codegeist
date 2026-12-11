@@ -834,4 +834,49 @@ describe('runDocumentChecks', () => {
       out.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
     ).toBe(false);
   });
+
+  test("columnar statement header (Branch | Account | Currency | From | To) -> pass, PERIOD_SHORT, and WRONG_ACCOUNT", () => {
+    const meta = makeMeta({
+      entityName: "Acme Trading Ltd",
+      accountRef: "8812",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+
+    const cleanPage = [
+      "BANK STATEMENT",
+      "Account Holder: Acme Trading Ltd",
+      "Branch | Account | Currency | From | To",
+      "Dhanmondi  CD-8812  BDT  01/12/2026  31/12/2026",
+      "Opening Balance: 100,000.00",
+      "Closing Balance: 120,000.00",
+    ].join("\n");
+    const cleanOut = runDocumentChecks(
+      meta,
+      [makeFile("f-col-1", "stmt-col-clean.pdf")],
+      { "f-col-1": [cleanPage] },
+      baseSettings
+    );
+    expect(cleanOut.overall).toBe("pass");
+
+    const shortPage = cleanPage.replace("31/12/2026", "20/12/2026");
+    const shortOut = runDocumentChecks(
+      meta,
+      [makeFile("f-col-2", "stmt-col-short.pdf")],
+      { "f-col-2": [shortPage] },
+      baseSettings
+    );
+    expect(shortOut.overall).toBe("fail");
+    expect(shortOut.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PERIOD_SHORT")).toBe(true);
+
+    const wrongAcctPage = cleanPage.replace("CD-8812", "CD-8128");
+    const wrongAcctOut = runDocumentChecks(
+      meta,
+      [makeFile("f-col-3", "stmt-col-wrong.pdf")],
+      { "f-col-3": [wrongAcctPage] },
+      baseSettings
+    );
+    expect(wrongAcctOut.overall).toBe("fail");
+    expect(wrongAcctOut.results.find((r) => r.check === "linked")!.reasons.some((r) => r.code === "WRONG_ACCOUNT")).toBe(true);
+  });
 });

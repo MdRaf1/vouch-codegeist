@@ -1,0 +1,41 @@
+{
+  "id": "GV6-foreign-currency-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV6-01",
+    "ref": "PBC-GV6-01",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Foreign currency invoice (USD vs BDT ledger)",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-FX-2026-01",
+        "date": "2026-09-14",
+        "amountMinor": 29375000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "usd-invoice.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "FOREIGN_CURRENCY"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v6"
+  ]
+}

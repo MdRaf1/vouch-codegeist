@@ -1,0 +1,41 @@
+{
+  "id": "GV6-single-currency-fail-08",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV6-08",
+    "ref": "PBC-GV6-08",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Unlabelled single currency-marked amount mismatch",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "CM-2026-0808",
+        "date": "2026-08-12",
+        "amountMinor": 3250000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "memo-single-curr-fail.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v6"
+  ]
+}

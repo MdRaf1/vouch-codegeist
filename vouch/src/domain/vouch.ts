@@ -5,7 +5,9 @@ import type { DateOrder, SampleLine, Settings } from './types';
 export interface DocEvidence {
   pages: number[];
   lineId: string | null;
-  amount: { status: 'confirmed' | 'mismatch' | 'unread'; foundMinor: number | null };
+  amount:
+    | { status: 'confirmed' | 'mismatch' | 'unread'; foundMinor: number | null }
+    | { status: 'foreign_currency'; foundMinor: number | null; currency: string };
   date: { status: 'confirmed' | 'mismatch' | 'unread'; foundIso: string | null };
   otherDocNumbers: string[];
   readable: boolean;
@@ -29,7 +31,7 @@ const LABELED_DOC_NUMBER_RE =
   /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|debit\s+note|invoice|inv|bill|cn|dn|document|voucher|receipt|ref)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/.]*|[A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)(?![A-Za-z0-9])/gi;
 
 export const DATE_TOKEN_RE =
-  /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|\d{2}))(?![A-Za-z0-9-])/gi;
+  /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|['’]?\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|['’]?\d{2}))(?![A-Za-z0-9-])/gi;
 
 const PRIMARY_LABELED_DATE_RE =
   /\b(?:(?:invoice|bill|credit\s+note|document|issue|tax\s+point)\s+date|date\s+of\s+issue|dated|departure|arrival|check[\s-]?out)\s*[:|]?\s*([^\n|]*)/gi;
@@ -55,13 +57,13 @@ const CREDIT_DOC_RE = /\bcredit\s+(?:note|memo|amount)\b/i;
 const TRAILING_CR_RE = /\bcr\.?$/i;
 
 const TRAILING_LABEL_ONLY_RE =
-  /^[\s:\-|]*(?:\(?\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|[A-Z]{3})\s*\)?[\s:\-|]*)?$/;
+  /^[\s:\-|]*(?:\(?\s*(?:[A-Z]{1,3}\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\.?|[Rr][Ss]\.?|[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳]|[A-Z]{3})\s*\)?[\s:\-|]*)?$/;
 
 const CURRENCY_PREFIX =
-  '(?:\\(\\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|[A-Z]{3})\\s*\\)|[A-Z]{2,3}\\$|[Tt][Kk]\\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])|[$€£¥₹৳])';
+  '(?:\\(\\s*(?:[A-Z]{1,3}\\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\\.?|[Rr][Ss]\\.?|[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳]|[A-Z]{3})\\s*\\)|\\b[A-Z]{1,3}\\$|\\b[Tt][Aa][Kk][Aa]|\\b[Tt][Kk]\\.?|\\b[Rr][Ss]\\.?|\\b(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb])|[$€£¥₹৳])';
 
 const CURRENCY_SUFFIX =
-  '(?:\\s*(?:\\(\\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])\\s*\\)|[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]))?';
+  '(?:[ \\t]*(?:\\(\\s*(?:[A-Z]{1,3}\\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\\.?|[Rr][Ss]\\.?|[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳])\\s*\\)|[A-Z]{1,3}\\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\\.?|[Rr][Ss]\\.?|[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳]))?';
 
 const DR_CR_SUFFIX = '(?:\\s*(?:[Dd][Rr]|[Cc][Rr])\\.?(?![A-Za-z0-9]))?';
 
@@ -78,7 +80,7 @@ const QUANTITY_TOKEN_RE =
 
 const ORDINAL_RE = /^\d+(?:st|nd|rd|th)$/i;
 
-const GLUED_CURRENCY_AMOUNT_RE = /^(?:bdt|tk\.?|usd|eur|gbp|inr)\d/i;
+const GLUED_CURRENCY_AMOUNT_RE = /^(?:bdt|tk\.?|taka|usd|eur|gbp|sgd|inr|rs\.?|cny|rmb)\d/i;
 const GLUED_DR_CR_RE = /^\d+(?:\.\d+)?(?:dr|cr)\.?$/i;
 
 const NON_DOC_PREFIXES = new Set([
@@ -88,6 +90,11 @@ const NON_DOC_PREFIXES = new Set([
   'eur',
   'gbp',
   'inr',
+  'taka',
+  'sgd',
+  'cny',
+  'rmb',
+  'rs',
   'page',
   'jan',
   'feb',
@@ -114,7 +121,32 @@ const NON_DOC_PREFIXES = new Set([
 ]);
 
 const MONEY_SIGNIFIER_RE =
-  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|\b(?:dr|cr)\.?$)/i;
+  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Aa][Kk][Aa]|[Tt][Kk]\.?|[Rr][Ss]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳]|\b(?:dr|cr)\.?$)/i;
+
+const DOLLAR_CURRENCIES = new Set(['USD', 'SGD', 'AUD', 'CAD', 'HKD', 'NZD']);
+
+const CURRENCY_MARKER_RE =
+  /(?:US\$|S\$|(?:^|[^A-Za-z])(?:USD|EUR|GBP|SGD|INR|CNY|RMB|BDT|Taka)(?=$|[^A-Za-z])|(?:^|[^A-Za-z])(?:Tk|Rs)\.?(?=$|[^A-Za-z])|[€£¥₹৳$])/i;
+
+export function extractCurrencyCode(raw: string, engagementCurrency: string): string | null {
+  const m = CURRENCY_MARKER_RE.exec(raw);
+  if (!m) return null;
+  const tok = m[0].replace(/^[^A-Za-z$€£¥₹৳]+/, '').trim();
+  const upper = tok.toUpperCase();
+  if (upper === 'USD' || upper === 'US$') return 'USD';
+  if (tok === '$') {
+    return DOLLAR_CURRENCIES.has(engagementCurrency) ? engagementCurrency : 'USD';
+  }
+  if (upper === 'EUR' || tok === '€') return 'EUR';
+  if (upper === 'GBP' || tok === '£') return 'GBP';
+  if (upper === 'SGD' || upper === 'S$') return 'SGD';
+  if (upper === 'INR' || tok === '₹' || upper === 'RS' || upper === 'RS.') return 'INR';
+  if (upper === 'CNY' || upper === 'RMB' || tok === '¥') return 'CNY';
+  if (upper === 'BDT' || upper === 'TK' || upper === 'TK.' || upper === 'TAKA' || tok === '৳') {
+    return 'BDT';
+  }
+  return null;
+}
 
 export function referenceYearFromSettings(s: Settings): number {
   for (const candidate of [s.periodEnd, s.periodStart]) {
@@ -287,34 +319,49 @@ export function scanMoneyTokens(text: string): ScannedMoneyToken[] {
 const PROSE_AMOUNT_RE =
   /\b(?:the\s+sum\s+of|received\b[^\n]{0,120}?)\s+(?:taka|tk\.?|bdt)\s*[:\-]?\s*((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/i;
 
-export function extractLabeledTotal(text: string): number | null {
+interface LabeledTotalMatch {
+  minor: number;
+  currency: string | null;
+}
+
+function extractLabeledTotalWithCurrency(
+  text: string,
+  engagementCurrency: string
+): LabeledTotalMatch | null {
   const nonEmptyLines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
-  let strongAmount: number | null = null;
-  let plainAmount: number | null = null;
-  let proseAmount: number | null = null;
+  let strongAmount: LabeledTotalMatch | null = null;
+  let plainAmount: LabeledTotalMatch | null = null;
+  let proseAmount: LabeledTotalMatch | null = null;
 
   for (let i = 0; i < nonEmptyLines.length; i += 1) {
     const line = nonEmptyLines[i];
     if (SUBTOTAL_LINE_RE.test(line) || TAX_ONLY_LINE_RE.test(line)) continue;
 
-    const tryMatch = (re: RegExp): number | null => {
+    const tryMatch = (re: RegExp): LabeledTotalMatch | null => {
       const m = re.exec(line);
       if (!m) return null;
       const tail = line.slice(m.index + m[0].length);
       const sameLineTokens = scanMoneyTokens(tail);
       if (sameLineTokens.length > 0) {
-        return sameLineTokens[sameLineTokens.length - 1].minor;
+        const lastTok = sameLineTokens[sameLineTokens.length - 1];
+        const curr =
+          extractCurrencyCode(lastTok.raw, engagementCurrency) ??
+          extractCurrencyCode(tail, engagementCurrency);
+        return { minor: lastTok.minor, currency: curr };
       }
       if (line.slice(0, m.index).trim() === '' && TRAILING_LABEL_ONLY_RE.test(tail)) {
+        const labelCurr = extractCurrencyCode(tail, engagementCurrency);
         for (let offset = 1; offset <= 2 && i + offset < nonEmptyLines.length; offset += 1) {
           const nextLine = nonEmptyLines[i + offset];
           const nextTokens = scanMoneyTokens(nextLine);
           if (nextTokens.length > 0) {
-            return nextTokens[0].minor;
+            const firstTok = nextTokens[0];
+            const curr = extractCurrencyCode(firstTok.raw, engagementCurrency) ?? labelCurr;
+            return { minor: firstTok.minor, currency: curr };
           }
         }
       }
@@ -337,7 +384,7 @@ export function extractLabeledTotal(text: string): number | null {
     if (proseMatch?.[1]) {
       const amount = parseAmount(proseMatch[1]);
       if (amount !== null) {
-        proseAmount = amount;
+        proseAmount = { minor: amount, currency: 'BDT' };
       }
     }
   }
@@ -348,7 +395,7 @@ export function extractLabeledTotal(text: string): number | null {
     if (proseMatch?.[1]) {
       const amount = parseAmount(proseMatch[1]);
       if (amount !== null) {
-        proseAmount = amount;
+        proseAmount = { minor: amount, currency: 'BDT' };
       }
     }
   }
@@ -356,39 +403,97 @@ export function extractLabeledTotal(text: string): number | null {
   return strongAmount ?? plainAmount ?? proseAmount;
 }
 
+export function extractLabeledTotal(text: string): number | null {
+  return extractLabeledTotalWithCurrency(text, 'USD')?.minor ?? null;
+}
+
 function verifyAmount(
   text: string,
   line: SampleLine,
-  toleranceMinor: number
+  toleranceMinor: number,
+  engagementCurrency: string
 ): DocEvidence['amount'] {
+  const engCurr = (engagementCurrency || 'USD').trim().toUpperCase();
   const isCreditDoc = CREDIT_DOC_RE.test(text);
   const allTokens = scanMoneyTokens(text);
-  for (const tok of allTokens) {
-    if (Math.abs(tok.minor - line.amountMinor) <= toleranceMinor) {
-      return { status: 'confirmed', foundMinor: tok.minor };
+
+  const tokensWithCurrency = allTokens.map((tok) => ({
+    tok,
+    currency: extractCurrencyCode(tok.raw, engCurr),
+  }));
+
+  const matchesLine = (minor: number, raw?: string): number | null => {
+    if (Math.abs(minor - line.amountMinor) <= toleranceMinor) {
+      return minor;
     }
     if (
       line.amountMinor < 0 &&
-      (isCreditDoc || TRAILING_CR_RE.test(tok.raw)) &&
-      Math.abs(Math.abs(tok.minor) - Math.abs(line.amountMinor)) <= toleranceMinor
+      (isCreditDoc || (raw !== undefined && TRAILING_CR_RE.test(raw))) &&
+      Math.abs(Math.abs(minor) - Math.abs(line.amountMinor)) <= toleranceMinor
     ) {
-      return { status: 'confirmed', foundMinor: -Math.abs(tok.minor) };
+      return -Math.abs(minor);
+    }
+    return null;
+  };
+
+  // 1. If an engagement-currency-marked token matches the ledger amount, confirm immediately
+  //    (e.g. dual-currency invoice showing both USD and converted BDT matching ledger).
+  for (const { tok, currency } of tokensWithCurrency) {
+    if (currency === engCurr) {
+      const matched = matchesLine(tok.minor, tok.raw);
+      if (matched !== null) {
+        return { status: 'confirmed', foundMinor: matched };
+      }
     }
   }
 
-  const labeledTotal = extractLabeledTotal(text);
-  if (labeledTotal !== null) {
-    if (Math.abs(labeledTotal - line.amountMinor) <= toleranceMinor) {
-      return { status: 'confirmed', foundMinor: labeledTotal };
+  // 2. Check foreign currency BEFORE confirming unmarked amounts or mismatching.
+  const labeled = extractLabeledTotalWithCurrency(text, engCurr);
+  if (labeled && labeled.currency !== null && labeled.currency !== engCurr) {
+    return {
+      status: 'foreign_currency',
+      foundMinor: labeled.minor,
+      currency: labeled.currency,
+    };
+  }
+
+  const currencyMarkedTokens = tokensWithCurrency.filter((t) => t.currency !== null);
+  const engagementMarkedTokens = currencyMarkedTokens.filter((t) => t.currency === engCurr);
+  const foreignMarkedTokens = currencyMarkedTokens.filter((t) => t.currency !== engCurr);
+
+  if (foreignMarkedTokens.length > 0 && engagementMarkedTokens.length === 0) {
+    const primaryForeign = foreignMarkedTokens[foreignMarkedTokens.length - 1];
+    return {
+      status: 'foreign_currency',
+      foundMinor: labeled?.minor ?? primaryForeign.tok.minor,
+      currency: primaryForeign.currency!,
+    };
+  }
+
+  // 3. Normal amount verification (engagement currency or unmarked).
+  for (const tok of allTokens) {
+    const matched = matchesLine(tok.minor, tok.raw);
+    if (matched !== null) {
+      return { status: 'confirmed', foundMinor: matched };
     }
-    if (
-      line.amountMinor < 0 &&
-      isCreditDoc &&
-      Math.abs(Math.abs(labeledTotal) - Math.abs(line.amountMinor)) <= toleranceMinor
-    ) {
-      return { status: 'confirmed', foundMinor: -Math.abs(labeledTotal) };
+  }
+
+  if (labeled !== null) {
+    const matched = matchesLine(labeled.minor);
+    if (matched !== null) {
+      return { status: 'confirmed', foundMinor: matched };
     }
-    return { status: 'mismatch', foundMinor: labeledTotal };
+    return { status: 'mismatch', foundMinor: labeled.minor };
+  }
+
+  // 4. Fix 4b: No labelled total, but exactly one currency-marked amount in the document.
+  if (currencyMarkedTokens.length === 1) {
+    const single = currencyMarkedTokens[0].tok;
+    const matched = matchesLine(single.minor, single.raw);
+    if (matched !== null) {
+      return { status: 'confirmed', foundMinor: matched };
+    }
+    return { status: 'mismatch', foundMinor: single.minor };
   }
 
   return { status: 'unread', foundMinor: null };
@@ -560,7 +665,7 @@ export function vouchDocs(
       return {
         pages: group.pages,
         lineId: group.line.id,
-        amount: verifyAmount(combined, group.line, s.amountToleranceMinor),
+        amount: verifyAmount(combined, group.line, s.amountToleranceMinor, s.currency),
         date: verifyDate(combined, group.line, s.dateOrder, refYear),
         otherDocNumbers: [],
         readable: true,

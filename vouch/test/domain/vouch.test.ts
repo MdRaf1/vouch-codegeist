@@ -388,4 +388,117 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     expect(docs[0].lineId).toBe("NV-1");
     expect(docs[0].amount).toEqual({ status: "mismatch", foundMinor: 14250000 });
   });
+
+  test("foreign currency labelled total (USD vs BDT engagement) returns foreign_currency, not mismatch", () => {
+    const lines: SampleLine[] = [
+      { id: "FX-1", docNumber: "INV-FX-001", date: "2026-09-10", amountMinor: 29375000 },
+    ];
+    const page = [
+      "COMMERCIAL INVOICE",
+      "Invoice No: INV-FX-001",
+      "Date: 10/09/2026",
+      "Total amount USD 2,500.00",
+    ].join("\n");
+    const docs = vouchDocs([page], [], lines, { ...baseSettings, currency: "BDT" });
+    expect(docs[0].lineId).toBe("FX-1");
+    expect(docs[0].amount).toEqual({ status: "foreign_currency", foundMinor: 250000, currency: "USD" });
+  });
+
+  test("dual-currency invoice showing both USD and converted BDT matching ledger passes", () => {
+    const lines: SampleLine[] = [
+      { id: "FX-2", docNumber: "INV-FX-002", date: "2026-09-10", amountMinor: 29375000 },
+    ];
+    const page = [
+      "COMMERCIAL INVOICE",
+      "Invoice No: INV-FX-002",
+      "Date: 10/09/2026",
+      "Total USD 2,500.00",
+      "Equivalent BDT 293,750.00",
+    ].join("\n");
+    const docs = vouchDocs([page], [], lines, { ...baseSettings, currency: "BDT" });
+    expect(docs[0].amount).toEqual({ status: "confirmed", foundMinor: 29375000 });
+  });
+
+  test("bare $ matches USD and SGD engagements, but is foreign_currency (USD) for BDT engagement", () => {
+    const lines: SampleLine[] = [
+      { id: "FX-3", docNumber: "INV-FX-003", date: "2026-09-10", amountMinor: 250000 },
+    ];
+    const page = [
+      "INVOICE",
+      "Invoice No: INV-FX-003",
+      "Date: 10/09/2026",
+      "Total: $2,500.00",
+    ].join("\n");
+    expect(vouchDocs([page], [], lines, { ...baseSettings, currency: "SGD" })[0].amount).toEqual({
+      status: "confirmed",
+      foundMinor: 250000,
+    });
+    expect(vouchDocs([page], [], lines, { ...baseSettings, currency: "BDT" })[0].amount).toEqual({
+      status: "foreign_currency",
+      foundMinor: 250000,
+      currency: "USD",
+    });
+  });
+
+  test("apostrophe years (5th Jan '26, 2nd Mar '26) are verified in vouchDocs", () => {
+    const lines: SampleLine[] = [
+      { id: "AP-1", docNumber: "INV-AP-01", date: "2026-01-05", amountMinor: 500000 },
+      { id: "AP-2", docNumber: "INV-AP-02", date: "2026-03-02", amountMinor: 600000 },
+    ];
+    const p1 = "INVOICE\nInvoice No: INV-AP-01\nDate: 5th Jan '26\nTotal: BDT 5,000.00";
+    const p2 = "INVOICE\nInvoice No: INV-AP-02\nDate: 2nd Mar ’26\nTotal: BDT 6,000.00";
+    const docs = vouchDocs([p1, p2], [], lines, { ...baseSettings, currency: "BDT" });
+    expect(docs[0].date).toEqual({ status: "confirmed", foundIso: "2026-01-05" });
+    expect(docs[1].date).toEqual({ status: "confirmed", foundIso: "2026-03-02" });
+  });
+
+  test("next-line TOTAL BDT amount is read for both match and mismatch", () => {
+    const lineMatch: SampleLine[] = [
+      { id: "NL-1", docNumber: "INV-NL-01", date: "2026-06-15", amountMinor: 2350000 },
+    ];
+    const lineDiff: SampleLine[] = [
+      { id: "NL-1", docNumber: "INV-NL-01", date: "2026-06-15", amountMinor: 3250000 },
+    ];
+    const page = "TAX INVOICE\nInvoice No: INV-NL-01\nDate: 15/06/2026\nTOTAL BDT\n23,500.00";
+    expect(vouchDocs([page], [], lineMatch, { ...baseSettings, currency: "BDT" })[0].amount).toEqual({
+      status: "confirmed",
+      foundMinor: 2350000,
+    });
+    expect(vouchDocs([page], [], lineDiff, { ...baseSettings, currency: "BDT" })[0].amount).toEqual({
+      status: "mismatch",
+      foundMinor: 2350000,
+    });
+  });
+
+  test("unlabelled single currency-marked amount (Tk 23,500 / Tk 2,35,000) is used; 2+ currency-marked stays unread", () => {
+    const page1 = "CASH MEMO\nRef: CM-101\nDate: 15/06/2026\nTk 2,35,000";
+    expect(
+      vouchDocs(
+        [page1],
+        [],
+        [{ id: "SC-1", docNumber: "CM-101", date: "2026-06-15", amountMinor: 23500000 }],
+        { ...baseSettings, currency: "BDT" }
+      )[0].amount
+    ).toEqual({ status: "confirmed", foundMinor: 23500000 });
+
+    const page2 = "CASH MEMO\nRef: CM-102\nDate: 15/06/2026\nTk 23,500";
+    expect(
+      vouchDocs(
+        [page2],
+        [],
+        [{ id: "SC-2", docNumber: "CM-102", date: "2026-06-15", amountMinor: 3250000 }],
+        { ...baseSettings, currency: "BDT" }
+      )[0].amount
+    ).toEqual({ status: "mismatch", foundMinor: 2350000 });
+
+    const pageMulti = "CASH MEMO\nRef: CM-103\nDate: 15/06/2026\nTk 20,000\nTk 3,000";
+    expect(
+      vouchDocs(
+        [pageMulti],
+        [],
+        [{ id: "SC-3", docNumber: "CM-103", date: "2026-06-15", amountMinor: 3250000 }],
+        { ...baseSettings, currency: "BDT" }
+      )[0].amount
+    ).toEqual({ status: "unread", foundMinor: null });
+  });
 });

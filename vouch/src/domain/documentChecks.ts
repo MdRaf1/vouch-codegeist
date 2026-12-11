@@ -62,10 +62,10 @@ const FROM_LINE_RE = /^\s*from\s*[:|\-]?\s*(.+)$/i;
 const TO_LINE_RE = /^\s*to\s*[:|\-]?\s*(.+)$/i;
 
 const COMPACT_DATE_RANGE_SEP_RE =
-  /(\d{2,4})\s*[-–—]\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}[\s-]+[A-Za-z]{3,9}\.?[\s-]+\d{2,4})/g;
+  /(\d{2,4})\s*[-–—]\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}\.?[\s-]+['’]?\d{2,4})/g;
 
 const STANDALONE_RANGE_LINE_RE =
-  /^\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}[\s-]+[A-Za-z]{3,9}\.?[\s-]+\d{2,4}|[A-Za-z]{3,9}\.?[\s-]+\d{1,2},?\s+\d{2,4})\s*(?:[-–—]|\b(?:to|through|thru|until)\b)\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}[\s-]+[A-Za-z]{3,9}\.?[\s-]+\d{2,4}|[A-Za-z]{3,9}\.?[\s-]+\d{1,2},?\s+\d{2,4})\s*$/i;
+  /^\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}\.?[\s-]+['’]?\d{2,4}|[A-Za-z]{3,9}\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+['’]?\d{2,4})\s*(?:[-–—]|\b(?:to|through|thru|until)\b)\s*(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}[/\-]\d{1,2}[/\-]\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}\.?[\s-]+['’]?\d{2,4}|[A-Za-z]{3,9}\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+['’]?\d{2,4})\s*$/i;
 
 const MONTH_NAME_MAP: Record<string, number> = {
   january: 1,
@@ -106,9 +106,76 @@ const PRIMARY_HOLDER_LABEL_RE =
 const SECONDARY_HOLDER_LABEL_RE = /(?:^|\|\s*)(?:customer|client|borrower|name)\s*[:|]\s*(.*)$/i;
 
 const LABELED_ACCOUNT_RE =
-  /\b(?:account(?![ \t]+(?:name|holder|title|type|summary|balance|currency|status|statement)\b)(?:[ \t]+(?:no\.?|number|#))?|a\/c(?![ \t]+(?:name|holder|title)\b)(?:[ \t]*(?:no\.?|number|#))?|acct\.?(?:[ \t]*(?:no\.?|number|#))?)[ \t]*[:|#\-]?[ \t]*([*xX•#\d](?:[-/ ]?[*xX•#\d]){3,25})/gi;
+  /\b(?:account(?![ \t]+(?:name|holder|title|type|summary|balance|currency|status|statement)\b)(?:[ \t]+(?:no\.?|number|#))?|a\/c(?![ \t]+(?:name|holder|title)\b)(?:[ \t]*(?:no\.?|number|#))?|acct\.?(?:[ \t]*(?:no\.?|number|#))?)[ \t]*[:|#\-]?[ \t]*((?:[A-Za-z]{1,6}[-/])?[*xX•#\d](?:[-/ ]?[*xX•#\d]){3,25})/gi;
 
 const GENERIC_LABEL_LINE_RE = /^[A-Za-z][A-Za-z /]{1,30}:\s*/;
+
+const COLUMNAR_HEADER_CELL_RE =
+  /^(?:branch(?:\s+name)?|account(?:\s+(?:no\.?|number|#|title|name|holder(?:\s+name)?|type|currency))?|a\/c(?:\s*(?:no\.?|number|#|title|name|holder(?:\s+name)?))?|acct\.?(?:\s*(?:no\.?|number|#))?|currency|ccy|from(?:\s+date)?|to(?:\s+date)?|start\s+date|end\s+date|period(?:\s+covered)?|statement\s+period|date\s+range|customer(?:\s+name)?|client(?:\s+name)?|iban|swift|bic|routing|sort\s+code|cif|type|status)$/i;
+
+const COLUMNAR_ACCOUNT_LABEL_RE =
+  /^(?:account(?:\s+(?:no\.?|number|#))?|a\/c(?:\s*(?:no\.?|number|#))?|acct\.?(?:\s*(?:no\.?|number|#))?)$/i;
+
+const COLUMNAR_HOLDER_LABEL_RE =
+  /^(?:account\s+(?:title|name|holder(?:\s+name)?)|a\/c\s*(?:title|name|holder(?:\s+name)?)|customer\s+name|client\s+name)$/i;
+
+const COLUMNAR_FROM_LABEL_RE = /^(?:from(?:\s+date)?|start\s+date)$/i;
+const COLUMNAR_TO_LABEL_RE = /^(?:to(?:\s+date)?|end\s+date)$/i;
+const COLUMNAR_PERIOD_LABEL_RE = /^(?:(?:statement\s+)?period(?:\s+covered)?|date\s+range)$/i;
+
+function splitColumnarHeaderLine(line: string): string[] | null {
+  let cells: string[];
+  if (line.includes('|')) {
+    cells = line.split('|').map((c) => c.trim().replace(/:$/, '').trim()).filter((c) => c.length > 0);
+  } else if (/\t| {2,}/.test(line)) {
+    cells = line.split(/(?:\t+| {2,})/).map((c) => c.trim().replace(/:$/, '').trim()).filter((c) => c.length > 0);
+  } else {
+    const ws = line.split(/\s+/).map((c) => c.trim().replace(/:$/, '').trim()).filter((c) => c.length > 0);
+    if (ws.length >= 2 && ws.every((tok) => COLUMNAR_HEADER_CELL_RE.test(tok))) {
+      cells = ws;
+    } else {
+      return null;
+    }
+  }
+  if (cells.length < 2) return null;
+  const matchedCount = cells.filter((c) => COLUMNAR_HEADER_CELL_RE.test(c)).length;
+  if (matchedCount < 2 || matchedCount < Math.ceil(cells.length / 2)) return null;
+  return cells;
+}
+
+function splitColumnarValueLine(line: string, expectedCount: number): string[] | null {
+  if (line.includes('|')) {
+    const cells = line.split('|').map((c) => c.trim()).filter((c) => c.length > 0);
+    if (cells.length === expectedCount) return cells;
+  }
+  if (/\t| {2,}/.test(line)) {
+    const cells = line.split(/(?:\t+| {2,})/).map((c) => c.trim()).filter((c) => c.length > 0);
+    if (cells.length === expectedCount) return cells;
+  }
+  const ws = line.split(/\s+/).map((c) => c.trim()).filter((c) => c.length > 0);
+  if (ws.length === expectedCount) return ws;
+  return null;
+}
+
+function extractColumnarHeaderPairs(text: string): { label: string; value: string }[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const pairs: { label: string; value: string }[] = [];
+
+  for (let i = 0; i + 1 < lines.length; i += 1) {
+    const headers = splitColumnarHeaderLine(lines[i]);
+    if (!headers) continue;
+    const values = splitColumnarValueLine(lines[i + 1], headers.length);
+    if (!values) continue;
+    for (let k = 0; k < headers.length; k += 1) {
+      pairs.push({ label: headers[k], value: values[k] });
+    }
+  }
+
+  return pairs;
+}
 
 interface ReadableFile {
   file: FileRecord;
@@ -248,6 +315,15 @@ function extractLabeledAccountHolder(text: string): string | null {
     }
   }
 
+  for (const pair of extractColumnarHeaderPairs(text)) {
+    if (COLUMNAR_HOLDER_LABEL_RE.test(pair.label)) {
+      const cleaned = cleanHolderCandidate(pair.value);
+      if (cleaned.length > 0 && /[a-z]/i.test(cleaned)) {
+        return cleaned;
+      }
+    }
+  }
+
   return null;
 }
 
@@ -278,6 +354,14 @@ function extractLabeledAccountDigits(text: string, minDigits: number): string[] 
     const digits = (m[1] ?? '').replace(/\D/g, '');
     if (digits.length >= minDigits) {
       results.push(digits);
+    }
+  }
+  for (const pair of extractColumnarHeaderPairs(text)) {
+    if (COLUMNAR_ACCOUNT_LABEL_RE.test(pair.label)) {
+      const digits = pair.value.replace(/\D/g, '');
+      if (digits.length >= minDigits) {
+        results.push(digits);
+      }
     }
   }
   return results;
@@ -383,6 +467,27 @@ function extractStatementPeriod(
         return { from: dates[0], to: dates[1] };
       }
     }
+  }
+
+  const columnarPairs = extractColumnarHeaderPairs(text);
+  let colFrom: string | null = null;
+  let colTo: string | null = null;
+  for (const pair of columnarPairs) {
+    if (COLUMNAR_FROM_LABEL_RE.test(pair.label) && !colFrom) {
+      const d = extractDatesFromSegment(pair.value, order, refYear);
+      if (d.length >= 1) colFrom = d[0];
+    } else if (COLUMNAR_TO_LABEL_RE.test(pair.label) && !colTo) {
+      const d = extractDatesFromSegment(pair.value, order, refYear);
+      if (d.length >= 1) colTo = d[0];
+    } else if (COLUMNAR_PERIOD_LABEL_RE.test(pair.label)) {
+      const d = extractDatesFromSegment(pair.value, order, refYear);
+      if (d.length >= 2 && d[0] <= d[1]) {
+        return { from: d[0], to: d[1] };
+      }
+    }
+  }
+  if (colFrom && colTo && colFrom <= colTo) {
+    return { from: colFrom, to: colTo };
   }
 
   for (const line of lines) {
