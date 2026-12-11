@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { runChecks } from '../../src/domain/checks';
+import {
+  dateMismatchMessage,
+  formatDisplayDate,
+  periodShortMessage,
+  wrongAsAtMessage,
+} from '../../src/domain/messages';
+import { summarizeSheet } from '../../src/domain/sheet';
 import { runScheduleChecks } from '../../src/domain/scheduleChecks';
 import type {
   FileRecord,
@@ -402,7 +409,7 @@ describe('runScheduleChecks', () => {
         code: 'WRONG_AS_AT',
         audience: 'both',
         message:
-          'This report is as at 2026-11-30; the request asks for 2026-12-31. Export it again as at 2026-12-31.',
+          'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Export it again as at 31 Dec 2026.',
       })
     );
     expect(out.overall).toBe('fail');
@@ -603,5 +610,144 @@ describe('runScheduleChecks', () => {
     const source = out.results.find((r) => r.check === "source")!;
     expect(source.verdict).toBe("fail");
     expect(source.reasons.some((r) => r.code === "REPORT_TB_MISMATCH")).toBe(true);
+  });
+
+  test('PBC-010 site-check regression: schedule with title as-at + report PDF with company line 1, Outstanding Receivables Report line 2, lakh/Dr amounts -> all pass', () => {
+    const schedRows = [
+      ['Trade receivables ageing as at 31 December 2026'],
+      [],
+      ['Customer', '0-30', '31-60', 'Total'],
+      ['Alpha Distributors', '500000', '100000', '600000'],
+      ['Beta Enterprises', '400000', '50000', '450000'],
+      ['Gamma Exports', '234350', '0', '234350'],
+      ['Grand Total', '1134350', '150000', '1284350'],
+    ];
+    const schedSheet = summarizeSheet(schedRows, 'DMY');
+    const schedFile = makeScheduleFile(schedSheet, {
+      displayName: 'ar-ageing-schedule.xlsx',
+    });
+    const reportText = [
+      'Acme Trading Ltd',
+      'Outstanding Receivables Report',
+      'As at 31-Dec-2026',
+      'Printed on: 05-Jan-2027 10:42',
+      'Alpha Distributors   6,00,000.00 Dr',
+      'Beta Enterprises     4,50,000.00 Dr',
+      'Gamma Exports        2,34,350.00 Dr',
+      'Grand Total         12,84,350.00 Dr',
+    ].join('\n');
+    const reportFile = makeReportFile({
+      displayName: 'erp-receivables.pdf',
+    });
+
+    const out = runScheduleChecks(
+      makeMeta({ asAt: '2026-12-31', tbAmountMinor: 128435000 }),
+      [schedFile, reportFile],
+      {
+        'sched-1': [schedRows.map((r) => r.join(',')).join('\n')],
+        'rep-1': [reportText],
+      },
+      baseSettings
+    );
+
+    const source = out.results.find((r) => r.check === 'source')!;
+    const complete = out.results.find((r) => r.check === 'complete')!;
+    const linked = out.results.find((r) => r.check === 'linked')!;
+    expect(source.verdict).toBe('pass');
+    expect(complete.verdict).toBe('pass');
+    expect(linked.verdict).toBe('pass');
+    expect(out.overall).toBe('pass');
+  });
+
+  test('schedule + unrelated readable PDF (no TB, no as-at) -> review with REPORT_UNCONFIRMED, NOT fail', () => {
+    const unrelatedPdf = makeReportFile({
+      attachmentId: 'other-1',
+      displayName: 'cover-note.pdf',
+      sha256: 'hash-other-1',
+    });
+    const out = runScheduleChecks(
+      makeMeta({ asAt: '2026-12-31', tbAmountMinor: 5420000 }),
+      [makeScheduleFile(), unrelatedPdf],
+      { 'other-1': ['Please find attached our year-end files.\nRegards, Finance Team.'] },
+      baseSettings
+    );
+
+    const source = out.results.find((r) => r.check === 'source')!;
+    expect(source.verdict).toBe('review');
+    expect(source.reasons.some((r) => r.code === 'NO_REPORT')).toBe(false);
+    expect(source.reasons).toContainEqual(
+      expect.objectContaining({
+        code: 'REPORT_UNCONFIRMED',
+        audience: 'auditor',
+        message: "Couldn't confirm cover-note.pdf is the system report. Check it manually.",
+      })
+    );
+    expect(out.overall).toBe('review');
+  });
+
+  test('schedule + unclassified readable PDF containing TB amount -> promoted to report candidate, NOT NO_REPORT', () => {
+    const plainExportPdf = makeReportFile({
+      attachmentId: 'erp-1',
+      displayName: 'erp-dump.pdf',
+      sha256: 'hash-erp-1',
+    });
+    const out = runScheduleChecks(
+      makeMeta({ asAt: '2026-12-31', tbAmountMinor: 5420000 }),
+      [makeScheduleFile(), plainExportPdf],
+      {
+        'erp-1': [
+          'Acme Trading Ltd\nPrinted: 05-Jan-2027\nAlpha Ltd 10,000.00\nBeta Corp 20,000.00\nGamma Inc 24,200.00\nTotal 54,200.00',
+        ],
+      },
+      baseSettings
+    );
+
+    const source = out.results.find((r) => r.check === 'source')!;
+    expect(source.verdict).toBe('pass');
+    expect(source.reasons.some((r) => r.code === 'NO_REPORT')).toBe(false);
+    expect(out.overall).toBe('pass');
+  });
+
+  test('report + unrelated readable PDF (no schedule) -> review, NOT NO_SCHEDULE fail', () => {
+    const unrelatedPdf = makeReportFile({
+      attachmentId: 'other-1',
+      displayName: 'notes.pdf',
+      sha256: 'hash-other-1',
+    });
+    const out = runScheduleChecks(
+      makeMeta({ asAt: '2026-12-31', tbAmountMinor: 5420000 }),
+      [makeReportFile(), unrelatedPdf],
+      {
+        'rep-1': [VALID_REPORT_TEXT],
+        'other-1': ['Internal working notes without any schedule table.'],
+      },
+      baseSettings
+    );
+
+    const source = out.results.find((r) => r.check === 'source')!;
+    expect(source.verdict).toBe('review');
+    expect(source.reasons.some((r) => r.code === 'NO_SCHEDULE')).toBe(false);
+    expect(out.overall).toBe('review');
+  });
+});
+
+describe('formatDisplayDate and client-facing date messages', () => {
+  test('formats ISO dates as D Mon YYYY and falls back on non-ISO', () => {
+    expect(formatDisplayDate('2026-12-01')).toBe('1 Dec 2026');
+    expect(formatDisplayDate('2026-12-31')).toBe('31 Dec 2026');
+    expect(formatDisplayDate('2026-01-05')).toBe('5 Jan 2026');
+    expect(formatDisplayDate('not-a-date')).toBe('not-a-date');
+  });
+
+  test('client-facing date messages use display dates', () => {
+    expect(dateMismatchMessage('INV-1', '2026-12-01', '2026-12-15', 'S-1')).toBe(
+      'INV-1 shows 1 Dec 2026, but the ledger records 15 Dec 2026 for S-1. Upload the correct invoice or explain the difference in a reply.'
+    );
+    expect(wrongAsAtMessage('2026-11-30', '2026-12-31')).toBe(
+      'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Export it again as at 31 Dec 2026.'
+    );
+    expect(periodShortMessage('2026-12-01', '2026-12-30', '2026-12-01', '2026-12-31')).toBe(
+      'Statement covers 1 Dec 2026 to 30 Dec 2026; the request asks for 1 Dec 2026 to 31 Dec 2026. Upload the statement for the full period.'
+    );
   });
 });

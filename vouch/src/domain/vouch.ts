@@ -59,8 +59,10 @@ const CURRENCY_PREFIX =
 const CURRENCY_SUFFIX =
   '(?:\\s*(?:\\(\\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])\\s*\\)|[Bb][Dd][Tt]|[Tt][Kk]\\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]))?';
 
+const DR_CR_SUFFIX = '(?:\\s*(?:[Dd][Rr]|[Cc][Rr])\\.?(?![A-Za-z0-9]))?';
+
 const AMOUNT_TOKEN_RE = new RegExp(
-  `(?:${CURRENCY_PREFIX}\\s*)?(?:\\(\\s*(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?\\s*\\)|(?:[-+]\\s*)?(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?)${CURRENCY_SUFFIX}`,
+  `(?:${CURRENCY_PREFIX}\\s*)?(?:\\(\\s*(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?\\s*\\)|(?:[-+]\\s*)?(?:${CURRENCY_PREFIX}\\s*)?(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d+)?)${CURRENCY_SUFFIX}${DR_CR_SUFFIX}`,
   'g'
 );
 
@@ -73,6 +75,7 @@ const QUANTITY_TOKEN_RE =
 const ORDINAL_RE = /^\d+(?:st|nd|rd|th)$/i;
 
 const GLUED_CURRENCY_AMOUNT_RE = /^(?:bdt|tk\.?|usd|eur|gbp|inr)\d/i;
+const GLUED_DR_CR_RE = /^\d+(?:\.\d+)?(?:dr|cr)\.?$/i;
 
 const NON_DOC_PREFIXES = new Set([
   'bdt',
@@ -107,7 +110,7 @@ const NON_DOC_PREFIXES = new Set([
 ]);
 
 const MONEY_SIGNIFIER_RE =
-  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳])/;
+  /(?:[.,]|[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|\b(?:dr|cr)\.?$)/i;
 
 export function referenceYearFromSettings(s: Settings): number {
   for (const candidate of [s.periodEnd, s.periodStart]) {
@@ -220,7 +223,7 @@ function maskNonMoneyTokens(text: string): string {
   // Mask alphanumeric doc-number tokens (must contain both letters and digits)
   CONTIGUOUS_DOC_TOKEN_RE.lastIndex = 0;
   masked = masked.replace(CONTIGUOUS_DOC_TOKEN_RE, (full) => {
-    if (/[A-Za-z]/.test(full) && /\d/.test(full) && !GLUED_CURRENCY_AMOUNT_RE.test(full)) {
+    if (/[A-Za-z]/.test(full) && /\d/.test(full) && !GLUED_CURRENCY_AMOUNT_RE.test(full) && !GLUED_DR_CR_RE.test(full)) {
       return ' '.repeat(full.length);
     }
     return full;

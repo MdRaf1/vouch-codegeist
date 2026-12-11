@@ -5,10 +5,13 @@ export type FileKind = 'schedule' | 'report' | 'statement' | 'invoice' | 'other'
 
 const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,]/i;
 const ENDS_WITH_REPORT_RE = /\breport["'\s,;]*$/i;
-const RUN_PRINTED_GENERATED_RE =
-  /\b(?:run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated))\b/i;
+const REPORT_KEYWORD_RE =
+  /\b(?:report|ageing|aging|outstanding|receivables?|payables?|ledger|trial\s+balance|register|listing|summary|analysis)\b/i;
+
+const REPORT_DATE_SIGNAL_RE =
+  /\b(?:printed|run|generated|report\s+date|as\s+at|as\s+on|as\s+of)\b/i;
 const RUN_META_LABEL_RE =
-  /^(?:run\s*date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated))$/i;
+  /^(?:run\s*date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated)|report\s+date|as\s+at|as\s+on|as\s+of)$/i;
 
 const STATEMENT_WORD_RE = /\bstatement\b/i;
 const STATEMENT_BALANCE_RE =
@@ -37,25 +40,67 @@ function isCsvFile(file: FileRecord): boolean {
   return name.endsWith('.csv') || mime === 'text/csv' || mime === 'application/csv';
 }
 
-function hasReportMetadata(file: FileRecord, text: string): boolean {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+function getCsvHeaderRow(file: FileRecord, text: string): number | null {
+  const sheets = file.parse?.sheets;
+  if (sheets && sheets.length > 0) {
+    const withHeader = sheets.find((s) => s.headerRow !== null);
+    return withHeader?.headerRow ?? null;
+  }
+  if (text.trim().length > 0) {
+    return summarizeSheet(parseCsvRows(text), 'DMY').headerRow;
+  }
+  return null;
+}
 
+function hasReportMetadata(file: FileRecord, text: string): boolean {
+  const rawLines = text.split(/\r?\n/);
   const sheets = file.parse?.sheets ?? [];
+
+  if (isCsvFile(file)) {
+    const headerRow = getCsvHeaderRow(file, text);
+    const metaLines = (headerRow !== null ? rawLines.slice(0, headerRow - 1) : rawLines)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (metaLines.length === 0 && sheets.every((s) => s.reportName === null)) {
+      return false;
+    }
+    const head10 = metaLines.slice(0, 10);
+    const hasReportName =
+      sheets.some((s) => s.reportName !== null) ||
+      head10.some(
+        (line) =>
+          REPORT_NAME_LINE_RE.test(line) ||
+          ENDS_WITH_REPORT_RE.test(line) ||
+          REPORT_KEYWORD_RE.test(line)
+      );
+    if (!hasReportName) return false;
+
+    const hasDateSignal =
+      sheets.some((s) => s.metaDates.some((m) => RUN_META_LABEL_RE.test(m.label))) ||
+      metaLines.slice(0, 20).some((line) => REPORT_DATE_SIGNAL_RE.test(line));
+    return hasDateSignal;
+  }
+
+  const lines = rawLines.map((l) => l.trim()).filter((l) => l.length > 0);
+  const head10 = lines.slice(0, 10);
+
   const hasReportName =
     sheets.some((s) => s.reportName !== null) ||
-    (lines.length > 0 && ENDS_WITH_REPORT_RE.test(lines[0])) ||
-    lines.slice(0, 15).some((line) => REPORT_NAME_LINE_RE.test(line));
+    head10.some(
+      (line) =>
+        REPORT_NAME_LINE_RE.test(line) ||
+        ENDS_WITH_REPORT_RE.test(line) ||
+        REPORT_KEYWORD_RE.test(line)
+    );
 
   if (!hasReportName) return false;
 
-  const hasRunDate =
+  const hasDateSignal =
     sheets.some((s) => s.metaDates.some((m) => RUN_META_LABEL_RE.test(m.label))) ||
-    lines.slice(0, 20).some((line) => RUN_PRINTED_GENERATED_RE.test(line));
+    lines.slice(0, 20).some((line) => REPORT_DATE_SIGNAL_RE.test(line)) ||
+    lines.slice(-5).some((line) => REPORT_DATE_SIGNAL_RE.test(line));
 
-  return hasRunDate;
+  return hasDateSignal;
 }
 
 function hasHeaderRow(file: FileRecord, text: string): boolean {
@@ -72,22 +117,27 @@ function hasHeaderRow(file: FileRecord, text: string): boolean {
 export function classifyFile(file: FileRecord, textPages: string[]): FileKind {
   const fullText = textPages.join('\n');
 
-  // 1. PDF/CSV (or text) with a report-name line and a run/printed/generated date -> report
-  if (!isXlsxFile(file) && hasReportMetadata(file, fullText)) {
-    return 'report';
-  }
-
-  // 2. XLSX, or CSV without report metadata, with a header row -> schedule
-  if ((isXlsxFile(file) || isCsvFile(file)) && hasHeaderRow(file, fullText)) {
+  // 1. XLSX with a header row -> schedule (never report)
+  if (isXlsxFile(file) && hasHeaderRow(file, fullText)) {
     return 'schedule';
   }
 
-  // 3. Text with "statement" and an opening/closing balance -> statement
+  // 2. Text with "statement" and an opening/closing balance -> statement (before report so statements with "summary"/"as at" stay statement)
   if (STATEMENT_WORD_RE.test(fullText) && STATEMENT_BALANCE_RE.test(fullText)) {
     return 'statement';
   }
 
-  // 4. Otherwise invoice if it has a doc-number-like token, else other
+  // 3. Non-XLSX (PDF/CSV/TXT) with report-name signal and date signal -> report
+  if (!isXlsxFile(file) && hasReportMetadata(file, fullText)) {
+    return 'report';
+  }
+
+  // 4. CSV without report metadata, with a header row -> schedule
+  if (isCsvFile(file) && hasHeaderRow(file, fullText)) {
+    return 'schedule';
+  }
+
+  // 5. Otherwise invoice if it has a doc-number-like token, else other
   if (
     file.parse?.docs?.some((d) => d.docNumber !== null) ||
     LABELED_DOC_NUMBER_RE.test(fullText) ||

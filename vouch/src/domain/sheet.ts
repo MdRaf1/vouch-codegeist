@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { parseAmount, parseDate } from './parse';
+import { DATE_TOKEN_RE } from './vouch';
 import type { DateOrder } from './types';
 
 export interface SheetMetaDate {
@@ -45,7 +46,10 @@ const REPORT_LABEL_ONLY_RE = /^report(?:\s+name)?\s*:?$/i;
 const ENDS_WITH_REPORT_RE = /\breport$/i;
 
 const DATE_LABEL_ONLY_RE =
-  /^(?:as\s+at|as\s+of|run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|report\s+date|period\s+(?:end|start)|date|prepared(?:\s+(?:on|date))?|exported(?:\s+(?:on|date))?|for\s+the\s+period\s+ended)\s*:?$/i;
+  /^(?:as\s+at|as\s+on|as\s+of|run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|report\s+date|period\s+(?:end|start)|date|prepared(?:\s+(?:on|date))?|exported(?:\s+(?:on|date))?|for\s+the\s+period\s+ended)\s*:?$/i;
+
+const INLINE_AS_AT_RE =
+  /\b(as\s+at|as\s+on|as\s+of|for\s+the\s+period\s+ended|period\s+end(?:ed|ing)?)\s*[:\-–—,]?\s*(.+)$/i;
 
 const INLINE_LABEL_VALUE_RE = /^([A-Za-z][A-Za-z0-9\s/\-]{1,40}?)\s*:\s*(.+)$/;
 const EXCEL_SERIAL_RE = /^\d{5}(?:\.\d+)?$/;
@@ -199,6 +203,28 @@ function extractMetaFromRows(
         if (parsed) {
           metaDates.push({ label, iso: parsed.iso, ambiguous: parsed.ambiguous });
           i += 1;
+          continue;
+        }
+      }
+
+      const inlineAsAt = INLINE_AS_AT_RE.exec(text);
+      if (inlineAsAt) {
+        const label = inlineAsAt[1].trim().toLowerCase();
+        const tail = inlineAsAt[2].trim();
+        let parsed = parseMetaDateValue(tail, order);
+        if (!parsed) {
+          DATE_TOKEN_RE.lastIndex = 0;
+          let tok: RegExpExecArray | null;
+          while ((tok = DATE_TOKEN_RE.exec(tail)) !== null) {
+            const candidate = parseDate(tok[0], order);
+            if (candidate) {
+              parsed = candidate;
+              break;
+            }
+          }
+        }
+        if (parsed) {
+          metaDates.push({ label, iso: parsed.iso, ambiguous: parsed.ambiguous });
         }
       }
     }

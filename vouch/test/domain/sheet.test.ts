@@ -169,6 +169,21 @@ describe('spreadsheet summary and parsing', () => {
     expect(sheets[0].sumMinor).toBe(5420000);
   });
 
+  test('extracts inline as at / as on / as of dates from title cells', () => {
+    const rows: string[][] = [
+      ['Trade receivables ageing as at 31 December 2026'],
+      ['Balance as on 31/12/2026'],
+      ['Customer', 'Total'],
+      ['Alpha Ltd', '12,84,350.00 Dr'],
+    ];
+    const summary = summarizeSheet(rows, 'DMY');
+    expect(summary.metaDates).toEqual([
+      { label: 'as at', iso: '2026-12-31', ambiguous: false },
+      { label: 'as on', iso: '2026-12-31', ambiguous: false },
+    ]);
+    expect(summary.sumMinor).toBe(128435000);
+  });
+
   test('sheet without amount-like header returns nulls', () => {
     const rows: string[][] = [
       ['Notes', 'Owner'],

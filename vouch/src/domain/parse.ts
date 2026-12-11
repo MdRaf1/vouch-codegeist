@@ -8,6 +8,7 @@ const LEADING_CURRENCY_RE = new RegExp(
 const TRAILING_CURRENCY_RE = new RegExp(
   `\\s*(?:\\(\\s*${CURRENCY_TOKEN}\\s*\\)|${CURRENCY_TOKEN})$`
 );
+const TRAILING_DR_CR_RE = /\s*(?:dr|cr)\.?$/i;
 const NUMERIC_AMOUNT_RE = /^(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?$/;
 
 const ISO_DATE_RE = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/;
@@ -52,6 +53,8 @@ function isOuterParen(s: string): boolean {
 export function parseAmount(s: string): number | null {
   let body = s.trim();
   if (!body) return null;
+
+  body = body.replace(TRAILING_DR_CR_RE, "").trim();
 
   let isParenNeg = false;
   let hasSign = false;

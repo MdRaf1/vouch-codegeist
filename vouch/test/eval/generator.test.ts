@@ -29,6 +29,7 @@ interface EvalCaseJson {
     codes: string[];
   };
   defect: 'linked' | 'complete' | 'source' | null;
+  tags?: string[];
 }
 
 function loadAllCases(rootDir = casesDir): Array<{ dir: string; raw: string; data: EvalCaseJson }> {
@@ -146,20 +147,21 @@ async function evaluateCase(dir: string, c: EvalCaseJson) {
   return runChecks(c.meta, files, pagesByFile, settings);
 }
 
-describe('eval generator v2 (80 labelled cases)', () => {
+describe('eval generator v2 (82 labelled cases)', () => {
   const allCases = loadAllCases();
 
-  test('produces exactly 80 cases: 30 clean (12 sample, 9 schedule, 9 document) and 50 defective', () => {
-    expect(allCases).toHaveLength(80);
+  test('produces exactly 82 cases: 32 clean (12 sample, 11 schedule, 9 document) and 50 defective', () => {
+    expect(allCases).toHaveLength(82);
 
     const clean = allCases.filter((c) => c.data.defect === null);
     const defective = allCases.filter((c) => c.data.defect !== null);
 
-    expect(clean).toHaveLength(30);
+    expect(clean).toHaveLength(32);
     expect(defective).toHaveLength(50);
 
     expect(clean.filter((c) => c.data.kind === 'sample')).toHaveLength(12);
-    expect(clean.filter((c) => c.data.kind === 'schedule')).toHaveLength(9);
+    expect(clean.filter((c) => c.data.kind === 'schedule')).toHaveLength(11);
+    expect(allCases.filter((c) => c.data.tags?.includes('regression'))).toHaveLength(2);
     expect(clean.filter((c) => c.data.kind === 'document')).toHaveLength(9);
 
     // Clean cases include pass (including stray-file warning) and review (scan abstentions)

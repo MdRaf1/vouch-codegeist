@@ -68,6 +68,7 @@ export interface EvalCaseJson {
     codes: string[];
   };
   defect: DefectReason;
+  tags?: string[];
 }
 
 export interface ScheduleXlsxSpec {
@@ -3446,6 +3447,124 @@ export async function generateAllEvalCases(
             closingBalanceMinor: 19000000,
             pages: [{ pageNumber: 1, totalPages: 1, transactions: makeMonthTx('Dec', 16000000, 3000000) }],
           }),
+        },
+      ],
+    });
+  }
+
+
+  // ── Regression cases (site-check pass 1) ─────────────────────────────
+  {
+    const makeLinesPdf = async (
+      lines: { text: string; bold?: boolean; size?: number }[]
+    ): Promise<Buffer> => {
+      const { doc, font, bold } = await createDeterministicPdf();
+      const page = doc.addPage([595, 842]);
+      drawLines(page, lines, font, bold);
+      return Buffer.from(await doc.save());
+    };
+
+    // SR-reg-01: PBC-010 site-check regression (company line 1, report line 2, lakh/Dr amounts, title as-at)
+    addCase({
+      caseJson: {
+        id: 'SR-reg-01',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-SR-R1',
+          ref: 'PBC-010',
+          area: 'Receivables',
+          kind: 'schedule',
+          title: 'Trade receivables ageing schedule with ERP report (lakh/Dr)',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 128435000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ['ar-ageing-schedule.xlsx', 'erp-receivables.pdf'],
+        expected: { overall: 'pass', codes: [] },
+        defect: null,
+        tags: ['regression'],
+      },
+      blobs: [
+        {
+          name: 'ar-ageing-schedule.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Trade receivables ageing as at 31 December 2026',
+            headers: ['Customer', '0-30 Days', '31-60 Days', 'Total'],
+            rows: [
+              ['Alpha Distributors Ltd', 500000, 100000, 600000],
+              ['Beta Enterprises', 400000, 50000, 450000],
+              ['Gamma Exports', 234350, 0, 234350],
+            ],
+            grandTotalLabel: 'Grand Total',
+            grandTotalMinor: 128435000,
+          }),
+        },
+        {
+          name: 'erp-receivables.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd', bold: true, size: 13 },
+            { text: 'Outstanding Receivables Report', bold: true, size: 11 },
+            { text: 'As at 31-Dec-2026' },
+            { text: 'Printed on: 05-Jan-2027 10:42' },
+            { text: '----------------------------------------------------------------' },
+            { text: 'Customer | Outstanding Balance', bold: true },
+            { text: 'Alpha Distributors Ltd | 6,00,000.00 Dr' },
+            { text: 'Beta Enterprises | 4,50,000.00 Dr' },
+            { text: 'Gamma Exports | 2,34,350.00 Dr' },
+            { text: '----------------------------------------------------------------' },
+            { text: 'Grand Total | 12,84,350.00 Dr', bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // SR-reg-02: Schedule + unrelated readable PDF (no TB, no as-at) -> review with REPORT_UNCONFIRMED, NOT NO_REPORT
+    addCase({
+      caseJson: {
+        id: 'SR-reg-02',
+        kind: 'schedule',
+        meta: {
+          issueKey: 'VCH-SR-R2',
+          ref: 'PBC-011',
+          area: 'Payables',
+          kind: 'schedule',
+          title: 'Schedule with unrelated readable PDF abstains to review',
+          sampleLines: [],
+          status: 'submitted',
+          schedule: { asAt: '2026-12-31', tbAmountMinor: 5420000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ['ap-ageing-schedule.xlsx', 'cover-note.pdf'],
+        expected: { overall: 'review', codes: ['REPORT_UNCONFIRMED'] },
+        defect: null,
+        tags: ['regression'],
+      },
+      blobs: [
+        {
+          name: 'ap-ageing-schedule.xlsx',
+          data: buildScheduleXlsx({
+            title: 'Trade payables ageing as at 31 December 2026',
+            headers: ['Supplier', 'Current', 'Overdue', 'Total'],
+            rows: [
+              ['Delta Supplies', 20000, 5000, 25000],
+              ['Epsilon Logistics', 29200, 0, 29200],
+            ],
+            grandTotalLabel: 'Grand Total',
+            grandTotalMinor: 5420000,
+          }),
+        },
+        {
+          name: 'cover-note.pdf',
+          data: await makeLinesPdf([
+            { text: 'Acme Trading Ltd', bold: true, size: 12 },
+            { text: 'Year-End PBC Submission Note', bold: true },
+            { text: 'Dear Audit Engagement Team,' },
+            { text: 'Please find attached our prepared payables working workbook for your review.' },
+            { text: 'All supplier balances have been checked internally by the finance controller before upload.' },
+            { text: 'If you require any supporting explanations or additional breakdowns during fieldwork, please reply here.' },
+            { text: 'Best regards, Finance Operations Team, Acme Trading Ltd' },
+          ]),
         },
       ],
     });

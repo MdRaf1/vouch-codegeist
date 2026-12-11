@@ -196,7 +196,7 @@ describe('runDocumentChecks', () => {
     expect(reason).toBeDefined();
     expect(reason!.audience).toBe('both');
     expect(reason!.message).toBe(
-      'Statement covers 2026-12-01 to 2026-12-30; the request asks for 2026-12-01 to 2026-12-31. Upload the statement for the full period.'
+      'Statement covers 1 Dec 2026 to 30 Dec 2026; the request asks for 1 Dec 2026 to 31 Dec 2026. Upload the statement for the full period.'
     );
   });
 
@@ -456,7 +456,7 @@ describe('runDocumentChecks', () => {
     const reason = complete.reasons.find((r) => r.code === "PERIOD_SHORT")!;
     expect(reason).toBeDefined();
     expect(reason.message).toBe(
-      "Statement covers 2026-12-20 to 2026-12-31; the request asks for 2026-12-01 to 2026-12-31. Upload the statement for the full period."
+      "Statement covers 20 Dec 2026 to 31 Dec 2026; the request asks for 1 Dec 2026 to 31 Dec 2026. Upload the statement for the full period."
     );
   });
 

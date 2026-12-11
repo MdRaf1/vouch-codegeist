@@ -151,6 +151,63 @@ describe('classifyFile', () => {
     expect(classifyFile(file, pages)).toBe('invoice');
   });
 
+  test('PDF with company name on line 1 and Outstanding Receivables Report on line 2 is classified as report', () => {
+    const pages = [
+      [
+        'Acme Trading Ltd',
+        'Outstanding Receivables Report',
+        'As at 31-Dec-2026',
+        'Printed on: 05-Jan-2027 10:42',
+        'Grand Total: 12,84,350.00 Dr',
+      ].join('\n'),
+    ];
+    const file = makeFile({ displayName: 'erp-export.pdf', mime: 'application/pdf' });
+    expect(classifyFile(file, pages)).toBe('report');
+  });
+
+  test('XLSX with title row containing ageing and as at still classifies as schedule', () => {
+    const file = makeFile({
+      displayName: 'ar-ageing.xlsx',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Sheet1',
+            headerRow: 3,
+            amountColumn: 'Total',
+            dataRows: 3,
+            blankAmountRows: [],
+            sumMinor: 128435000,
+            labelledTotalMinor: 128435000,
+            metaDates: [{ label: 'as at', iso: '2026-12-31', ambiguous: false }],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T00:00:00.000Z',
+      },
+    });
+    expect(
+      classifyFile(file, ['Trade receivables ageing as at 31 December 2026\n\nCustomer,Total\nAlpha,1284350.00'])
+    ).toBe('schedule');
+  });
+
+  test('bank statement mentioning Summary and As at still classifies as statement', () => {
+    const pages = [
+      [
+        'First Commercial Bank',
+        'Account Summary Statement',
+        'As at 31 Dec 2026',
+        'Opening Balance: 10,000.00',
+        'Closing Balance: 15,250.00',
+      ].join('\n'),
+    ];
+    const file = makeFile({ displayName: 'bank-stmt.pdf', mime: 'application/pdf' });
+    expect(classifyFile(file, pages)).toBe('statement');
+  });
+
   test('unrecognized text is classified as other', () => {
     const pages = ['Meeting minutes from Q4 audit kickoff. Attendees: Alice, Bob.'];
     const file = makeFile({ displayName: 'notes.txt', mime: 'text/plain' });

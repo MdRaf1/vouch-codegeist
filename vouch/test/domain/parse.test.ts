@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { scanMoneyTokens } from '../../src/domain/vouch';
 import {
   normalizeDocNumber,
   parseAmount,
@@ -44,6 +45,21 @@ describe('parseAmount', () => {
     expect(parseAmount('4,830.00 Tk.')).toBe(483000);
     expect(parseAmount('USD 1,200.00')).toBe(120000);
     expect(parseAmount('(BDT) (5,750.00)')).toBe(-575000);
+  });
+
+  test('parses Indian/lakh grouping and Dr/Cr suffixes', () => {
+    expect(parseAmount('12,84,350.00 Dr')).toBe(128435000);
+    expect(parseAmount('12,84,350.00 Dr.')).toBe(128435000);
+    expect(parseAmount('1,23,45,678.90')).toBe(1234567890);
+    expect(parseAmount('54,200.00 Cr')).toBe(5420000);
+    expect(parseAmount('54,200.00 Cr.')).toBe(5420000);
+    expect(parseAmount('BDT 12,84,350.00 Dr')).toBe(128435000);
+    expect(parseAmount('12,84,350.00Dr')).toBe(128435000);
+
+    const tokens = scanMoneyTokens('Grand Total: 12,84,350.00 Dr | Credit: 54,200.00 Cr. | Large: 1,23,45,678.90');
+    expect(tokens.map((t) => t.minor)).toEqual([128435000, 5420000, 1234567890]);
+    expect(tokens[0].raw).toBe('12,84,350.00 Dr');
+    expect(tokens[1].raw).toBe('54,200.00 Cr.');
   });
 
   test('returns null for non-numeric or malformed inputs', () => {

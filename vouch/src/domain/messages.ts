@@ -1,3 +1,38 @@
+const DISPLAY_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+const ISO_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatDisplayDate(iso: string): string {
+  const m = ISO_DATE_ONLY_RE.exec(iso.trim());
+  if (!m) return iso;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return iso;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return iso;
+  }
+  return `${day} ${DISPLAY_MONTHS[month - 1]} ${String(year).padStart(4, '0')}`;
+}
+
 export function formatAmountMinor(minor: number): string {
   const sign = minor < 0 ? '-' : '';
   const abs = Math.abs(Math.trunc(minor));
@@ -35,7 +70,7 @@ export function dateMismatchMessage(
   lineDate: string,
   lineId: string
 ): string {
-  return `${docNumber} shows ${docDate}, but the ledger records ${lineDate} for ${lineId}. Upload the correct invoice or explain the difference in a reply.`;
+  return `${docNumber} shows ${formatDisplayDate(docDate)}, but the ledger records ${formatDisplayDate(lineDate)} for ${lineId}. Upload the correct invoice or explain the difference in a reply.`;
 }
 
 export function dateUncertainMessage(
@@ -44,7 +79,7 @@ export function dateUncertainMessage(
   lineDate: string,
   lineId: string
 ): string {
-  return `${docNumber} has an unclear date (${docDate}) compared with ${lineDate} for ${lineId}. Confirm the invoice date in a reply.`;
+  return `${docNumber} has an unclear date (${formatDisplayDate(docDate)}) compared with ${formatDisplayDate(lineDate)} for ${lineId}. Confirm the invoice date in a reply.`;
 }
 
 export function twoDocsOneLineMessage(lineId: string, docNumber: string): string {
@@ -86,6 +121,14 @@ export function noScheduleMessage(): string {
   return 'We found the report but no schedule. Attach the schedule (XLSX or CSV) built from it.';
 }
 
+export function reportUnconfirmedMessage(fileName: string): string {
+  return `Couldn't confirm ${fileName} is the system report. Check it manually.`;
+}
+
+export function scheduleUnconfirmedMessage(fileName: string): string {
+  return `Couldn't confirm ${fileName} is the schedule. Check it manually.`;
+}
+
 export function scheduleTbMismatchMessage(
   scheduleTotalMinor: number,
   tbMinor: number
@@ -116,11 +159,11 @@ export function reportRunDateUnreadMessage(): string {
 }
 
 export function wrongAsAtMessage(foundIso: string, asAtIso: string): string {
-  return `This report is as at ${foundIso}; the request asks for ${asAtIso}. Export it again as at ${asAtIso}.`;
+  return `This report is as at ${formatDisplayDate(foundIso)}; the request asks for ${formatDisplayDate(asAtIso)}. Export it again as at ${formatDisplayDate(asAtIso)}.`;
 }
 
 export function asAtUnreadMessage(asAtIso: string): string {
-  return `Couldn't confirm the as-at date (${asAtIso}). Check the report header.`;
+  return `Couldn't confirm the as-at date (${formatDisplayDate(asAtIso)}). Check the report header.`;
 }
 
 export function blankAmountsMessage(rows: number[]): string {
@@ -156,11 +199,11 @@ export function periodShortMessage(
   periodStart: string,
   periodEnd: string
 ): string {
-  return `Statement covers ${from} to ${to}; the request asks for ${periodStart} to ${periodEnd}. Upload the statement for the full period.`;
+  return `Statement covers ${formatDisplayDate(from)} to ${formatDisplayDate(to)}; the request asks for ${formatDisplayDate(periodStart)} to ${formatDisplayDate(periodEnd)}. Upload the statement for the full period.`;
 }
 
 export function periodUnreadMessage(periodStart: string, periodEnd: string): string {
-  return `Couldn't read the statement period (${periodStart} to ${periodEnd}). Check the statement header.`;
+  return `Couldn't read the statement period (${formatDisplayDate(periodStart)} to ${formatDisplayDate(periodEnd)}). Check the statement header.`;
 }
 
 export function pagesMissingMessage(missingPages: number[], totalPages: number): string {

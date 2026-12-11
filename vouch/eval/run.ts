@@ -28,6 +28,7 @@ export interface EvalCaseJson {
     codes: string[];
   };
   defect: 'linked' | 'complete' | 'source' | null;
+  tags?: string[];
 }
 
 export interface CaseOutcome {
