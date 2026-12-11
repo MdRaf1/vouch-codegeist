@@ -197,4 +197,60 @@ describe('portal resolvers', () => {
     expect(requests.get('VCH-4')?.changedAfterSubmit).toBe(false);
     expect('notice' in result && result.notice).toBeNull();
   });
+
+  test("getPortalView returns requiredFiles checklist and sheetCount for schedule requests", async () => {
+    const scheduleMeta: RequestMeta = {
+      issueKey: "VCH-SCH",
+      ref: "AR-01",
+      area: "Receivables",
+      kind: "schedule",
+      title: "AR ageing",
+      sampleLines: [],
+      status: "requested",
+      schedule: { asAt: "2026-12-31", tbAmountMinor: 500000 },
+    };
+    const xlsx: FileRecord = {
+      attachmentId: "att-xlsx",
+      issueKey: "VCH-SCH",
+      displayName: "ar_ageing.xlsx",
+      sha256: "sha-xlsx",
+      mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      size: 2048,
+      state: "active",
+      uploadedAt: "2026-12-10T01:00:00.000Z",
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: "Ageing",
+            headerRow: 2,
+            dataRows: 5,
+            amountCol: 2,
+            sumMinor: 500000,
+            labelledTotalMinor: 500000,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+        ],
+        parsedAt: "2026-12-10T01:00:05.000Z",
+      },
+    };
+    const { deps } = makeDeps({
+      requests: { "VCH-SCH": scheduleMeta },
+      files: { "VCH-SCH": [xlsx] },
+    });
+    const handlers = createPortalHandlers(deps);
+    const view = await handlers.getPortalView({
+      context: { extension: { request: { key: "VCH-SCH" } } },
+    });
+    expect(view.kind).toBe("schedule");
+    expect(view.files[0]).toMatchObject({ name: "ar_ageing.xlsx", isSpreadsheet: true, sheetCount: 1 });
+    expect(view.requiredFiles.map((r) => [r.label, r.statusLabel])).toEqual([
+      ["Schedule (XLSX or CSV)", "Received"],
+      ["System report", "Missing"],
+    ]);
+  });
 });

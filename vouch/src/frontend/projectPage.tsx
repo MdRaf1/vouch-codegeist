@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ForgeReconciler, {
+  Box,
   Button,
   DynamicTable,
   Heading,
@@ -15,6 +16,7 @@ import ForgeReconciler, {
   Tabs,
   Text,
   TextArea,
+  xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -142,6 +144,8 @@ export function normalizeRunImportResult(raw: unknown): NormalizedRunImportResul
   };
 }
 
+const fullWidthBox = xcss({ width: '100%' });
+
 const PREVIEW_HEAD = {
   cells: [
     { key: 'ref', content: 'Ref' },
@@ -236,21 +240,27 @@ const ImportTab = () => {
   }));
 
   return (
-    <Stack space="space.200">
-      <Stack space="space.100">
-        <Label labelFor="vouch-import-paste">Request list</Label>
-        <TextArea
-          id="vouch-import-paste"
-          name="importText"
-          minimumRows={8}
-          placeholder="Ref&#9;Audit Area&#9;Type&#9;Title&#9;Due Date&#9;Owner"
-          value={text}
-          onChange={(e) => handleTextChange(e.target.value)}
-        />
-        <HelperMessage>
-          Copy your request list from Excel (including the header row) and paste it here.
-        </HelperMessage>
-      </Stack>
+    <Box xcss={fullWidthBox}>
+      <Stack space="space.200" grow="fill">
+        <Box xcss={fullWidthBox}>
+          <Stack space="space.100" grow="fill">
+            <Label labelFor="vouch-import-paste">Request list</Label>
+            <Box xcss={fullWidthBox}>
+              <TextArea
+                id="vouch-import-paste"
+                name="importText"
+                minimumRows={10}
+                resize="vertical"
+                placeholder="Ref&#9;Audit Area&#9;Type&#9;Title&#9;Due Date&#9;Owner"
+                value={text}
+                onChange={(e) => handleTextChange(e.target.value)}
+              />
+            </Box>
+            <HelperMessage>
+              Copy your request list from Excel (including the header row) and paste it here.
+            </HelperMessage>
+          </Stack>
+        </Box>
 
       <Inline space="space.100">
         <Button
@@ -326,14 +336,14 @@ const ImportTab = () => {
           </Stack>
         </SectionMessage>
       )}
-    </Stack>
+      </Stack>
+    </Box>
   );
 };
 
 const ProjectPage = () => {
   return (
-    <Stack space="space.200">
-      <Heading as="h2">Vouch</Heading>
+    <Box xcss={fullWidthBox}>
       <Tabs id="vouch-project-tabs">
         <TabList>
           <Tab>Import</Tab>
@@ -354,7 +364,7 @@ const ProjectPage = () => {
           </Stack>
         </TabPanel>
       </Tabs>
-    </Stack>
+    </Box>
   );
 };
 

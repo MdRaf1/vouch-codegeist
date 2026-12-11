@@ -5,6 +5,7 @@ import {
   type ImportLine,
   type ImportRow,
 } from '../domain/importParse';
+import { formatDisplayDate } from '../domain/messages';
 import type { RequestKind, RequestMeta, SampleLine, Settings } from '../domain/types';
 import { DEFAULT_DATE_ORDER, DEFAULT_REQUEST_TYPE_NAME } from '../lib/demo';
 import type { RouteRequester } from '../lib/jsm';
@@ -117,17 +118,17 @@ function readText(payload: unknown): string {
 
 function buildDescription(row: ImportRow, lineCount: number, settings: Settings): string {
   const areaPart = row.area ? ` (${row.area})` : '';
-  const header = `Audit request ${row.ref}${areaPart} for ${settings.entityName} (${settings.periodStart} to ${settings.periodEnd}).`;
+  const header = `Audit request ${row.ref}${areaPart} for ${settings.entityName} (${formatDisplayDate(settings.periodStart)} to ${formatDisplayDate(settings.periodEnd)}).`;
   if (row.kind === 'sample') {
     return `${header} Please attach supporting PDF documents for the ${lineCount} requested sample items.`;
   }
   if (row.kind === 'schedule') {
     const asAt = row.schedule?.asAt || settings.periodEnd;
-    return `${header} Please attach the schedule and system report as at ${asAt}.`;
+    return `${header} Please attach the schedule and system report as at ${formatDisplayDate(asAt)}.`;
   }
   const start = row.document?.periodStart || settings.periodStart;
   const end = row.document?.periodEnd || settings.periodEnd;
-  return `${header} Please attach the supporting statement covering ${start} to ${end}.`;
+  return `${header} Please attach the supporting statement covering ${formatDisplayDate(start)} to ${formatDisplayDate(end)}.`;
 }
 
 async function resolveServiceDeskIds(

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CheckRun, FileRecord, RequestMeta, SampleLine, VouchStatus } from '../../src/domain/types';
-import { normalizePortalView, toPortalView } from '../../src/frontend/viewModel';
+import { formatPortalFileCount, normalizePortalView, toPortalView } from '../../src/frontend/viewModel';
 
 function makeSampleLines(count: number): SampleLine[] {
   return Array.from({ length: count }, (_, idx) => {
@@ -385,5 +385,221 @@ describe('normalizePortalView', () => {
     expect(unwrapped.statusLabel).toBe('Ready for review');
     expect(unwrapped.files).toHaveLength(1);
     expect(unwrapped.files[0].name).toBe('invoices.pdf');
+  });
+});
+
+describe('site-check pass 2 portal nits', () => {
+  test('formats sample checklist dates as display dates (e.g. "1 Dec 2026"), never ISO', () => {
+    const meta = makeMeta({
+      sampleLines: [
+        { id: 'S-01', docNumber: 'INV-1001', date: '2026-12-01', amountMinor: 10000 },
+        { id: 'S-02', docNumber: 'INV-1002', date: '2026-01-05', amountMinor: 20000 },
+      ],
+    });
+    const view = toPortalView(meta, [], null);
+    expect(view.checklist[0].date).toBe('1 Dec 2026');
+    expect(view.checklist[1].date).toBe('5 Jan 2026');
+
+    const normalized = normalizePortalView({
+      checklist: [{ id: 'S-01', docNumber: 'INV-1001', date: '2026-12-01', amountMinor: 10000, status: 'missing' }],
+    });
+    expect(normalized.checklist[0].date).toBe('1 Dec 2026');
+  });
+
+  test('carries sheetCount for spreadsheet files and formats them as "(1 sheet)" / "(2 sheets)", not pages', () => {
+    const oneSheet = makeFile({
+      attachmentId: 'att-x1',
+      displayName: 'ar_schedule.xlsx',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Sheet1',
+            headerRow: 2,
+            dataRows: 10,
+            amountCol: 2,
+            sumMinor: 100000,
+            labelledTotalMinor: 100000,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    });
+    const twoSheets = makeFile({
+      attachmentId: 'att-x2',
+      displayName: 'workbook.xlsx',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      parse: {
+        pageCount: 2,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Summary',
+            headerRow: 1,
+            dataRows: 5,
+            amountCol: 1,
+            sumMinor: 50000,
+            labelledTotalMinor: null,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+          {
+            name: 'Detail',
+            headerRow: 1,
+            dataRows: 20,
+            amountCol: 2,
+            sumMinor: 50000,
+            labelledTotalMinor: null,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    });
+    const unparsedCsv = makeFile({
+      attachmentId: 'att-csv',
+      displayName: 'export.csv',
+      mime: 'text/csv',
+      parse: undefined,
+    });
+    const pdf = makeFile({ attachmentId: 'att-pdf', displayName: 'report.pdf' });
+
+    const view = toPortalView(makeMeta(), [oneSheet, twoSheets, unparsedCsv, pdf], null);
+    const normalized = normalizePortalView({ body: view });
+
+    expect(normalized.files[0]).toMatchObject({ name: 'ar_schedule.xlsx', isSpreadsheet: true, sheetCount: 1 });
+    expect(normalized.files[1]).toMatchObject({ name: 'workbook.xlsx', isSpreadsheet: true, sheetCount: 2 });
+    expect(normalized.files[2]).toMatchObject({ name: 'export.csv', isSpreadsheet: true, sheetCount: null });
+    expect(normalized.files[3].isSpreadsheet).toBeUndefined();
+
+    expect(formatPortalFileCount(normalized.files[0], { showChecking: true })).toBe('1 sheet');
+    expect(formatPortalFileCount(normalized.files[1], { showChecking: true })).toBe('2 sheets');
+    expect(formatPortalFileCount(normalized.files[2], { showChecking: true })).toBe('Checking sheets…');
+    expect(formatPortalFileCount(normalized.files[2], { showChecking: false })).toBeNull();
+    expect(formatPortalFileCount(normalized.files[3], { showChecking: true })).toBe('7 pages');
+  });
+
+  test('builds required-files checklist for schedule requests (Schedule + System report)', () => {
+    const scheduleMeta = makeMeta({
+      kind: 'schedule',
+      sampleLines: [],
+      schedule: { asAt: '2026-12-31', tbAmountMinor: 500000 },
+    });
+
+    const emptyView = toPortalView(scheduleMeta, [], null);
+    expect(emptyView.kind).toBe('schedule');
+    expect(emptyView.checklist).toEqual([]);
+    expect(emptyView.requiredFiles).toEqual([
+      { id: 'schedule', label: 'Schedule (XLSX or CSV)', received: false, statusLabel: 'Missing', appearance: 'removed' },
+      { id: 'report', label: 'System report', received: false, statusLabel: 'Missing', appearance: 'removed' },
+    ]);
+
+    const xlsxFile = makeFile({
+      attachmentId: 'att-s',
+      displayName: 'ar_ageing.xlsx',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      sha256: 'sha-xlsx',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Ageing',
+            headerRow: 2,
+            dataRows: 5,
+            amountCol: 2,
+            sumMinor: 500000,
+            labelledTotalMinor: 500000,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    });
+    const reportPdf = makeFile({
+      attachmentId: 'att-r',
+      displayName: 'erp_report.pdf',
+      sha256: 'sha-pdf',
+    });
+    const scannedPdf = makeFile({
+      attachmentId: 'att-scan',
+      displayName: 'scan.pdf',
+      sha256: 'sha-scan',
+      parse: {
+        pageCount: 1,
+        scannedPages: [1],
+        docs: [{ pages: [1], docNumber: null, date: null, dateAmbiguous: false, amountMinor: null, counterparty: null, unreadable: true }],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    });
+
+    const onlySchedule = toPortalView(scheduleMeta, [xlsxFile], null);
+    expect(onlySchedule.requiredFiles.map((r) => [r.label, r.statusLabel])).toEqual([
+      ['Schedule (XLSX or CSV)', 'Received'],
+      ['System report', 'Missing'],
+    ]);
+
+    const scheduleAndScanned = toPortalView(scheduleMeta, [xlsxFile, scannedPdf], null);
+    expect(scheduleAndScanned.requiredFiles.map((r) => [r.label, r.statusLabel])).toEqual([
+      ['Schedule (XLSX or CSV)', 'Received'],
+      ['System report', 'Missing'],
+    ]);
+
+    const bothFiles = normalizePortalView({ body: toPortalView(scheduleMeta, [xlsxFile, reportPdf], null) });
+    expect(bothFiles.requiredFiles).toEqual([
+      { id: 'schedule', label: 'Schedule (XLSX or CSV)', received: true, statusLabel: 'Received', appearance: 'success' },
+      { id: 'report', label: 'System report', received: true, statusLabel: 'Received', appearance: 'success' },
+    ]);
+  });
+
+  test('builds required-files checklist for document requests using display dates, never ISO', () => {
+    const docMeta = makeMeta({
+      kind: 'document',
+      sampleLines: [],
+      document: {
+        entityName: 'Acme Ltd',
+        accountRef: '9876',
+        periodStart: '2026-12-01',
+        periodEnd: '2026-12-31',
+        monthly: false,
+      },
+    });
+
+    const missingView = toPortalView(docMeta, [], null);
+    expect(missingView.kind).toBe('document');
+    expect(missingView.checklist).toEqual([]);
+    expect(missingView.requiredFiles).toEqual([
+      {
+        id: 'statement',
+        label: 'Statement for 1 Dec 2026 to 31 Dec 2026',
+        received: false,
+        statusLabel: 'Missing',
+        appearance: 'removed',
+      },
+    ]);
+
+    const receivedView = normalizePortalView({ body: toPortalView(docMeta, [makeFile()], null) });
+    expect(receivedView.requiredFiles).toEqual([
+      {
+        id: 'statement',
+        label: 'Statement for 1 Dec 2026 to 31 Dec 2026',
+        received: true,
+        statusLabel: 'Received',
+        appearance: 'success',
+      },
+    ]);
   });
 });

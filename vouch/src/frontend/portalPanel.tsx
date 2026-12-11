@@ -9,8 +9,12 @@ import ForgeReconciler, {
   Text,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { formatAmountMinor } from '../domain/messages';
-import { normalizePortalView, type PortalView } from './viewModel';
+import { formatAmountMinor, formatDisplayDate } from '../domain/messages';
+import {
+  formatPortalFileCount,
+  normalizePortalView,
+  type PortalView,
+} from './viewModel';
 
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX_MS = 60000;
@@ -187,9 +191,21 @@ const PortalPanel = () => {
           {current.checklist.map((row) => (
             <Inline key={row.id} space="space.100" alignBlock="center">
               <Text>
-                {`${row.id} · ${row.docNumber} · ${row.date} · ${formatAmountMinor(row.amountMinor)}`}
+                {`${row.id} · ${row.docNumber} · ${formatDisplayDate(row.date)} · ${formatAmountMinor(row.amountMinor)}`}
               </Text>
               <Lozenge appearance={row.appearance}>{row.label}</Lozenge>
+            </Inline>
+          ))}
+        </Stack>
+      )}
+
+      {current.requiredFiles.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h4">Required files</Heading>
+          {current.requiredFiles.map((item) => (
+            <Inline key={item.id} space="space.100" alignBlock="center">
+              <Text>{item.label}</Text>
+              <Lozenge appearance={item.appearance}>{item.statusLabel}</Lozenge>
             </Inline>
           ))}
         </Stack>
@@ -199,14 +215,11 @@ const PortalPanel = () => {
         <Stack space="space.100">
           <Heading as="h4">Files</Heading>
           {current.files.map((file) => {
-            const pageText =
-              file.pages === null
-                ? 'Checking pages…'
-                : `${file.pages} ${file.pages === 1 ? 'page' : 'pages'}`;
+            const countText = formatPortalFileCount(file, { showChecking: true });
             const withdrawing = busyAction === `withdraw:${file.attachmentId}`;
             return (
               <Inline key={file.attachmentId} space="space.100" alignBlock="center">
-                <Text>{`${file.name} (${pageText})`}</Text>
+                <Text>{countText ? `${file.name} (${countText})` : file.name}</Text>
                 <Button
                   appearance="subtle"
                   isDisabled={busyAction !== null}
@@ -226,14 +239,11 @@ const PortalPanel = () => {
         <Stack space="space.100">
           <Heading as="h5">Withdrawn (ignored by the checks)</Heading>
           {current.withdrawnFiles.map((file) => {
-            const pageText =
-              file.pages === null
-                ? null
-                : `${file.pages} ${file.pages === 1 ? 'page' : 'pages'}`;
+            const countText = formatPortalFileCount(file, { showChecking: false });
             return (
               <Inline key={file.attachmentId} space="space.100" alignBlock="center">
                 <Text color="color.text.subtlest">
-                  {pageText ? `${file.name} (${pageText})` : file.name}
+                  {countText ? `${file.name} (${countText})` : file.name}
                 </Text>
                 <Lozenge appearance="default">Withdrawn</Lozenge>
               </Inline>

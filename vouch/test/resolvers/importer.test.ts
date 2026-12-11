@@ -245,4 +245,28 @@ describe('importer resolver handlers', () => {
       tbAmountMinor: 123450,
     });
   });
+
+  test("runImport formats client-facing description dates as display dates, never ISO", async () => {
+    const { deps, createRequest } = makeDeps({
+      getSettings: vi.fn(async () =>
+        makeSettings({ periodStart: "2026-01-01", periodEnd: "2026-12-31" })
+      ),
+    });
+    const handlers = createImporterHandlers(deps);
+
+    const paste = [
+      "ref\tarea\tkind\ttitle\tas_at\tperiod_start\tperiod_end",
+      "PBC-11\tReceivables\tschedule\tAR aging\t2026-12-31\t\t",
+      "PBC-12\tCash\tdocument\tBank statement\t\t2026-12-01\t2026-12-31",
+    ].join("\n");
+
+    const res = await handlers.runImport(makeRequest(paste));
+    expect(res).toEqual({ created: ["VCH-101", "VCH-102"], skipped: [], errors: [] });
+    const descriptions = createRequest.mock.calls.map((c) => c[0].description);
+    expect(descriptions[0]).toContain("1 Jan 2026 to 31 Dec 2026");
+    expect(descriptions[0]).toContain("as at 31 Dec 2026");
+    expect(descriptions[0]).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
+    expect(descriptions[1]).toContain("covering 1 Dec 2026 to 31 Dec 2026");
+    expect(descriptions[1]).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
+  });
 });

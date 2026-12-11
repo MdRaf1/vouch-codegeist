@@ -16,11 +16,12 @@ import { invoke } from '@forge/bridge';
 import { formatAmountMinor } from '../domain/messages';
 import {
   AUDITOR_EVIDENCE_COLUMNS,
+  formatAuditorFileLabel,
   formatLocalTime,
+  formatMatchedFile,
   normalizeAuditorView,
   verdictAppearance,
   type AuditorView,
-  type EvidenceRow,
 } from './auditorViewModel';
 
 const POLL_INTERVAL_MS = 5000;
@@ -41,20 +42,6 @@ function extractError(raw: unknown): string | null {
     return (candidate as { error: string }).error.trim();
   }
   return null;
-}
-
-function formatMatchedFile(row: EvidenceRow): string {
-  if (!row.matchedFile) {
-    return '—';
-  }
-  if (row.matchedPages.length === 0) {
-    return row.matchedFile;
-  }
-  const pagesLabel =
-    row.matchedPages.length === 1
-      ? `p. ${row.matchedPages[0]}`
-      : `pp. ${row.matchedPages[0]}–${row.matchedPages[row.matchedPages.length - 1]}`;
-  return `${row.matchedFile} (${pagesLabel})`;
 }
 
 const EVIDENCE_HEAD = {
@@ -269,7 +256,7 @@ const AuditorPanel = () => {
       },
       {
         key: 'file',
-        content: formatMatchedFile(row),
+        content: formatMatchedFile(row, current.files),
       },
       {
         key: 'docAmount',
@@ -307,7 +294,7 @@ const AuditorPanel = () => {
                   ? formatAmountMinor(current.scheduleEvidence.scheduleTotalMinor)
                   : '—',
             },
-            { key: 'expected', content: current.scheduleEvidence.scheduleFile ?? '—' },
+            { key: 'expected', content: formatAuditorFileLabel(current.scheduleEvidence.scheduleFile, current.files) },
           ],
         },
         {
@@ -321,7 +308,7 @@ const AuditorPanel = () => {
                   ? formatAmountMinor(current.scheduleEvidence.reportTotalMinor)
                   : '—',
             },
-            { key: 'expected', content: current.scheduleEvidence.reportFile ?? '—' },
+            { key: 'expected', content: formatAuditorFileLabel(current.scheduleEvidence.reportFile, current.files) },
           ],
         },
         {

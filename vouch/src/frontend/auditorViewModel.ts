@@ -12,7 +12,15 @@ import type {
   Verdict,
   VouchStatus,
 } from '../domain/types';
-import { STATUS_LABELS, type LozengeAppearance } from './viewModel';
+import {
+  STATUS_LABELS,
+  formatPortalFileCount,
+  isSpreadsheetFileName,
+  normalizePortalFileList,
+  toPortalFileItem,
+  type LozengeAppearance,
+  type PortalFileItem,
+} from './viewModel';
 
 export interface EvidenceRow {
   lineId: string;
@@ -88,6 +96,7 @@ export interface AuditorView {
   overall: Verdict | null;
   lastCheckedAt: string | null;
   changedAfterSubmit: boolean;
+  files: PortalFileItem[];
   evidenceRows: EvidenceRow[];
   scheduleEvidence: ScheduleEvidence | null;
   documentEvidence: DocumentEvidence | null;
@@ -256,7 +265,7 @@ function findAcceptedOverride(
 
 export function toAuditorView(
   meta: RequestMeta | null | undefined,
-  _files: FileRecord[] | null | undefined,
+  files: FileRecord[] | null | undefined,
   run: CheckRun | null | undefined,
   extras?: AuditorViewExtras
 ): AuditorView {
@@ -277,6 +286,7 @@ export function toAuditorView(
       overall: null,
       lastCheckedAt: null,
       changedAfterSubmit: false,
+      files: [],
       evidenceRows: [],
       scheduleEvidence: null,
       documentEvidence: null,
@@ -290,6 +300,10 @@ export function toAuditorView(
     };
   }
 
+  const safeFiles = Array.isArray(files) ? files : [];
+  const activeFiles: PortalFileItem[] = safeFiles
+    .filter((f): f is FileRecord => Boolean(f) && f.state === 'active')
+    .map(toPortalFileItem);
   const kind: RequestKind = isRequestKind(safeMeta.kind) ? safeMeta.kind : 'sample';
   const status: VouchStatus = isVouchStatus(safeMeta.status) ? safeMeta.status : 'requested';
   const overall: Verdict | null = safeRun && isVerdict(safeRun.overall) ? safeRun.overall : null;
@@ -385,6 +399,7 @@ export function toAuditorView(
     overall,
     lastCheckedAt: typeof safeRun?.at === 'string' && safeRun.at ? safeRun.at : null,
     changedAfterSubmit: Boolean(safeMeta.changedAfterSubmit),
+    files: activeFiles,
     evidenceRows,
     scheduleEvidence: extras?.scheduleEvidence ?? null,
     documentEvidence: extras?.documentEvidence ?? null,
@@ -595,6 +610,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
         })
     : [];
 
+  const normalizedFiles = normalizePortalFileList(rec.files, 'active');
   const warnings = normalizeReasons(rec.warnings);
   const runs = normalizeRuns(rec.runs);
   const snapshot = normalizeSnapshot(rec.snapshot);
@@ -626,6 +642,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
         ? rec.lastCheckedAt
         : null,
     changedAfterSubmit: Boolean(rec.changedAfterSubmit),
+    files: normalizedFiles,
     evidenceRows,
     scheduleEvidence,
     documentEvidence,
@@ -660,4 +677,42 @@ export function formatLocalTime(iso: string | null | undefined): string {
   } catch {
     return date.toLocaleString();
   }
+}
+
+export function formatAuditorFileLabel(
+  fileName: string | null,
+  files: PortalFileItem[]
+): string {
+  if (!fileName) {
+    return '—';
+  }
+  const match = files.find((f) => f.name === fileName);
+  if (!match) {
+    return fileName;
+  }
+  const countText = formatPortalFileCount(match, { showChecking: false });
+  return countText ? `${fileName} (${countText})` : fileName;
+}
+
+export function formatMatchedFile(row: EvidenceRow, files: PortalFileItem[] = []): string {
+  if (!row.matchedFile) {
+    return '—';
+  }
+  const matchedRecord = files.find((f) => f.name === row.matchedFile);
+  if (matchedRecord?.isSpreadsheet || isSpreadsheetFileName(row.matchedFile)) {
+    const countText = matchedRecord
+      ? formatPortalFileCount(matchedRecord, { showChecking: false })
+      : row.matchedPages.length > 0
+        ? `${row.matchedPages.length} ${row.matchedPages.length === 1 ? 'sheet' : 'sheets'}`
+        : null;
+    return countText ? `${row.matchedFile} (${countText})` : row.matchedFile;
+  }
+  if (row.matchedPages.length === 0) {
+    return row.matchedFile;
+  }
+  const pagesLabel =
+    row.matchedPages.length === 1
+      ? `p. ${row.matchedPages[0]}`
+      : `pp. ${row.matchedPages[0]}–${row.matchedPages[row.matchedPages.length - 1]}`;
+  return `${row.matchedFile} (${pagesLabel})`;
 }

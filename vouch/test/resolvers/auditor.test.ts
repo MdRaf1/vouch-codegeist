@@ -5,7 +5,7 @@ import {
   createAuditorHandlers,
   type AuditorDeps,
 } from '../../src/resolvers/auditor';
-import { AUDITOR_EVIDENCE_COLUMNS, formatLocalTime, normalizeAuditorView, toAuditorView } from '../../src/frontend/auditorViewModel';
+import { AUDITOR_EVIDENCE_COLUMNS, formatAuditorFileLabel, formatLocalTime, normalizeAuditorView, toAuditorView } from '../../src/frontend/auditorViewModel';
 
 function makeMeta(issueKey: string, status: RequestMeta['status'] = 'ready_review'): RequestMeta {
   return {
@@ -932,5 +932,78 @@ describe('auditor resolvers', () => {
     expect(normalized.canOverride).toBe(true);
     expect(normalized.results).toHaveLength(1);
     expect(normalized.results[0].check).toBe('source');
+  });
+
+  test('carries sheetCount for spreadsheet files in AuditorView and formats as "(1 sheet)" / "(2 sheets)"', () => {
+    const meta = makeMeta('VCH-SCH2', 'ready_review');
+    meta.kind = 'schedule';
+    const xlsxOne: FileRecord = {
+      attachmentId: 'att-s1',
+      issueKey: 'VCH-SCH2',
+      displayName: 'ar_schedule.xlsx',
+      sha256: 'sha-1',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 2048,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:00:00.000Z',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Sheet1',
+            headerRow: 1,
+            dataRows: 4,
+            amountCol: 2,
+            sumMinor: 1000,
+            labelledTotalMinor: 1000,
+            blankAmountRows: [],
+            metaDates: [],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    };
+    const xlsxTwo: FileRecord = {
+      ...xlsxOne,
+      attachmentId: 'att-s2',
+      displayName: 'multi_tab.xlsx',
+      sha256: 'sha-2',
+      parse: {
+        ...xlsxOne.parse!,
+        pageCount: 2,
+        sheets: [xlsxOne.parse!.sheets![0], { ...xlsxOne.parse!.sheets![0], name: 'Sheet2' }],
+      },
+    };
+    const pdf: FileRecord = {
+      attachmentId: 'att-p1',
+      issueKey: 'VCH-SCH2',
+      displayName: 'erp_report.pdf',
+      sha256: 'sha-3',
+      mime: 'application/pdf',
+      size: 4096,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:00:00.000Z',
+      parse: {
+        pageCount: 3,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    };
+
+    const view = normalizeAuditorView({
+      body: toAuditorView(meta, [xlsxOne, xlsxTwo, pdf], makeRun('VCH-SCH2', 'pass')),
+    });
+    expect(view.files).toHaveLength(3);
+    expect(view.files[0]).toMatchObject({ name: 'ar_schedule.xlsx', isSpreadsheet: true, sheetCount: 1 });
+    expect(view.files[1]).toMatchObject({ name: 'multi_tab.xlsx', isSpreadsheet: true, sheetCount: 2 });
+    expect(view.files[2]).toMatchObject({ name: 'erp_report.pdf', pages: 3 });
+
+    expect(formatAuditorFileLabel('ar_schedule.xlsx', view.files)).toBe('ar_schedule.xlsx (1 sheet)');
+    expect(formatAuditorFileLabel('multi_tab.xlsx', view.files)).toBe('multi_tab.xlsx (2 sheets)');
+    expect(formatAuditorFileLabel('erp_report.pdf', view.files)).toBe('erp_report.pdf (3 pages)');
   });
 });
