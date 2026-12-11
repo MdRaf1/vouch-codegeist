@@ -2,8 +2,8 @@ import { normalizeDocNumber, parseAmount, parseDate } from './parse';
 import type { DateOrder, ExtractedDoc } from './types';
 
 const DOC_NUMBER_PATTERNS: RegExp[] = [
-  /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|invoice|inv|bill|cn)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/]*|[A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)\b/i,
-  /\b(?:invoice|bill|credit\s+note)\s*#\s*[:|]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/]*|[A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)\b/i,
+  /\b(?:tax\s+invoice\s*\/\s*bill|credit\s+note|money\s+receipt|receipt|voucher|invoice|inv|bill|cn)\s*(?:no\.?|number|#)\s*[:|#]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/]*|[A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)\b/i,
+  /\b(?:invoice|bill|credit\s+note|money\s+receipt|receipt|voucher)\s*#\s*[:|]?\s*([A-Z]{1,6}\s+\d[A-Z0-9\-/]*|[A-Z0-9][A-Z0-9\-/]*\d[A-Z0-9\-/]*)\b/i,
 ];
 
 const CONTINUATION_PAGE_RE =
@@ -139,9 +139,13 @@ function extractAmountFromTail(tail: string): number | null {
   return lastValid;
 }
 
+const PROSE_AMOUNT_RE =
+  /\b(?:the\s+sum\s+of|received\b[^\n]{0,120}?)\s+(?:taka|tk\.?|bdt)\s*[:\-]?\s*((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/i;
+
 function extractTotalAmount(text: string): number | null {
   let strongAmount: number | null = null;
   let plainAmount: number | null = null;
+  let proseAmount: number | null = null;
 
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -164,11 +168,31 @@ function extractTotalAmount(text: string): number | null {
       const amount = extractAmountFromTail(tail);
       if (amount !== null) {
         plainAmount = amount;
+        continue;
+      }
+    }
+
+    const proseMatch = PROSE_AMOUNT_RE.exec(line);
+    if (proseMatch?.[1]) {
+      const amount = parseAmount(proseMatch[1]);
+      if (amount !== null) {
+        proseAmount = amount;
       }
     }
   }
 
-  return strongAmount ?? plainAmount;
+  if (strongAmount === null && plainAmount === null && proseAmount === null) {
+    const collapsed = text.replace(/\r?\n/g, " ");
+    const proseMatch = PROSE_AMOUNT_RE.exec(collapsed);
+    if (proseMatch?.[1]) {
+      const amount = parseAmount(proseMatch[1]);
+      if (amount !== null) {
+        proseAmount = amount;
+      }
+    }
+  }
+
+  return strongAmount ?? plainAmount ?? proseAmount;
 }
 
 function extractCounterparty(text: string): string | null {

@@ -460,4 +460,58 @@ describe('runDocumentChecks', () => {
     );
   });
 
+
+  test("A/C Title: Apex Trading Limited vs Acme Trading Ltd -> WRONG_ENTITY", () => {
+    const stmt = [
+      "Harbour Commercial Bank",
+      "Bank Statement",
+      "A/C Title: Apex Trading Limited",
+      "Account Number: 100234471",
+      "Statement Period: 01 Dec 2026 to 31 Dec 2026",
+      "Opening Balance 50,000.00",
+      "Closing Balance 62,000.00",
+      "Page 1 of 1",
+    ].join("\n");
+    const out = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-1", "stmt.pdf")],
+      { "f-1": [stmt] },
+      baseSettings
+    );
+    expect(out.overall).toBe("fail");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.reasons.some((r) => r.code === "WRONG_ENTITY")).toBe(true);
+  });
+
+  test("A/C Title: Acme Trading Limited vs Acme Trading Ltd -> pass", () => {
+    const stmt = [
+      "Harbour Commercial Bank",
+      "Bank Statement",
+      "A/C Title: Acme Trading Limited",
+      "Account Number: 100234471",
+      "Statement Period: 01 Dec 2026 to 31 Dec 2026",
+      "Opening Balance 50,000.00",
+      "Closing Balance 62,000.00",
+      "Page 1 of 1",
+    ].join("\n");
+    const out = runDocumentChecks(
+      makeMeta({
+        entityName: "Acme Trading Ltd",
+        accountRef: "4471",
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-31",
+        monthly: false,
+      }),
+      [makeFile("f-1", "stmt.pdf")],
+      { "f-1": [stmt] },
+      baseSettings
+    );
+    expect(out.overall).toBe("pass");
+  });
 });

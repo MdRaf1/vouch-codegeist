@@ -1,0 +1,37 @@
+{
+  "id": "GV2-run-date-label-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV2-02",
+    "ref": "PBC-GV2-02",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "ERP report with Report Date & Time run-date label",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 8200000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-schedule.xlsx",
+    "erp-ap-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v2"
+  ]
+}

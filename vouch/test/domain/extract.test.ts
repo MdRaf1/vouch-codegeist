@@ -341,4 +341,27 @@ describe('extractDocs unit edge cases', () => {
     ].join("\n");
     expect(extractDocs([deliveryBeforeGenericDate], [], "DMY")[0].date).toBe("2026-07-24");
   });
+
+  test("extracts prose amounts from money receipts (the sum of Taka / received ... Tk)", () => {
+    const receipt1 = [
+      "MONEY RECEIPT",
+      "Receipt No: MR-2026-101",
+      "Date: 12/08/2026",
+      "Received with thanks from Acme Trading Ltd the sum of Taka 15,000.00 only by cheque.",
+    ].join("\n");
+    const docs1 = extractDocs([receipt1], [], "DMY");
+    expect(docs1).toHaveLength(1);
+    expect(docs1[0].docNumber).toBe("MR-2026-101");
+    expect(docs1[0].amountMinor).toBe(1500000);
+
+    const receipt2 = [
+      "MONEY RECEIPT",
+      "Receipt No: MR-2026-102",
+      "Date: 14/08/2026",
+      "Received from Acme Trading Ltd Tk. 24,500.00 against invoice.",
+    ].join("\n");
+    const docs2 = extractDocs([receipt2], [], "DMY");
+    expect(docs2).toHaveLength(1);
+    expect(docs2[0].amountMinor).toBe(2450000);
+  });
 });

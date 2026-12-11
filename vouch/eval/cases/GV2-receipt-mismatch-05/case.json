@@ -1,0 +1,42 @@
+{
+  "id": "GV2-receipt-mismatch-05",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV2-05",
+    "ref": "PBC-GV2-05",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Money receipt with prose Taka amount mismatching ledger",
+    "sampleLines": [
+      {
+        "id": "MR-01",
+        "docNumber": "MR-2026-501",
+        "date": "2026-08-10",
+        "amountMinor": 5100000,
+        "counterparty": "Riverview Logistics"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "MR-2026-501.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v2"
+  ]
+}

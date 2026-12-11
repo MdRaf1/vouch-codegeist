@@ -51,12 +51,12 @@ const REPORT_LABEL_ONLY_RE = /^report(?:\s+name)?\s*:?$/i;
 const ENDS_WITH_REPORT_RE = /\breport$/i;
 
 const DATE_LABEL_ONLY_RE =
-  /^(?:as\s+at|as\s+on|as\s+of|run\s+date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|report\s+date|period\s+(?:end|start)|date|prepared(?:\s+(?:on|date))?|exported(?:\s+(?:on|date))?|for\s+the\s+period\s+ended)\s*:?$/i;
+  /^(?:as\s+at|as\s+on|as\s+of|run\s+(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|report\s+date(?:\s*&\s*time)?|date\s*&\s*time|period\s+(?:end|start)|date|prepared(?:\s+(?:on|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|for\s+the\s+period\s+ended)\s*:?$/i;
 
 const INLINE_AS_AT_RE =
   /\b(as\s+at|as\s+on|as\s+of|for\s+the\s+period\s+ended|period\s+end(?:ed|ing)?)\s*[:\-–—,]?\s*(.+)$/i;
 
-const INLINE_LABEL_VALUE_RE = /^([A-Za-z][A-Za-z0-9\s/\-]{1,40}?)\s*:\s*(.+)$/;
+const INLINE_LABEL_VALUE_RE = /^([A-Za-z][A-Za-z0-9\s/\-&]{1,40}?)\s*:\s*(.+)$/;
 const EXCEL_SERIAL_RE = /^\d{5}(?:\.\d+)?$/;
 
 export function excelSerialToIso(serial: number): string | null {

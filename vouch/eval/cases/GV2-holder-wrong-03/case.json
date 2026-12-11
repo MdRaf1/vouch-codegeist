@@ -1,0 +1,41 @@
+{
+  "id": "GV2-holder-wrong-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV2-03",
+    "ref": "PBC-GV2-03",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with wrong entity under A/C Title",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-stmt-wrong-holder.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ENTITY"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v2"
+  ]
+}

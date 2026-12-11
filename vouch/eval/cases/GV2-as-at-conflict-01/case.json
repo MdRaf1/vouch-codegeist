@@ -1,0 +1,39 @@
+{
+  "id": "GV2-as-at-conflict-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV2-01",
+    "ref": "PBC-GV2-01",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Schedule right as-at masked by wrong report as-at",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 5420000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-schedule.xlsx",
+    "erp-sep-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v2"
+  ]
+}

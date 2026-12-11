@@ -62,12 +62,12 @@ const FROM_LINE_RE = /^\s*from\s*[:|\-]?\s*(.+)$/i;
 const TO_LINE_RE = /^\s*to\s*[:|\-]?\s*(.+)$/i;
 
 const PRIMARY_HOLDER_LABEL_RE =
-  /^(?:account\s+(?:holder(?:\s+name)?|name)|a\/c\s+(?:holder(?:\s+name)?|name)|customer\s+name|client\s+name|company\s+name)\s*[:|\-]?\s*(.*)$/i;
+  /(?:^|\|\s*)(?:account\s+(?:holder(?:\s+name)?|name|title)|a\/c\s+(?:holder(?:\s+name)?|name|title)|borrower(?:\s+name)?|customer\s+name|client\s+name|company\s+name)\s*[:|\-]?\s*(.*)$/i;
 
-const SECONDARY_HOLDER_LABEL_RE = /^(?:customer|client|name)\s*[:|]\s*(.*)$/i;
+const SECONDARY_HOLDER_LABEL_RE = /(?:^|\|\s*)(?:customer|client|borrower|name)\s*[:|]\s*(.*)$/i;
 
 const LABELED_ACCOUNT_RE =
-  /\b(?:account(?![ \t]+(?:name|holder|type|summary|balance|currency|status|statement)\b)(?:[ \t]+(?:no\.?|number|#))?|a\/c(?:[ \t]*(?:no\.?|number|#))?|acct\.?(?:[ \t]*(?:no\.?|number|#))?)[ \t]*[:|#\-]?[ \t]*([*xX•#\d](?:[-/ ]?[*xX•#\d]){3,25})/gi;
+  /\b(?:account(?![ \t]+(?:name|holder|title|type|summary|balance|currency|status|statement)\b)(?:[ \t]+(?:no\.?|number|#))?|a\/c(?![ \t]+(?:name|holder|title)\b)(?:[ \t]*(?:no\.?|number|#))?|acct\.?(?:[ \t]*(?:no\.?|number|#))?)[ \t]*[:|#\-]?[ \t]*([*xX•#\d](?:[-/ ]?[*xX•#\d]){3,25})/gi;
 
 const GENERIC_LABEL_LINE_RE = /^[A-Za-z][A-Za-z /]{1,30}:\s*/;
 

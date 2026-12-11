@@ -1,0 +1,39 @@
+{
+  "id": "GV2-holder-right-04",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV2-04",
+    "ref": "PBC-GV2-04",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with matching entity under A/C Title",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-stmt-acme.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v2"
+  ]
+}
