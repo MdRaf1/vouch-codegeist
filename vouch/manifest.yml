@@ -24,6 +24,13 @@ modules:
         function: resolver
       render: native
       title: Vouch setup
+  jira:projectPage:
+    - key: vouch-project
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title: Vouch
   rovo:agent:
     - key: vouch-assistant
       name: Vouch assistant
@@ -80,6 +87,8 @@ resources:
     path: src/frontend/adminPage.tsx
   - key: auditor
     path: src/frontend/auditorPanel.tsx
+  - key: project
+    path: src/frontend/projectPage.tsx
 permissions:
   scopes:
     - storage:app

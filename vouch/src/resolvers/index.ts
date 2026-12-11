@@ -11,6 +11,7 @@ import {
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
 import { defaultAuditorHandlers } from './auditor';
+import { defaultImporterHandlers } from './importer';
 
 const resolver = new Resolver();
 
@@ -168,5 +169,8 @@ resolver.define('getAuditorView', (req) => defaultAuditorHandlers.getAuditorView
 resolver.define('acceptEvidence', (req) => defaultAuditorHandlers.acceptEvidence(req));
 resolver.define('sendBack', (req) => defaultAuditorHandlers.sendBack(req));
 resolver.define('recheck', (req) => defaultAuditorHandlers.recheck(req));
+
+resolver.define('previewImport', (req) => defaultImporterHandlers.previewImport(req));
+resolver.define('runImport', (req) => defaultImporterHandlers.runImport(req));
 
 export const handler = resolver.getDefinitions();
