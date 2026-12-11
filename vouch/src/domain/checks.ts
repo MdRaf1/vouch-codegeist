@@ -27,7 +27,7 @@ import type {
 } from './types';
 import { runDocumentChecks } from './documentChecks';
 import { runScheduleChecks } from './scheduleChecks';
-import { vouchDocs, type DocEvidence } from './vouch';
+import { vouchConfirmedDoc, vouchDocs, type DocEvidence } from './vouch';
 
 export { runDocumentChecks } from './documentChecks';
 export { runScheduleChecks } from './scheduleChecks';
@@ -45,10 +45,12 @@ interface MatchedEvidence {
 }
 
 function docEvidence(file: FileRecord, pages: number[]): Evidence {
+  const confirmed = Boolean(file.confirmedFields);
   return {
     attachmentId: file.attachmentId,
-    displayName: file.displayName,
+    displayName: confirmed ? `${file.displayName} (confirmed by auditor)` : file.displayName,
     pages,
+    ...(confirmed ? { confirmedByAuditor: true } : {}),
   };
 }
 
@@ -107,6 +109,7 @@ function runSampleChecksWithEvidence(
   const nonScannedUnreadableFiles: FileRecord[] = [];
 
   for (const file of effectiveFiles) {
+    if (file.confirmedFields) continue;
     const fileEvidence = evidenceByFile[file.attachmentId] ?? [];
     const hasParseError = !file.parse || Boolean(file.parse.error);
     const isScanned = Boolean(file.parse && file.parse.scannedPages.length > 0);
@@ -133,7 +136,7 @@ function runSampleChecksWithEvidence(
   };
 
   for (const file of effectiveFiles) {
-    if (!file.parse || file.parse.error) continue;
+    if (!file.confirmedFields && (!file.parse || file.parse.error)) continue;
     const docs = evidenceByFile[file.attachmentId] ?? [];
     for (const doc of docs) {
       if (doc.lineId !== null) {
@@ -530,6 +533,17 @@ export function runChecks(
     const evidenceByFile: Record<string, DocEvidence[]> = {};
     for (const file of files) {
       if (file.state !== 'active') continue;
+      if (file.confirmedFields) {
+        evidenceByFile[file.attachmentId] = [
+          vouchConfirmedDoc(
+            file.confirmedFields.fields,
+            file.parse?.pageCount ?? 1,
+            meta.sampleLines,
+            settings
+          ),
+        ];
+        continue;
+      }
       if (!file.parse || file.parse.error) continue;
       const pages = pagesByFile[file.attachmentId];
       if (pages !== undefined) {

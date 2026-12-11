@@ -476,6 +476,23 @@ export async function processJob(
     return 'saved';
   }
 
+  if (job.trigger === 'confirm' && RESETTABLE_ON_CHANGE.has(meta.status)) {
+    const nextStatus: VouchStatus =
+      run.overall === 'pass'
+        ? 'ready_review'
+        : run.overall === 'review'
+          ? 'ready_manual'
+          : 'needs_changes';
+    if (nextStatus !== meta.status) {
+      await deps.repo.saveRequest({
+        ...meta,
+        status: nextStatus,
+      });
+      await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
+    }
+    return 'saved';
+  }
+
   // Trigger is upload / withdraw / recheck:
   // If files changed after a prior submit (and not accepted), reset status to requested without touching Jira status.
   if (

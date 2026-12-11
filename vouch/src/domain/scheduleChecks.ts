@@ -62,9 +62,11 @@ interface ClassifiedEntry {
 }
 
 function fileEvidence(file: FileRecord): Evidence {
+  const confirmed = Boolean(file.confirmedFields);
   return {
     attachmentId: file.attachmentId,
-    displayName: file.displayName,
+    displayName: confirmed ? `${file.displayName} (confirmed by auditor)` : file.displayName,
+    ...(confirmed ? { confirmedByAuditor: true } : {}),
   };
 }
 
@@ -237,11 +239,37 @@ function findFirstValidDate(
   return null;
 }
 
+function getEntryScheduleTotal(entry: ClassifiedEntry | null): number | null {
+  if (!entry) return null;
+  if (entry.file.confirmedFields?.fields.total !== undefined) {
+    return entry.file.confirmedFields.fields.total;
+  }
+  return entry.sheet ? (entry.sheet.labelledTotalMinor ?? entry.sheet.sumMinor) : null;
+}
+
+function verifyEntryReportTotal(
+  entry: ClassifiedEntry,
+  targetMinor: number,
+  toleranceMinor: number
+): { status: 'confirmed' | 'mismatch' | 'unread'; foundMinor: number | null } {
+  if (entry.file.confirmedFields?.fields.total !== undefined) {
+    const confirmedTotal = entry.file.confirmedFields.fields.total;
+    if (amountsMatch(confirmedTotal, targetMinor, toleranceMinor)) {
+      return { status: 'confirmed', foundMinor: confirmedTotal };
+    }
+    return { status: 'mismatch', foundMinor: confirmedTotal };
+  }
+  return verifyReportTotal(entry.text, entry.sheet, targetMinor, toleranceMinor);
+}
+
 function hasReportRunDate(
   report: ClassifiedEntry,
   order: DateOrder,
   refYear: number
 ): boolean {
+  if (report.file.confirmedFields?.fields.runDate) {
+    return true;
+  }
   if (report.sheet?.metaDates.some((m) => RUN_META_LABEL_RE.test(m.label))) {
     return true;
   }
@@ -288,6 +316,13 @@ function findLabeledAsAtDate(
   order: DateOrder,
   refYear: number
 ): { iso: string; ambiguous: boolean; file: FileRecord } | null {
+  if (entry.file.confirmedFields?.fields.asAt) {
+    return {
+      iso: entry.file.confirmedFields.fields.asAt,
+      ambiguous: false,
+      file: entry.file,
+    };
+  }
   const sheetMeta = entry.sheet?.metaDates.find((m) =>
     AS_AT_META_LABEL_RE.test(m.label)
   );
@@ -367,7 +402,7 @@ function resolveScheduleAndReport(
 
   for (const file of effectiveFiles) {
     const pages = pagesByFile[file.attachmentId];
-    if (isFileUnreadable(file, pages)) {
+    if (!file.confirmedFields && isFileUnreadable(file, pages)) {
       unreadableFileCount += 1;
       continue;
     }
@@ -376,9 +411,10 @@ function resolveScheduleAndReport(
     const text = textPages.join('\n');
     const sheet = getPrimarySheet(file, text, dateOrder);
     const entry: ClassifiedEntry = { file, pages: textPages, text, sheet };
-    const kind = classifyFile(file, textPages);
+    const confirmedRole = file.confirmedFields?.fields.role;
+    const kind = confirmedRole ?? classifyFile(file, textPages);
 
-    if (kind === 'report') {
+    if (kind === 'report' || (!confirmedRole && Boolean(file.confirmedFields?.fields.reportName))) {
       reports.push(entry);
     } else if (kind === 'schedule') {
       schedules.push(entry);
@@ -409,9 +445,7 @@ function resolveScheduleAndReport(
   // Proof rule: if we have a schedule and no classified report, inspect all other readable active files.
   if (primarySchedule && !primaryReport) {
     const candidates = [...schedules.slice(1), ...otherReadable];
-    const scheduleTotal = primarySchedule.sheet
-      ? primarySchedule.sheet.labelledTotalMinor ?? primarySchedule.sheet.sumMinor
-      : null;
+    const scheduleTotal = getEntryScheduleTotal(primarySchedule);
     const targetMinor = meta.schedule?.tbAmountMinor ?? scheduleTotal;
     const asAt = meta.schedule?.asAt;
 
@@ -419,10 +453,11 @@ function resolveScheduleAndReport(
       const hasTargetAmount =
         targetMinor !== null &&
         targetMinor !== undefined &&
-        verifyReportTotal(cand.text, cand.sheet, targetMinor, toleranceMinor).status === 'confirmed';
+        verifyEntryReportTotal(cand, targetMinor, toleranceMinor).status === 'confirmed';
       const hasAsAt = Boolean(
         asAt &&
-          (cand.sheet?.metaDates.some((m) => m.iso === asAt) ||
+          (cand.file.confirmedFields?.fields.asAt === asAt ||
+            cand.sheet?.metaDates.some((m) => m.iso === asAt) ||
             textContainsDate(cand.text, asAt, dateOrder, refYear))
       );
       return hasTargetAmount || hasAsAt;
@@ -542,9 +577,7 @@ export function runScheduleChecks(
     }
   }
 
-  const scheduleTotal = primarySchedule?.sheet
-    ? primarySchedule.sheet.labelledTotalMinor ?? primarySchedule.sheet.sumMinor
-    : null;
+  const scheduleTotal = getEntryScheduleTotal(primarySchedule);
   const tbAmountMinor = meta.schedule?.tbAmountMinor;
 
   if (tbAmountMinor !== undefined) {
@@ -565,9 +598,8 @@ export function runScheduleChecks(
     }
 
     if (primaryReport) {
-      const repCheck = verifyReportTotal(
-        primaryReport.text,
-        primaryReport.sheet,
+      const repCheck = verifyEntryReportTotal(
+        primaryReport,
         tbAmountMinor,
         settings.amountToleranceMinor
       );
@@ -593,9 +625,8 @@ export function runScheduleChecks(
     if (scheduleTotal === null) {
       sourceVerdict = bumpVerdict(sourceVerdict, 'review');
     } else {
-      const repCheck = verifyReportTotal(
-        primaryReport.text,
-        primaryReport.sheet,
+      const repCheck = verifyEntryReportTotal(
+        primaryReport,
         scheduleTotal,
         settings.amountToleranceMinor
       );
@@ -678,20 +709,24 @@ export function runScheduleChecks(
   if (!asAt || (!primarySchedule && !primaryReport)) {
     linkedVerdict = 'review';
   } else {
-    const foundInScheduleMeta = Boolean(
-      primarySchedule?.sheet?.metaDates.some((m) => m.iso === asAt)
-    );
+    const schedConfirmedAsAt = primarySchedule?.file.confirmedFields?.fields.asAt;
+    const repConfirmedAsAt = primaryReport?.file.confirmedFields?.fields.asAt;
+    const foundInScheduleMeta = schedConfirmedAsAt
+      ? schedConfirmedAsAt === asAt
+      : Boolean(primarySchedule?.sheet?.metaDates.some((m) => m.iso === asAt));
     const foundInScheduleLabeled = Boolean(
       primarySchedule &&
         findLabeledAsAtDate(primarySchedule, settings.dateOrder, refYear)?.iso === asAt
     );
-    const foundInReportMeta = Boolean(
-      primaryReport?.sheet?.metaDates.some((m) => m.iso === asAt)
-    );
-    const foundInReportText = Boolean(
-      primaryReport &&
-        textContainsDate(primaryReport.text, asAt, settings.dateOrder, refYear)
-    );
+    const foundInReportMeta = repConfirmedAsAt
+      ? repConfirmedAsAt === asAt
+      : Boolean(primaryReport?.sheet?.metaDates.some((m) => m.iso === asAt));
+    const foundInReportText = repConfirmedAsAt
+      ? repConfirmedAsAt === asAt
+      : Boolean(
+          primaryReport &&
+            textContainsDate(primaryReport.text, asAt, settings.dateOrder, refYear)
+        );
 
     if (foundInScheduleMeta || foundInScheduleLabeled || foundInReportMeta || foundInReportText) {
       linkedVerdict = 'pass';
@@ -768,28 +803,30 @@ export function extractScheduleEvidence(
     refYear
   );
 
-  const scheduleTotalMinor = primarySchedule?.sheet
-    ? primarySchedule.sheet.labelledTotalMinor ?? primarySchedule.sheet.sumMinor
-    : null;
+  const scheduleTotalMinor = getEntryScheduleTotal(primarySchedule);
   const tbAmountMinor =
     typeof meta.schedule?.tbAmountMinor === 'number' ? meta.schedule.tbAmountMinor : null;
 
   let reportTotalMinor: number | null = null;
   if (primaryReport) {
-    const targetMinor = tbAmountMinor ?? scheduleTotalMinor;
-    if (targetMinor !== null) {
-      reportTotalMinor = verifyReportTotal(
-        primaryReport.text,
-        primaryReport.sheet,
-        targetMinor,
-        toleranceMinor
-      ).foundMinor;
+    if (primaryReport.file.confirmedFields?.fields.total !== undefined) {
+      reportTotalMinor = primaryReport.file.confirmedFields.fields.total;
     } else {
-      reportTotalMinor =
-        extractLabeledTotal(primaryReport.text) ??
-        primaryReport.sheet?.labelledTotalMinor ??
-        primaryReport.sheet?.sumMinor ??
-        null;
+      const targetMinor = tbAmountMinor ?? scheduleTotalMinor;
+      if (targetMinor !== null) {
+        reportTotalMinor = verifyReportTotal(
+          primaryReport.text,
+          primaryReport.sheet,
+          targetMinor,
+          toleranceMinor
+        ).foundMinor;
+      } else {
+        reportTotalMinor =
+          extractLabeledTotal(primaryReport.text) ??
+          primaryReport.sheet?.labelledTotalMinor ??
+          primaryReport.sheet?.sumMinor ??
+          null;
+      }
     }
   }
 
@@ -820,9 +857,16 @@ export function extractScheduleEvidence(
     asAtFound = labeled?.iso ?? null;
   }
 
+  const formatScheduleFileName = (entry: ClassifiedEntry | null): string | null => {
+    if (!entry) return null;
+    return entry.file.confirmedFields
+      ? `${entry.file.displayName} (confirmed by auditor)`
+      : entry.file.displayName;
+  };
+
   return {
-    scheduleFile: primarySchedule?.file.displayName ?? null,
-    reportFile: primaryReport?.file.displayName ?? null,
+    scheduleFile: formatScheduleFileName(primarySchedule),
+    reportFile: formatScheduleFileName(primaryReport),
     scheduleTotalMinor,
     reportTotalMinor,
     tbAmountMinor,

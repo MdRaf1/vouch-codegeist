@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import type { Proposal } from '../../src/domain/proposals';
 import type { CheckRun, FileRecord, RequestMeta, Settings } from '../../src/domain/types';
 import {
   canAudit,
@@ -125,6 +126,7 @@ function makeDeps(opts: {
   runs?: Record<string, CheckRun | null>;
   runHistory?: Record<string, CheckRun[]>;
   pagesByFile?: Record<string, string[]>;
+  proposals?: Record<string, Proposal[]>;
   settings?: Settings | null;
 } = {}) {
   const requests = new Map<string, RequestMeta>(Object.entries(opts.requests ?? {}));
@@ -140,6 +142,30 @@ function makeDeps(opts: {
     requests.set(meta.issueKey, meta);
   });
   const listFiles = vi.fn(async (issueKey: string) => files.get(issueKey) ?? []);
+  const saveFile = vi.fn(async (file: FileRecord) => {
+    const existing = files.get(file.issueKey) ?? [];
+    const idx = existing.findIndex((f) => f.attachmentId === file.attachmentId);
+    if (idx >= 0) {
+      existing[idx] = file;
+    } else {
+      existing.push(file);
+    }
+    files.set(file.issueKey, existing);
+  });
+  const proposalsMap = new Map<string, Proposal[]>(
+    Object.entries(opts.proposals ?? {}).map(([k, v]) => [k, [...v]])
+  );
+  const listProposals = vi.fn(async (issueKey: string) => proposalsMap.get(issueKey) ?? []);
+  const saveProposal = vi.fn(async (proposal: Proposal) => {
+    const existing = proposalsMap.get(proposal.issueKey) ?? [];
+    const idx = existing.findIndex((p) => p.id === proposal.id);
+    if (idx >= 0) {
+      existing[idx] = proposal;
+    } else {
+      existing.push(proposal);
+    }
+    proposalsMap.set(proposal.issueKey, existing);
+  });
   const getLatestRun = vi.fn(async (issueKey: string) => runs.get(issueKey) ?? null);
   const runHistory = new Map<string, CheckRun[]>(
     Object.entries(opts.runHistory ?? {}).map(([k, v]) => [k, [...v]])
@@ -168,6 +194,9 @@ function makeDeps(opts: {
     getRequest,
     saveRequest,
     listFiles,
+    saveFile,
+    listProposals,
+    saveProposal,
     getLatestRun,
     listRuns,
     loadPages,
@@ -185,7 +214,12 @@ function makeDeps(opts: {
     canAuditFn,
     getRequest,
     saveRequest,
+    files,
+    proposalsMap,
     listFiles,
+    saveFile,
+    listProposals,
+    saveProposal,
     getLatestRun,
     listRuns,
     loadPages,
@@ -1127,5 +1161,199 @@ describe('auditor resolvers', () => {
     });
     expect(hSendBack.requests.get('VCH-1')?.reopened).toBeUndefined();
     expect(hSendBack.requests.get('VCH-1')?.snapshotHistory).toEqual([earlierSnapshot]);
+  });
+});
+describe('confirmProposal and rejectProposal', () => {
+  function makeProposal(overrides: Partial<Proposal> = {}): Proposal {
+    return {
+      id: 'prop-1',
+      issueKey: 'VCH-1',
+      fileId: 'att-1',
+      fileName: 'att-1.pdf',
+      sha256: 'sha-att-1',
+      fields: { docNumber: 'INV-1001', date: '2026-01-05', amount: 10000, line: 'S-01' },
+      askedBy: 'user-rovo',
+      at: '2026-12-10T10:00:00.000Z',
+      state: 'proposed',
+      ...overrides,
+    };
+  }
+
+  test('refuses confirmProposal when caller lacks canAudit', async () => {
+    const h = makeDeps({
+      canAuditResult: false,
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.confirmProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({ error: 'not allowed' });
+    expect(h.saveFile).not.toHaveBeenCalled();
+    expect(h.saveProposal).not.toHaveBeenCalled();
+    expect(h.enqueue).not.toHaveBeenCalled();
+  });
+
+  test('refuses rejectProposal when caller lacks canAudit', async () => {
+    const h = makeDeps({
+      canAuditResult: false,
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.rejectProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({ error: 'not allowed' });
+    expect(h.saveProposal).not.toHaveBeenCalled();
+  });
+
+  test('refuses confirmProposal when file sha256 changed and saves nothing', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [{ ...makeFile('VCH-1', 'att-1'), sha256: 'sha-newer' }] },
+      proposals: { 'VCH-1': [makeProposal({ sha256: 'sha-old' })] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.confirmProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({
+      error: 'This file changed after Rovo read it. Ask Rovo to read it again.',
+    });
+    expect(h.saveFile).not.toHaveBeenCalled();
+    expect(h.saveProposal).not.toHaveBeenCalled();
+    expect(h.enqueue).not.toHaveBeenCalled();
+  });
+
+  test('refuses confirmProposal when file is withdrawn', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1', 'withdrawn')] },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.confirmProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({ error: 'This file was withdrawn.' });
+    expect(h.saveFile).not.toHaveBeenCalled();
+    expect(h.saveProposal).not.toHaveBeenCalled();
+    expect(h.enqueue).not.toHaveBeenCalled();
+  });
+
+  test('refuses double confirmProposal with Already decided.', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const first = await handlers.confirmProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(first).toEqual({ queued: true });
+
+    const second = await handlers.confirmProposal({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(second).toEqual({ error: 'Already decided.' });
+    expect(h.saveFile).toHaveBeenCalledTimes(1);
+    expect(h.saveProposal).toHaveBeenCalledTimes(1);
+    expect(h.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  test('confirmProposal saves confirmedFields on FileRecord, marks proposal confirmed, and enqueues confirm job', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.confirmProposal({
+      context: { accountId: 'auditor-9', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({ queued: true });
+    expect(h.files.get('VCH-1')?.[0].confirmedFields).toEqual({
+      fields: { docNumber: 'INV-1001', date: '2026-01-05', amount: 10000, line: 'S-01' },
+      by: 'auditor-9',
+      at: '2026-12-11T00:00:00.000Z',
+      proposalId: 'prop-1',
+    });
+    expect(h.proposalsMap.get('VCH-1')?.[0]).toMatchObject({
+      id: 'prop-1',
+      state: 'confirmed',
+      decidedBy: 'auditor-9',
+      decidedAt: '2026-12-11T00:00:00.000Z',
+    });
+    expect(h.enqueue).toHaveBeenCalledWith('VCH-1', 'confirm');
+  });
+
+  test('rejectProposal marks proposal rejected without touching file or queue', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const res = await handlers.rejectProposal({
+      context: { accountId: 'auditor-9', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(res).toEqual({ ok: true });
+    expect(h.proposalsMap.get('VCH-1')?.[0]).toMatchObject({
+      id: 'prop-1',
+      state: 'rejected',
+      decidedBy: 'auditor-9',
+      decidedAt: '2026-12-11T00:00:00.000Z',
+    });
+    expect(h.saveFile).not.toHaveBeenCalled();
+    expect(h.enqueue).not.toHaveBeenCalled();
+
+    const again = await handlers.rejectProposal({
+      context: { accountId: 'auditor-9', extension: { issue: { key: 'VCH-1' } } },
+      payload: { proposalId: 'prop-1' },
+    });
+    expect(again).toEqual({ error: 'Already decided.' });
+  });
+
+  test('getAuditorView includes formatted proposals for the panel', async () => {
+    const h = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      runs: { 'VCH-1': makeRun('VCH-1', 'pass') },
+      proposals: { 'VCH-1': [makeProposal()] },
+    });
+    const handlers = createAuditorHandlers(h.deps);
+    const view = await handlers.getAuditorView({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+    });
+    expect('error' in view).toBe(false);
+    if (!('error' in view)) {
+      expect(view.proposals).toHaveLength(1);
+      expect(view.proposals[0]).toMatchObject({
+        id: 'prop-1',
+        fileName: 'att-1.pdf',
+        state: 'proposed',
+        askedBy: 'user-rovo',
+      });
+      expect(view.proposals[0].fields).toEqual([
+        { key: 'docNumber', label: 'Document number', value: 'INV-1001' },
+        { key: 'date', label: 'Date', value: '5 Jan 2026' },
+        { key: 'amount', label: 'Amount', value: '100.00' },
+        { key: 'line', label: 'Sample line', value: 'S-01' },
+      ]);
+      const normalized = normalizeAuditorView(view);
+      expect(normalized.proposals).toEqual(view.proposals);
+    }
   });
 });

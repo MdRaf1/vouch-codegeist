@@ -1,3 +1,4 @@
+import type { ProposedFields } from './proposals';
 import type { SheetSummary } from './sheet';
 export type { SheetSummary, SheetMetaDate } from './sheet';
 
@@ -80,6 +81,13 @@ export interface ExtractedDoc {
 
 export type FileState = 'active' | 'withdrawn' | 'deleted';
 
+export interface ConfirmedFields {
+  fields: ProposedFields;
+  by: string;
+  at: string;
+  proposalId: string;
+}
+
 export interface FileRecord {
   attachmentId: string;
   issueKey: string;
@@ -97,12 +105,14 @@ export interface FileRecord {
     error?: string;
     parsedAt: string;
   };
+  confirmedFields?: ConfirmedFields;
 }
 
 export interface Evidence {
   attachmentId: string;
   displayName: string;
   pages?: number[];
+  confirmedByAuditor?: boolean;
 }
 
 export interface Reason {
@@ -128,7 +138,7 @@ export interface LineMatch {
   date?: string | null;
 }
 
-export type Trigger = 'upload' | 'submit' | 'withdraw' | 'recheck' | 'reopen';
+export type Trigger = 'upload' | 'submit' | 'withdraw' | 'recheck' | 'reopen' | 'confirm';
 
 export interface ReopenedInfo {
   at: string;

@@ -73,9 +73,12 @@ const AuditorPanel = () => {
   const [note, setNote] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
   const [showEarlierAcceptances, setShowEarlierAcceptances] = useState(false);
+  const [waitingForRunSeq, setWaitingForRunSeq] = useState<number | null>(null);
 
   const mountedRef = useRef(true);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const waitingForRunSeqRef = useRef<number | null>(null);
+  waitingForRunSeqRef.current = waitingForRunSeq;
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -92,8 +95,16 @@ const AuditorPanel = () => {
       if (errMsg) {
         setError(errMsg);
       } else {
-        setView(normalizeAuditorView(res));
+        const normalized = normalizeAuditorView(res);
+        setView(normalized);
         setError(null);
+        if (
+          waitingForRunSeqRef.current !== null &&
+          (normalized.runs[0]?.seq ?? 0) > waitingForRunSeqRef.current
+        ) {
+          setWaitingForRunSeq(null);
+          stopPolling();
+        }
       }
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -104,7 +115,7 @@ const AuditorPanel = () => {
         setLoading(false);
       }
     }
-  }, []);
+  }, [stopPolling]);
 
   const startPolling = useCallback(() => {
     stopPolling();
@@ -112,6 +123,9 @@ const AuditorPanel = () => {
     pollTimerRef.current = setInterval(() => {
       if (!mountedRef.current || Date.now() - startedAt >= POLL_MAX_MS) {
         stopPolling();
+        if (mountedRef.current) {
+          setWaitingForRunSeq(null);
+        }
         return;
       }
       void fetchAuditorView();
@@ -186,6 +200,56 @@ const AuditorPanel = () => {
       } else {
         setView(normalizeAuditorView(res));
         setNote('');
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  const handleConfirmProposal = async (proposalId: string) => {
+    setBusyAction(`confirm:${proposalId}`);
+    setError(null);
+    const prevSeq = view?.runs[0]?.seq ?? 0;
+    try {
+      const res = await invoke<unknown>('confirmProposal', { proposalId });
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        waitingForRunSeqRef.current = prevSeq;
+        setWaitingForRunSeq(prevSeq);
+        startPolling();
+        await fetchAuditorView();
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
+    }
+  };
+
+  const handleRejectProposal = async (proposalId: string) => {
+    setBusyAction(`reject:${proposalId}`);
+    setError(null);
+    try {
+      const res = await invoke<unknown>('rejectProposal', { proposalId });
+      if (!mountedRef.current) return;
+      const errMsg = extractError(res);
+      if (errMsg) {
+        setError(errMsg);
+      } else {
+        await fetchAuditorView();
       }
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -506,6 +570,78 @@ const AuditorPanel = () => {
           ) : (
             <Text>No sample lines configured for this request.</Text>
           )}
+        </Stack>
+      )}
+
+      {current.proposals.length > 0 && (
+        <Stack space="space.100">
+          <Heading as="h4">Proposed by Rovo</Heading>
+          {waitingForRunSeq !== null && (
+            <SectionMessage appearance="information">
+              <Text>Checks re-running…</Text>
+            </SectionMessage>
+          )}
+          {current.proposals.map((proposal) => {
+            const actorId =
+              proposal.state === 'proposed' ? proposal.askedBy : proposal.decidedBy;
+            const actorTime =
+              proposal.state === 'proposed'
+                ? proposal.at
+                : (proposal.decidedAt ?? proposal.at);
+            const actorVerb =
+              proposal.state === 'confirmed'
+                ? 'Confirmed by'
+                : proposal.state === 'rejected'
+                  ? 'Rejected by'
+                  : 'Asked by';
+
+            return (
+              <SectionMessage
+                key={proposal.id}
+                appearance={proposal.state === 'confirmed' ? 'success' : 'information'}
+                title={proposal.fileName}
+              >
+                <Stack space="space.050">
+                  {proposal.fields.map((field) => (
+                    <Text key={`${proposal.id}-${field.key}`}>
+                      {`${field.label}: ${field.value}`}
+                    </Text>
+                  ))}
+                  <Inline space="space.050" alignBlock="center">
+                    <Text>{actorVerb}</Text>
+                    {actorId && actorId.trim() && actorId.trim() !== 'unknown' ? (
+                      <User accountId={actorId.trim()} />
+                    ) : (
+                      <Text>an auditor</Text>
+                    )}
+                    <Text>{`· ${formatDisplayDateTime(actorTime)}`}</Text>
+                  </Inline>
+                  {proposal.state === 'proposed' && (
+                    <Inline space="space.100">
+                      <Button
+                        appearance="primary"
+                        isDisabled={busyAction !== null}
+                        onClick={() => {
+                          void handleConfirmProposal(proposal.id);
+                        }}
+                      >
+                        {busyAction === `confirm:${proposal.id}` ? 'Confirming…' : 'Confirm'}
+                      </Button>
+                      <Button
+                        appearance="subtle"
+                        isDisabled={busyAction !== null}
+                        onClick={() => {
+                          void handleRejectProposal(proposal.id);
+                        }}
+                      >
+                        {busyAction === `reject:${proposal.id}` ? 'Rejecting…' : 'Reject'}
+                      </Button>
+                    </Inline>
+                  )}
+                </Stack>
+              </SectionMessage>
+            );
+          })}
         </Stack>
       )}
 

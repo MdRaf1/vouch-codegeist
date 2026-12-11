@@ -1,4 +1,5 @@
-import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
+import { formatAmountMinor, formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
+import type { Proposal, ProposalState, ProposedFields } from '../domain/proposals';
 import type {
   CheckResult,
   CheckRun,
@@ -79,10 +80,29 @@ export interface DocumentEvidence {
   pages: number;
 }
 
+export interface AuditorProposalField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface AuditorProposal {
+  id: string;
+  fileId: string;
+  fileName: string;
+  state: ProposalState;
+  askedBy: string;
+  at: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  fields: AuditorProposalField[];
+}
+
 export interface AuditorViewExtras {
   runs?: CheckRun[];
   scheduleEvidence?: ScheduleEvidence | null;
   documentEvidence?: DocumentEvidence | null;
+  proposals?: Proposal[];
 }
 
 export interface AuditorView {
@@ -105,6 +125,7 @@ export interface AuditorView {
   results: AuditorCheckResult[];
   warnings: AuditorReason[];
   runs: AuditorRunSummary[];
+  proposals: AuditorProposal[];
   snapshot: Snapshot | null;
   snapshotHistory: Snapshot[];
   reopened: ReopenedInfo | null;
@@ -129,6 +150,13 @@ const VALID_TRIGGERS: ReadonlySet<Trigger> = new Set([
   'withdraw',
   'recheck',
   'reopen',
+  'confirm',
+]);
+
+const VALID_PROPOSAL_STATES: ReadonlySet<ProposalState> = new Set([
+  'proposed',
+  'confirmed',
+  'rejected',
 ]);
 
 const VALID_STATUSES: ReadonlySet<VouchStatus> = new Set([
@@ -205,6 +233,65 @@ function isLineStatus(value: unknown): value is LineMatch['status'] {
 
 function isVerdict(value: unknown): value is Verdict {
   return typeof value === 'string' && VALID_VERDICTS.has(value as Verdict);
+}
+
+function isProposalState(value: unknown): value is ProposalState {
+  return typeof value === 'string' && VALID_PROPOSAL_STATES.has(value as ProposalState);
+}
+
+const PROPOSAL_FIELD_SPECS: ReadonlyArray<{
+  key: keyof ProposedFields;
+  label: string;
+  kind: 'string' | 'amount' | 'date';
+}> = [
+  { key: 'docNumber', label: 'Document number', kind: 'string' },
+  { key: 'date', label: 'Date', kind: 'date' },
+  { key: 'amount', label: 'Amount', kind: 'amount' },
+  { key: 'line', label: 'Sample line', kind: 'string' },
+  { key: 'role', label: 'Role', kind: 'string' },
+  { key: 'total', label: 'Total', kind: 'amount' },
+  { key: 'asAt', label: 'As-at date', kind: 'date' },
+  { key: 'runDate', label: 'Run date', kind: 'date' },
+  { key: 'reportName', label: 'Report name', kind: 'string' },
+  { key: 'entityName', label: 'Entity name', kind: 'string' },
+  { key: 'accountRef', label: 'Account', kind: 'string' },
+  { key: 'periodStart', label: 'Period start', kind: 'date' },
+  { key: 'periodEnd', label: 'Period end', kind: 'date' },
+];
+
+export function formatProposedFields(fields: ProposedFields): AuditorProposalField[] {
+  const out: AuditorProposalField[] = [];
+  for (const spec of PROPOSAL_FIELD_SPECS) {
+    const raw = fields[spec.key];
+    if (raw === undefined || raw === null) continue;
+    let value: string;
+    if (spec.kind === 'amount' && typeof raw === 'number') {
+      value = formatAmountMinor(raw);
+    } else if (spec.kind === 'date' && typeof raw === 'string') {
+      value = formatDisplayDate(raw);
+    } else {
+      value = String(raw);
+    }
+    out.push({ key: spec.key, label: spec.label, value });
+  }
+  return out;
+}
+
+function toAuditorProposals(proposals: Proposal[] | undefined): AuditorProposal[] {
+  if (!Array.isArray(proposals)) return [];
+  return proposals
+    .filter((p): p is Proposal => Boolean(p) && typeof p.id === 'string')
+    .map((p) => ({
+      id: p.id,
+      fileId: p.fileId,
+      fileName: p.fileName,
+      state: isProposalState(p.state) ? p.state : 'proposed',
+      askedBy: typeof p.askedBy === 'string' ? p.askedBy : 'unknown',
+      at: typeof p.at === 'string' ? p.at : '',
+      ...(typeof p.decidedBy === 'string' && p.decidedBy ? { decidedBy: p.decidedBy } : {}),
+      ...(typeof p.decidedAt === 'string' && p.decidedAt ? { decidedAt: p.decidedAt } : {}),
+      fields: formatProposedFields(p.fields ?? {}),
+    }));
 }
 
 function isAudience(value: unknown): value is Reason['audience'] {
@@ -299,6 +386,7 @@ export function toAuditorView(
       results: [],
       warnings: [],
       runs: [],
+      proposals: [],
       snapshot: null,
       snapshotHistory: [],
       reopened: null,
@@ -418,6 +506,7 @@ export function toAuditorView(
     results,
     warnings,
     runs,
+    proposals: toAuditorProposals(extras?.proposals),
     snapshot,
     snapshotHistory,
     reopened,
@@ -572,6 +661,47 @@ function normalizeDocumentEvidence(raw: unknown): DocumentEvidence | null {
   };
 }
 
+function normalizeProposals(raw: unknown): AuditorProposal[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .filter((item) => typeof item.id === 'string' && item.id.trim().length > 0)
+    .map((item) => {
+      const fields: AuditorProposalField[] = Array.isArray(item.fields)
+        ? item.fields
+            .filter(
+              (f): f is Record<string, unknown> =>
+                Boolean(f) &&
+                typeof f === 'object' &&
+                typeof (f as Record<string, unknown>).label === 'string' &&
+                typeof (f as Record<string, unknown>).value === 'string'
+            )
+            .map((f) => ({
+              key: typeof f.key === 'string' ? f.key : String(f.label),
+              label: f.label as string,
+              value: f.value as string,
+            }))
+        : [];
+      return {
+        id: item.id as string,
+        fileId: typeof item.fileId === 'string' ? item.fileId : '',
+        fileName: typeof item.fileName === 'string' ? item.fileName : '',
+        state: isProposalState(item.state) ? item.state : 'proposed',
+        askedBy: typeof item.askedBy === 'string' ? item.askedBy : 'unknown',
+        at: typeof item.at === 'string' ? item.at : '',
+        ...(typeof item.decidedBy === 'string' && item.decidedBy
+          ? { decidedBy: item.decidedBy }
+          : {}),
+        ...(typeof item.decidedAt === 'string' && item.decidedAt
+          ? { decidedAt: item.decidedAt }
+          : {}),
+        fields,
+      };
+    });
+}
+
 function normalizeRuns(raw: unknown): AuditorRunSummary[] {
   if (!Array.isArray(raw)) {
     return [];
@@ -666,6 +796,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
   const normalizedFiles = normalizePortalFileList(rec.files, 'active');
   const warnings = normalizeReasons(rec.warnings);
   const runs = normalizeRuns(rec.runs);
+  const proposals = normalizeProposals(rec.proposals);
   const snapshot = normalizeSnapshot(rec.snapshot);
   const snapshotHistory = normalizeSnapshotHistory(rec.snapshotHistory);
   const reopened = normalizeReopened(rec.reopened);
@@ -708,6 +839,7 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
     results,
     warnings,
     runs,
+    proposals,
     snapshot,
     snapshotHistory,
     reopened,

@@ -171,6 +171,8 @@ resolver.define('acceptEvidence', (req) => defaultAuditorHandlers.acceptEvidence
 resolver.define('overrideAndAccept', (req) => defaultAuditorHandlers.overrideAndAccept(req));
 resolver.define('sendBack', (req) => defaultAuditorHandlers.sendBack(req));
 resolver.define('recheck', (req) => defaultAuditorHandlers.recheck(req));
+resolver.define('confirmProposal', (req) => defaultAuditorHandlers.confirmProposal(req));
+resolver.define('rejectProposal', (req) => defaultAuditorHandlers.rejectProposal(req));
 
 resolver.define('previewImport', (req) => defaultImporterHandlers.previewImport(req));
 resolver.define('runImport', (req) => defaultImporterHandlers.runImport(req));
