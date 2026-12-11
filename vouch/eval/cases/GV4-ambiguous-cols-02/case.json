@@ -1,0 +1,39 @@
+{
+  "id": "GV4-ambiguous-cols-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV4-02",
+    "ref": "PBC-GV4-02",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Schedule with two undated amount columns",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 3500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "payables-ambiguous.xlsx",
+    "payables-report.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "SCHEDULE_COLUMN_UNCERTAIN"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v4"
+  ]
+}

@@ -367,4 +367,23 @@ describe('spreadsheet summary and parsing', () => {
       ambiguous: true,
     });
   });
+
+  test("prefers latest-dated column over prior-year comparative and never chooses Movement", () => {
+    const rows: string[][] = [
+      ["Account", "Balance 31.12.2026", "Balance 31.12.2025", "Movement"],
+      ["Cash", "15,000.00", "10,000.00", "5,000.00"],
+      ["Bank", "25,000.00", "20,000.00", "5,000.00"],
+      ["Total", "40,000.00", "30,000.00", "10,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.amountColumn).toBe("Balance 31.12.2026");
+    expect(summary.labelledTotalMinor).toBe(4000000);
+    expect(summary.candidateColumns?.map((c) => c.header)).toEqual([
+      "Balance 31.12.2026",
+      "Balance 31.12.2025",
+    ]);
+    expect(summary.candidateColumns?.[0].headerDateIso).toBe("2026-12-31");
+    expect(summary.candidateColumns?.[1].headerDateIso).toBe("2025-12-31");
+  });
+
 });

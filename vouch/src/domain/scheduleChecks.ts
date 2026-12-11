@@ -11,6 +11,7 @@ import {
   reportTotalUnreadMessage,
   reportUnconfirmedMessage,
   rowCountDiffersMessage,
+  scheduleColumnUncertainMessage,
   scheduleReportMismatchMessage,
   scheduleTbMismatchMessage,
   scheduleTotalUnconfirmedMessage,
@@ -18,7 +19,12 @@ import {
   wrongAsAtMessage,
 } from './messages';
 import { parseDate } from './parse';
-import { parseCsvRows, summarizeSheet, type SheetSummary } from './sheet';
+import {
+  parseCsvRows,
+  summarizeSheet,
+  type SheetCandidateColumn,
+  type SheetSummary,
+} from './sheet';
 import type {
   CheckResult,
   CheckRun,
@@ -238,6 +244,76 @@ function findFirstValidDate(
     return parseDate(head, order, refYear);
   }
   return null;
+}
+
+
+function applyCandidateToSheet(
+  sheet: SheetSummary,
+  cand: SheetCandidateColumn
+): SheetSummary {
+  return {
+    ...sheet,
+    amountColumn: cand.header,
+    dataRows: cand.dataRows,
+    blankAmountRows: cand.blankAmountRows,
+    sumMinor: cand.sumMinor,
+    labelledTotalMinor: cand.labelledTotalMinor,
+  };
+}
+
+function resolveScheduleColumn(
+  sheet: SheetSummary | null,
+  asAt: string | undefined,
+  targetMinor: number | null | undefined,
+  toleranceMinor: number
+): { resolvedSheet: SheetSummary | null; uncertainColumns: string[] | null } {
+  if (!sheet || !sheet.candidateColumns || sheet.candidateColumns.length <= 1) {
+    return { resolvedSheet: sheet, uncertainColumns: null };
+  }
+
+  let pool = sheet.candidateColumns;
+
+  if (asAt) {
+    const yearMatch = /^(\d{4})/.exec(asAt.trim());
+    const asAtYear = yearMatch ? Number(yearMatch[1]) : null;
+    const nonComparative = pool.filter((c) => {
+      if (c.headerDateIso !== null && c.headerDateIso !== asAt) return false;
+      if (c.headerYear !== null && asAtYear !== null && c.headerYear !== asAtYear) return false;
+      return true;
+    });
+    if (nonComparative.length === 0) {
+      return { resolvedSheet: sheet, uncertainColumns: pool.map((c) => c.header) };
+    }
+    pool = nonComparative;
+
+    const asAtMatched = pool.filter(
+      (c) =>
+        (c.headerDateIso !== null && c.headerDateIso === asAt) ||
+        (c.headerYear !== null && asAtYear !== null && c.headerYear === asAtYear)
+    );
+    if (asAtMatched.length > 0) {
+      pool = asAtMatched;
+    }
+  }
+
+  const maxTier = Math.max(...pool.map((c) => c.tier));
+  pool = pool.filter((c) => c.tier === maxTier);
+
+  if (pool.length === 1) {
+    return { resolvedSheet: applyCandidateToSheet(sheet, pool[0]), uncertainColumns: null };
+  }
+
+  if (targetMinor !== null && targetMinor !== undefined) {
+    const tying = pool.filter((c) => {
+      const total = c.labelledTotalMinor ?? c.sumMinor;
+      return total !== null && amountsMatch(total, targetMinor, toleranceMinor);
+    });
+    if (tying.length === 1) {
+      return { resolvedSheet: applyCandidateToSheet(sheet, tying[0]), uncertainColumns: null };
+    }
+  }
+
+  return { resolvedSheet: sheet, uncertainColumns: pool.map((c) => c.header) };
 }
 
 function hasConfirmedOrLabelledScheduleTotal(entry: ClassifiedEntry): boolean {
@@ -613,12 +689,41 @@ export function runScheduleChecks(
     }
   }
 
-  const scheduleTotal = getEntryScheduleTotal(primarySchedule);
   const tbAmountMinor = meta.schedule?.tbAmountMinor;
+  const reportTargetMinor = primaryReport
+    ? (primaryReport.file.confirmedFields?.fields.total ??
+      extractLabeledTotal(primaryReport.text) ??
+      primaryReport.sheet?.labelledTotalMinor ??
+      primaryReport.sheet?.sumMinor ??
+      null)
+    : null;
+  const columnTargetMinor = tbAmountMinor !== undefined ? tbAmountMinor : reportTargetMinor;
+
+  let uncertainColumns: string[] | null = null;
+  if (primarySchedule && primarySchedule.file.confirmedFields?.fields.total === undefined) {
+    const resolution = resolveScheduleColumn(
+      primarySchedule.sheet,
+      meta.schedule?.asAt,
+      columnTargetMinor,
+      settings.amountToleranceMinor
+    );
+    primarySchedule.sheet = resolution.resolvedSheet;
+    uncertainColumns = resolution.uncertainColumns;
+  }
+
+  const scheduleTotal = getEntryScheduleTotal(primarySchedule);
 
   if (tbAmountMinor !== undefined) {
     if (primarySchedule) {
-      if (scheduleTotal === null) {
+      if (uncertainColumns) {
+        sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+        sourceReasons.push({
+          code: 'SCHEDULE_COLUMN_UNCERTAIN',
+          message: scheduleColumnUncertainMessage(uncertainColumns, 'TB'),
+          evidence: [fileEvidence(primarySchedule.file)],
+          audience: 'auditor',
+        });
+      } else if (scheduleTotal === null) {
         sourceVerdict = bumpVerdict(sourceVerdict, 'review');
       } else if (
         !amountsMatch(scheduleTotal, tbAmountMinor, settings.amountToleranceMinor)
@@ -672,7 +777,15 @@ export function runScheduleChecks(
       }
     }
   } else if (primarySchedule && primaryReport) {
-    if (scheduleTotal === null) {
+    if (uncertainColumns) {
+      sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+      sourceReasons.push({
+        code: 'SCHEDULE_COLUMN_UNCERTAIN',
+        message: scheduleColumnUncertainMessage(uncertainColumns, 'the report'),
+        evidence: [fileEvidence(primarySchedule.file)],
+        audience: 'auditor',
+      });
+    } else if (scheduleTotal === null) {
       sourceVerdict = bumpVerdict(sourceVerdict, 'review');
     } else {
       const repCheck = verifyEntryReportTotal(
@@ -870,9 +983,25 @@ export function extractScheduleEvidence(
     refYear
   );
 
-  const scheduleTotalMinor = getEntryScheduleTotal(primarySchedule);
   const tbAmountMinor =
     typeof meta.schedule?.tbAmountMinor === 'number' ? meta.schedule.tbAmountMinor : null;
+  if (primarySchedule && primarySchedule.file.confirmedFields?.fields.total === undefined) {
+    const repTarget = primaryReport
+      ? (primaryReport.file.confirmedFields?.fields.total ??
+        extractLabeledTotal(primaryReport.text) ??
+        primaryReport.sheet?.labelledTotalMinor ??
+        primaryReport.sheet?.sumMinor ??
+        null)
+      : null;
+    const resolution = resolveScheduleColumn(
+      primarySchedule.sheet,
+      meta.schedule?.asAt,
+      tbAmountMinor ?? repTarget,
+      toleranceMinor
+    );
+    primarySchedule.sheet = resolution.resolvedSheet;
+  }
+  const scheduleTotalMinor = getEntryScheduleTotal(primarySchedule);
 
   let reportTotalMinor: number | null = null;
   if (primaryReport) {

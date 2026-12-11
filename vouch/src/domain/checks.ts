@@ -7,12 +7,13 @@ import {
   duplicateFileMessage,
   missingLinesMessage,
   notFoundYetMessage,
+  possibleMatchMessage,
   scannedPdfMessage,
   twoDocsOneLineMessage,
   unmatchedDocMessage,
   unreadableFileMessage,
 } from './messages';
-import { normalizeDocNumber } from './parse';
+import { normalizeDocNumber, parseDate } from './parse';
 import type {
   CheckResult,
   CheckRun,
@@ -28,7 +29,14 @@ import type {
 } from './types';
 import { runDocumentChecks } from './documentChecks';
 import { runScheduleChecks } from './scheduleChecks';
-import { vouchConfirmedDoc, vouchDocs, type DocEvidence } from './vouch';
+import {
+  DATE_TOKEN_RE,
+  referenceYearFromSettings,
+  scanMoneyTokens,
+  vouchConfirmedDoc,
+  vouchDocs,
+  type DocEvidence,
+} from './vouch';
 
 export { runDocumentChecks } from './documentChecks';
 export { runScheduleChecks } from './scheduleChecks';
@@ -99,11 +107,38 @@ function deduplicateActiveFiles(
   return effectiveFiles;
 }
 
+function textHasLineAmountOrDate(
+  text: string,
+  line: SampleLine,
+  settings: Settings,
+  refYear: number
+): boolean {
+  const moneyTokens = scanMoneyTokens(text);
+  for (const tok of moneyTokens) {
+    if (Math.abs(tok.minor - line.amountMinor) <= settings.amountToleranceMinor) {
+      return true;
+    }
+  }
+
+  DATE_TOKEN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = DATE_TOKEN_RE.exec(text)) !== null) {
+    const parsed = parseDate(m[0], settings.dateOrder, refYear);
+    if (parsed && parsed.iso === line.date) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function runSampleChecksWithEvidence(
   meta: RequestMeta,
   effectiveFiles: FileRecord[],
+  settings: Settings,
   evidenceByFile: Record<string, DocEvidence[]>,
-  warnings: Reason[]
+  warnings: Reason[],
+  pagesByFile?: Record<string, string[]>
 ): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
   let unreadableFileCount = 0;
   const scannedFiles: FileRecord[] = [];
@@ -153,15 +188,53 @@ function runSampleChecksWithEvidence(
     }
   }
 
+  const unmatchedReadableDocs: { file: FileRecord; doc: DocEvidence; text: string }[] = [];
+  if (pagesByFile) {
+    for (const file of effectiveFiles) {
+      if (!file.confirmedFields && (!file.parse || file.parse.error)) continue;
+      const filePages = pagesByFile[file.attachmentId];
+      if (!filePages || filePages.length === 0) continue;
+      const docs = evidenceByFile[file.attachmentId] ?? [];
+      for (const doc of docs) {
+        if (doc.lineId === null && doc.readable) {
+          const text = doc.pages.map((p) => filePages[p - 1] ?? '').join('\n');
+          unmatchedReadableDocs.push({ file, doc, text });
+        }
+      }
+    }
+  }
+  const refYear = referenceYearFromSettings(settings);
+
   const lines: LineMatch[] = [];
   const linkedReasons: Reason[] = [];
   let linkedVerdict: Verdict = 'pass';
   const unmatchedLineIds: string[] = [];
+  const possibleMatchReasons: Reason[] = [];
 
   for (const line of meta.sampleLines) {
     const matches = matchesByLineId.get(line.id) ?? [];
 
     if (matches.length === 0) {
+      const candidate = unmatchedReadableDocs.find((entry) =>
+        textHasLineAmountOrDate(entry.text, line, settings, refYear)
+      );
+      if (candidate) {
+        const ev = docEvidence(candidate.file, candidate.doc.pages);
+        lines.push({
+          lineId: line.id,
+          status: 'unverified',
+          evidence: ev,
+        });
+        possibleMatchReasons.push({
+          code: 'POSSIBLE_MATCH',
+          message: possibleMatchMessage(candidate.file.displayName, line.id),
+          lineId: line.id,
+          evidence: [ev],
+          audience: 'auditor',
+        });
+        continue;
+      }
+
       unmatchedLineIds.push(line.id);
       lines.push({
         lineId: line.id,
@@ -250,8 +323,8 @@ function runSampleChecksWithEvidence(
     });
   }
 
-  const completeReasons: Reason[] = [];
-  let completeVerdict: Verdict = 'pass';
+  const completeReasons: Reason[] = [...possibleMatchReasons];
+  let completeVerdict: Verdict = possibleMatchReasons.length > 0 ? 'review' : 'pass';
 
   if (unmatchedLineIds.length > 0) {
     if (unreadableFileCount > 0) {
@@ -316,13 +389,21 @@ export function runSampleChecks(
   meta: RequestMeta,
   files: FileRecord[],
   settings: Settings,
-  evidenceByFile?: Record<string, DocEvidence[]>
+  evidenceByFile?: Record<string, DocEvidence[]>,
+  pagesByFile?: Record<string, string[]>
 ): Pick<CheckRun, 'lines' | 'results' | 'warnings' | 'overall'> {
   const warnings: Reason[] = [];
   const effectiveFiles = deduplicateActiveFiles(files, warnings);
 
   if (evidenceByFile !== undefined) {
-    return runSampleChecksWithEvidence(meta, effectiveFiles, evidenceByFile, warnings);
+    return runSampleChecksWithEvidence(
+      meta,
+      effectiveFiles,
+      settings,
+      evidenceByFile,
+      warnings,
+      pagesByFile
+    );
   }
 
   // Legacy path when evidenceByFile is omitted (used by legacy unit tests).
@@ -587,7 +668,7 @@ export function runChecks(
         ];
       }
     }
-    return runSampleChecks(meta, files, settings, evidenceByFile);
+    return runSampleChecks(meta, files, settings, evidenceByFile, pagesByFile);
   }
   if (meta.kind === 'schedule') {
     return runScheduleChecks(meta, files, pagesByFile, settings);

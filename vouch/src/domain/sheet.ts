@@ -9,6 +9,18 @@ export interface SheetMetaDate {
   ambiguous: boolean;
 }
 
+export interface SheetCandidateColumn {
+  header: string;
+  colIndex: number;
+  tier: 1 | 2;
+  sumMinor: number | null;
+  labelledTotalMinor: number | null;
+  dataRows: number;
+  blankAmountRows: number[];
+  headerDateIso: string | null;
+  headerYear: number | null;
+}
+
 export interface SheetSummary {
   name: string;
   headerRow: number | null;
@@ -19,6 +31,7 @@ export interface SheetSummary {
   labelledTotalMinor: number | null;
   metaDates: SheetMetaDate[];
   reportName: string | null;
+  candidateColumns?: SheetCandidateColumn[];
 }
 
 export const MAX_TEXT_PAGE_CHARS = 6000;
@@ -30,6 +43,8 @@ const AMOUNT_HEADER_QUALIFYING_RE =
   /\b(?:amount|balance|outstanding|total|value|nbv|net\s+book\s+value|cost|accrued|payable|receivable|due|closing)\b/i;
 
 const HEADER_DATE_EXCLUDE_RE = /\bdate\b/i;
+const HEADER_MOVEMENT_EXCLUDE_RE = /\b(?:movement|variance|change|diff(?:erence)?)\b/i;
+const HEADER_YEAR_RE = /(?:^|[^0-9])(19\d{2}|20\d{2})(?![0-9])/;
 
 const EXPLICIT_GRAND_TOTAL_RE =
   /^(?:grand\s+total|overall\s+total|report\s+total)\s*:?$/i;
@@ -125,8 +140,51 @@ function classifyAmountHeaderCell(cell: string): 0 | 1 | 2 {
   const normalized = normalizeHeaderCell(cell);
   if (!normalized) return 0;
   if (HEADER_DATE_EXCLUDE_RE.test(normalized)) return 0;
+  if (HEADER_MOVEMENT_EXCLUDE_RE.test(normalized)) return 0;
   if (!AMOUNT_HEADER_QUALIFYING_RE.test(normalized)) return 0;
   return AMOUNT_HEADER_PREFERRED_RE.test(normalized) ? 2 : 1;
+}
+
+function extractHeaderDateInfo(
+  header: string,
+  order: DateOrder
+): { headerDateIso: string | null; headerYear: number | null } {
+  DATE_TOKEN_RE.lastIndex = 0;
+  let tok: RegExpExecArray | null;
+  while ((tok = DATE_TOKEN_RE.exec(header)) !== null) {
+    const parsed = parseDate(tok[0], order);
+    if (parsed) {
+      return {
+        headerDateIso: parsed.iso,
+        headerYear: Number(parsed.iso.slice(0, 4)),
+      };
+    }
+  }
+  const yearMatch = HEADER_YEAR_RE.exec(header);
+  if (yearMatch?.[1]) {
+    return { headerDateIso: null, headerYear: Number(yearMatch[1]) };
+  }
+  return { headerDateIso: null, headerYear: null };
+}
+
+function pickDefaultCandidate(candidates: SheetCandidateColumn[]): SheetCandidateColumn {
+  const maxTier = Math.max(...candidates.map((c) => c.tier));
+  const topTier = candidates.filter((c) => c.tier === maxTier);
+  const dated = topTier.filter((c) => c.headerDateIso !== null || c.headerYear !== null);
+  if (dated.length > 0) {
+    let best = dated[0];
+    let bestKey = best.headerDateIso ?? `${String(best.headerYear).padStart(4, "0")}-00-00`;
+    for (let i = 1; i < dated.length; i += 1) {
+      const c = dated[i];
+      const key = c.headerDateIso ?? `${String(c.headerYear).padStart(4, "0")}-00-00`;
+      if (key >= bestKey) {
+        best = c;
+        bestKey = key;
+      }
+    }
+    return best;
+  }
+  return topTier[topTier.length - 1];
 }
 
 function isMetadataRow(row: string[]): boolean {
@@ -448,7 +506,7 @@ export function summarizeSheet(
       if (!cell) continue;
       totalNonEmptyCount += 1;
       const tier = classifyAmountHeaderCell(cell);
-      if (tier > 0) {
+      if (tier !== 0) {
         if (tier >= bestTierAny) {
           bestTierAny = tier;
           bestColAny = c;
@@ -507,38 +565,96 @@ export function summarizeSheet(
     };
   }
 
-  const stats = computeColumnStats(rows, headerRowIndex, amountColIdx);
-
-  if (
-    usedNumericFallback &&
-    (stats.sumMinor === null ||
+  if (usedNumericFallback) {
+    const stats = computeColumnStats(rows, headerRowIndex, amountColIdx);
+    if (
+      stats.sumMinor === null ||
       stats.labelledTotalMinor === null ||
-      stats.sumMinor !== stats.labelledTotalMinor)
-  ) {
-    const fallbackMeta = extractMetaFromRows(rows, Math.min(10, rows.length), order);
+      stats.sumMinor !== stats.labelledTotalMinor
+    ) {
+      const fallbackMeta = extractMetaFromRows(rows, Math.min(10, rows.length), order);
+      return {
+        name,
+        headerRow: null,
+        amountColumn: null,
+        dataRows: 0,
+        blankAmountRows: [],
+        sumMinor: null,
+        labelledTotalMinor: null,
+        metaDates: fallbackMeta.metaDates,
+        reportName: fallbackMeta.reportName,
+      };
+    }
+
     return {
       name,
-      headerRow: null,
-      amountColumn: null,
-      dataRows: 0,
-      blankAmountRows: [],
-      sumMinor: null,
-      labelledTotalMinor: null,
-      metaDates: fallbackMeta.metaDates,
-      reportName: fallbackMeta.reportName,
+      headerRow: headerRowIndex + 1,
+      amountColumn: (rows[headerRowIndex][amountColIdx] ?? '').trim(),
+      dataRows: stats.dataRows,
+      blankAmountRows: stats.blankAmountRows,
+      sumMinor: stats.sumMinor,
+      labelledTotalMinor: stats.labelledTotalMinor,
+      metaDates,
+      reportName,
     };
   }
+
+  const headerRowCells = rows[headerRowIndex];
+  const qualifyingWithNumbers: { colIndex: number; header: string; tier: 1 | 2 }[] = [];
+  const qualifyingAll: { colIndex: number; header: string; tier: 1 | 2 }[] = [];
+  for (let c = 0; c < headerRowCells.length; c += 1) {
+    const cell = (headerRowCells[c] ?? '').trim();
+    if (!cell) continue;
+    const tier = classifyAmountHeaderCell(cell);
+    if (tier !== 0) {
+      qualifyingAll.push({ colIndex: c, header: cell, tier });
+      if (hasNumericValueBelow(rows, headerRowIndex, c)) {
+        qualifyingWithNumbers.push({ colIndex: c, header: cell, tier });
+      }
+    }
+  }
+
+  const chosenList =
+    qualifyingWithNumbers.length > 0 ? qualifyingWithNumbers : qualifyingAll;
+
+  const candidateColumns: SheetCandidateColumn[] = chosenList.map((col) => {
+    const colStats = computeColumnStats(rows, headerRowIndex, col.colIndex);
+    const { headerDateIso, headerYear } = extractHeaderDateInfo(col.header, order);
+    return {
+      header: col.header,
+      colIndex: col.colIndex,
+      tier: col.tier,
+      sumMinor: colStats.sumMinor,
+      labelledTotalMinor: colStats.labelledTotalMinor,
+      dataRows: colStats.dataRows,
+      blankAmountRows: colStats.blankAmountRows,
+      headerDateIso,
+      headerYear,
+    };
+  });
+
+  const defaultCand =
+    candidateColumns.length > 0 ? pickDefaultCandidate(candidateColumns) : null;
+  const stats = defaultCand
+    ? {
+        dataRows: defaultCand.dataRows,
+        blankAmountRows: defaultCand.blankAmountRows,
+        sumMinor: defaultCand.sumMinor,
+        labelledTotalMinor: defaultCand.labelledTotalMinor,
+      }
+    : computeColumnStats(rows, headerRowIndex, amountColIdx);
 
   return {
     name,
     headerRow: headerRowIndex + 1,
-    amountColumn: (rows[headerRowIndex][amountColIdx] ?? '').trim(),
+    amountColumn: defaultCand ? defaultCand.header : (rows[headerRowIndex][amountColIdx] ?? '').trim(),
     dataRows: stats.dataRows,
     blankAmountRows: stats.blankAmountRows,
     sumMinor: stats.sumMinor,
     labelledTotalMinor: stats.labelledTotalMinor,
     metaDates,
     reportName,
+    ...(candidateColumns.length > 0 ? { candidateColumns } : {}),
   };
 }
 

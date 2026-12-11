@@ -692,4 +692,46 @@ describe('runDocumentChecks', () => {
     );
     expect(outDupMonth.overall).toBe("pass");
   });
+
+  test("parses uppercase 2-digit year period range 01-DEC-26 TO 31-DEC-26 as pass and 20-DEC-26 as PERIOD_SHORT", () => {
+    const fullText = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "01-DEC-26 TO 31-DEC-26",
+      "Page 1 of 1",
+    ].join("\n");
+    const shortText = [
+      "Harbour Commercial Bank",
+      "Account Name: Acme Trading Ltd",
+      "Account Number: 100234471",
+      "01-DEC-26 TO 20-DEC-26",
+      "Page 1 of 1",
+    ].join("\n");
+    const meta = makeMeta({
+      entityName: "Acme Trading Ltd",
+      accountRef: "4471",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+
+    const passOut = runDocumentChecks(
+      meta,
+      [makeFile("f-full", "dec-full.pdf")],
+      { "f-full": [fullText] },
+      baseSettings
+    );
+    expect(passOut.overall).toBe("pass");
+
+    const failOut = runDocumentChecks(
+      meta,
+      [makeFile("f-short", "dec-short.pdf")],
+      { "f-short": [shortText] },
+      baseSettings
+    );
+    expect(failOut.overall).toBe("fail");
+    const complete = failOut.results.find((r) => r.check === "complete")!;
+    expect(complete.reasons.some((r) => r.code === "PERIOD_SHORT")).toBe(true);
+  });
+
 });

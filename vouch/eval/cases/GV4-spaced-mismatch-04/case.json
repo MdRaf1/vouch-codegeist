@@ -1,0 +1,41 @@
+{
+  "id": "GV4-spaced-mismatch-04",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV4-04",
+    "ref": "PBC-GV4-04",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Spaced doc number with amount mismatch",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0916",
+        "date": "2026-09-16",
+        "amountMinor": 520000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-0916.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v4"
+  ]
+}
