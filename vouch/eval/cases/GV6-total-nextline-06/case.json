@@ -1,0 +1,41 @@
+{
+  "id": "GV6-total-nextline-06",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV6-06",
+    "ref": "PBC-GV6-06",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Next-line TOTAL BDT mismatch",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0606",
+        "date": "2026-06-18",
+        "amountMinor": 3250000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-total-nextline.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v6"
+  ]
+}

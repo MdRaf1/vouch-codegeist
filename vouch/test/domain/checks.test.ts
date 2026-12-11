@@ -715,7 +715,7 @@ describe('runSampleChecks', () => {
       ],
       status: "submitted",
     };
-    const mismatchOut = runChecks(mismatchMeta, [file], { "att-mr-1": [receiptText] }, baseSettings);
+    const mismatchOut = runChecks(mismatchMeta, [file], { "att-mr-1": [receiptText] }, { ...baseSettings, currency: "BDT" });
     expect(mismatchOut.overall).toBe("fail");
     const linked = mismatchOut.results.find((r) => r.check === "linked")!;
     expect(linked.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(true);
@@ -724,7 +724,7 @@ describe('runSampleChecks', () => {
       ...mismatchMeta,
       sampleLines: [{ ...mismatchMeta.sampleLines[0], amountMinor: 1500000 }],
     };
-    const matchOut = runChecks(matchMeta, [file], { "att-mr-1": [receiptText] }, baseSettings);
+    const matchOut = runChecks(matchMeta, [file], { "att-mr-1": [receiptText] }, { ...baseSettings, currency: "BDT" });
     expect(matchOut.overall).toBe("pass");
   });
 
@@ -838,7 +838,7 @@ describe('runSampleChecks', () => {
   test("readable unmatched file holding missing line amount returns review (POSSIBLE_MATCH), not MISSING_LINES", () => {
     const invText = [
       "COMMERCIAL INVOICE",
-      "Reference: SUPPLIER-REF-999",
+      "Supplier: Northwind Trading",
       "Date: 01/10/2026",
       "Grand Total: 7,850.00",
     ].join("\n");
@@ -875,4 +875,87 @@ describe('runSampleChecks', () => {
     expect(out.lines[0].status).toBe("unverified");
   });
 
+
+  test("foreign-currency invoice (USD vs BDT ledger) returns review (FOREIGN_CURRENCY), NOT AMOUNT_MISMATCH", () => {
+    const invText = [
+      "COMMERCIAL INVOICE",
+      "Invoice No: INV-FX-901",
+      "Date: 14/09/2026",
+      "Total amount USD 2,500.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-fx-1",
+      displayName: "usd-invoice.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-fx-1",
+      uploadedAt: "2026-09-20T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-FX-1",
+      ref: "PBC-FX-1",
+      area: "Purchases",
+      kind: "sample",
+      title: "Foreign currency test",
+      sampleLines: [
+        { id: "L-1", docNumber: "INV-FX-901", date: "2026-09-14", amountMinor: 29375000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-fx-1": [invText] }, { ...baseSettings, currency: "BDT" });
+    expect(out.overall).toBe("review");
+    const linked = out.results.find((r) => r.check === "linked")!;
+    expect(linked.verdict).toBe("review");
+    const reason = linked.reasons.find((r) => r.code === "FOREIGN_CURRENCY");
+    expect(reason).toBeDefined();
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe("INV-FX-901 is in USD; the ledger is in BDT. Check the converted amount.");
+    expect(linked.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(false);
+    expect(out.lines[0].status).toBe("unverified");
+
+    // Same-currency BDT mismatch still fails with AMOUNT_MISMATCH
+    const bdtInv = invText.replace("USD 2,500.00", "BDT 2,500.00");
+    const outBdt = runChecks(meta, [file], { "att-fx-1": [bdtInv] }, { ...baseSettings, currency: "BDT" });
+    expect(outBdt.overall).toBe("fail");
+    expect(outBdt.results.find((r) => r.check === "linked")!.reasons.some((r) => r.code === "AMOUNT_MISMATCH")).toBe(true);
+  });
+
+  test("missing ZS-0612 & ZS-0712 with uploaded ZS-0812 having same fixed fee fails with MISSING_LINES, NOT POSSIBLE_MATCH", () => {
+    const invText = [
+      "MONTHLY SERVICE INVOICE",
+      "Invoice No: ZS-0812",
+      "Date: 12/08/2026",
+      "Grand Total: BDT 45,000.00",
+    ].join("\n");
+    const file: FileRecord = {
+      attachmentId: "att-zs-8",
+      displayName: "zs-0812.pdf",
+      mime: "application/pdf",
+      size: 1024,
+      sha256: "hash-zs-8",
+      uploadedAt: "2026-08-15T10:00:00Z",
+      state: "active",
+      parse: { pageCount: 1, scannedPages: [], docs: [] },
+    };
+    const meta: RequestMeta = {
+      issueKey: "VCH-ZS-1",
+      ref: "PBC-ZS-1",
+      area: "Operating Expenses",
+      kind: "sample",
+      title: "Monthly retainer invoices",
+      sampleLines: [
+        { id: "L-1", docNumber: "ZS-0612", date: "2026-06-12", amountMinor: 4500000 },
+        { id: "L-2", docNumber: "ZS-0712", date: "2026-07-12", amountMinor: 4500000 },
+      ],
+      status: "submitted",
+    };
+    const out = runChecks(meta, [file], { "att-zs-8": [invText] }, { ...baseSettings, currency: "BDT" });
+    expect(out.overall).toBe("fail");
+    const complete = out.results.find((r) => r.check === "complete")!;
+    expect(complete.verdict).toBe("fail");
+    expect(complete.reasons.some((r) => r.code === "MISSING_LINES")).toBe(true);
+    expect(complete.reasons.some((r) => r.code === "POSSIBLE_MATCH")).toBe(false);
+  });
 });

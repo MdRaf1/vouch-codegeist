@@ -4792,7 +4792,7 @@ export async function generateAllEvalCases(
           name: "supplier-bill.pdf",
           data: await makeLinesPdf([
             { text: "COMMERCIAL INVOICE", bold: true },
-            { text: "Supplier Ref: SUP-99881" },
+            { text: "Supplier: Northwind Trading" },
             { text: "Date: 01/10/2026" },
             { text: "Bill To: Acme Trading Ltd" },
             { text: "Grand Total: 7,850.00", bold: true },
@@ -5353,6 +5353,413 @@ export async function generateAllEvalCases(
             { text: "10/12  supplier payment        25,000.00" },
             { text: "17/12  customer receipt        80,000.00" },
             { text: "Closing Balance: 105,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+
+  // =========================================================================
+  // Gap-v6 cases (10 cases: foreign currency, columnar statements, apostrophe
+  // dates, next-line TOTAL BDT, single currency-marked amounts, grouped blank
+  // schedules, strict POSSIBLE_MATCH)
+  // =========================================================================
+    // 1. GV6-foreign-currency-01: USD invoice vs BDT ledger -> review (FOREIGN_CURRENCY), not AMOUNT_MISMATCH
+    addCase({
+      caseJson: {
+        id: "GV6-foreign-currency-01",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-01",
+          ref: "PBC-GV6-01",
+          area: "Purchases",
+          kind: "sample",
+          title: "Foreign currency invoice (USD vs BDT ledger)",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-FX-2026-01", date: "2026-09-14", amountMinor: 29375000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["usd-invoice.pdf"],
+        expected: { overall: "review", codes: ["FOREIGN_CURRENCY"] },
+        defect: null,
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "usd-invoice.pdf",
+          data: await makeLinesPdf([
+            { text: "COMMERCIAL INVOICE", bold: true },
+            { text: "Invoice No: INV-FX-2026-01" },
+            { text: "Date: 14/09/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Total amount USD 2,500.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 2. GV6-columnar-pass-02: columnar bank statement header -> pass
+    addCase({
+      caseJson: {
+        id: "GV6-columnar-pass-02",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV6-02",
+          ref: "PBC-GV6-02",
+          area: "Cash",
+          kind: "document",
+          title: "Columnar statement header clean",
+          sampleLines: [],
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "8812",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["stmt-columnar-clean.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "stmt-columnar-clean.pdf",
+          data: await makeLinesPdf([
+            { text: "Eastern Commercial Bank", bold: true },
+            { text: "Bank Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Branch | Account | Currency | From | To", bold: true },
+            { text: "Dhanmondi  CD-8812  BDT  01/12/2026  31/12/2026" },
+            { text: "Opening Balance: 150,000.00" },
+            { text: "Closing Balance: 185,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 3. GV6-columnar-short-03: columnar header with short From/To -> PERIOD_SHORT
+    addCase({
+      caseJson: {
+        id: "GV6-columnar-short-03",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV6-03",
+          ref: "PBC-GV6-03",
+          area: "Cash",
+          kind: "document",
+          title: "Columnar statement header short period",
+          sampleLines: [],
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "8812",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["stmt-columnar-short.pdf"],
+        expected: { overall: "fail", codes: ["PERIOD_SHORT"] },
+        defect: "complete",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "stmt-columnar-short.pdf",
+          data: await makeLinesPdf([
+            { text: "Eastern Commercial Bank", bold: true },
+            { text: "Bank Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Branch | Account | Currency | From | To", bold: true },
+            { text: "Dhanmondi  CD-8812  BDT  01/12/2026  20/12/2026" },
+            { text: "Opening Balance: 150,000.00" },
+            { text: "Closing Balance: 162,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 4. GV6-columnar-wrong-acct-04: columnar header with wrong account CD-8128 vs 8812 -> WRONG_ACCOUNT
+    addCase({
+      caseJson: {
+        id: "GV6-columnar-wrong-acct-04",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV6-04",
+          ref: "PBC-GV6-04",
+          area: "Cash",
+          kind: "document",
+          title: "Columnar statement header wrong account",
+          sampleLines: [],
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "8812",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["stmt-columnar-wrong-acct.pdf"],
+        expected: { overall: "fail", codes: ["WRONG_ACCOUNT"] },
+        defect: "linked",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "stmt-columnar-wrong-acct.pdf",
+          data: await makeLinesPdf([
+            { text: "Eastern Commercial Bank", bold: true },
+            { text: "Bank Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Branch | Account | Currency | From | To", bold: true },
+            { text: "Dhanmondi  CD-8128  BDT  01/12/2026  31/12/2026" },
+            { text: "Opening Balance: 150,000.00" },
+            { text: "Closing Balance: 185,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 5. GV6-apostrophe-date-05: invoice dated "5th Jan '26" vs ledger 2026-01-05 -> pass
+    addCase({
+      caseJson: {
+        id: "GV6-apostrophe-date-05",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-05",
+          ref: "PBC-GV6-05",
+          area: "Purchases",
+          kind: "sample",
+          title: "Invoice with apostrophe 2-digit year",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0105", date: "2026-01-05", amountMinor: 4200000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["inv-apostrophe-date.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "inv-apostrophe-date.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV-2026-0105" },
+            { text: "Date: 5th Jan '26" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Grand Total: BDT 42,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 6. GV6-total-nextline-06: "TOTAL BDT" with amount on next line differing from ledger -> AMOUNT_MISMATCH
+    addCase({
+      caseJson: {
+        id: "GV6-total-nextline-06",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-06",
+          ref: "PBC-GV6-06",
+          area: "Purchases",
+          kind: "sample",
+          title: "Next-line TOTAL BDT mismatch",
+          sampleLines: [
+            { id: "L-1", docNumber: "INV-2026-0606", date: "2026-06-18", amountMinor: 3250000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["inv-total-nextline.pdf"],
+        expected: { overall: "fail", codes: ["AMOUNT_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "inv-total-nextline.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV-2026-0606" },
+            { text: "Date: 18/06/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "TOTAL BDT", bold: true },
+            { text: "23,500.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 7. GV6-single-currency-pass-07: unlabelled single currency-marked "Tk 2,35,000" matching ledger -> pass
+    addCase({
+      caseJson: {
+        id: "GV6-single-currency-pass-07",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-07",
+          ref: "PBC-GV6-07",
+          area: "Purchases",
+          kind: "sample",
+          title: "Unlabelled single currency-marked amount match",
+          sampleLines: [
+            { id: "L-1", docNumber: "CM-2026-0707", date: "2026-07-10", amountMinor: 23500000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["memo-single-curr-pass.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "memo-single-curr-pass.pdf",
+          data: await makeLinesPdf([
+            { text: "CASH MEMO", bold: true },
+            { text: "Memo No: CM-2026-0707" },
+            { text: "Date: 10/07/2026" },
+            { text: "Office renovation works" },
+            { text: "Tk 2,35,000", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 8. GV6-single-currency-fail-08: unlabelled single currency-marked "Tk 23,500" vs ledger 32,500 -> AMOUNT_MISMATCH
+    addCase({
+      caseJson: {
+        id: "GV6-single-currency-fail-08",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-08",
+          ref: "PBC-GV6-08",
+          area: "Purchases",
+          kind: "sample",
+          title: "Unlabelled single currency-marked amount mismatch",
+          sampleLines: [
+            { id: "L-1", docNumber: "CM-2026-0808", date: "2026-08-12", amountMinor: 3250000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["memo-single-curr-fail.pdf"],
+        expected: { overall: "fail", codes: ["AMOUNT_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "memo-single-curr-fail.pdf",
+          data: await makeLinesPdf([
+            { text: "CASH MEMO", bold: true },
+            { text: "Memo No: CM-2026-0808" },
+            { text: "Date: 12/08/2026" },
+            { text: "Courier and dispatch services" },
+            { text: "Tk 23,500", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 9. GV6-grouped-blank-09: grouped schedule with continuation row (empty customer cell, order ref, blank amount) -> BLANK_AMOUNTS
+    addCase({
+      caseJson: {
+        id: "GV6-grouped-blank-09",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV6-09",
+          ref: "PBC-GV6-09",
+          area: "Receivables",
+          kind: "schedule",
+          title: "Grouped AR schedule with blank continuation row",
+          sampleLines: [],
+          schedule: {
+            asAt: "2026-12-31",
+            tbAmountMinor: 10000000,
+          },
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["grouped-ar-schedule.xlsx", "ar-system-report.pdf"],
+        expected: { overall: "fail", codes: ["BLANK_AMOUNTS"] },
+        defect: "complete",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "grouped-ar-schedule.xlsx",
+          data: makeAoaXlsx([
+            ["Acme Trading Ltd — Trade Receivables Schedule"],
+            ["As at", "31 Dec 2026"],
+            [],
+            ["Customer", "Order Ref", "Amount"],
+            ["Alpha Corp", "ORD-101", 60000],
+            ["", "ORD-102", ""],
+            ["Beta Ltd", "ORD-103", 40000],
+            ["Grand Total", "", 100000],
+          ]),
+        },
+        {
+          name: "ar-system-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Report: Accounts Receivable Summary Report", bold: true },
+            { text: "Entity: Acme Trading Ltd" },
+            { text: "As at: 31 Dec 2026" },
+            { text: "Run date: 05 Jan 2027" },
+            { text: "Alpha Corp (ORD-101)    60,000.00" },
+            { text: "Alpha Corp (ORD-102)         0.00" },
+            { text: "Beta Ltd (ORD-103)      40,000.00" },
+            { text: "Grand Total: 100,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 10. GV6-diff-docnum-missing-10: missing ZS-0612 & ZS-0712 with uploaded ZS-0812 having same fixed fee -> MISSING_LINES (not POSSIBLE_MATCH)
+    addCase({
+      caseJson: {
+        id: "GV6-diff-docnum-missing-10",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV6-10",
+          ref: "PBC-GV6-10",
+          area: "Operating Expenses",
+          kind: "sample",
+          title: "Wrong month invoice with same fixed fee stays MISSING_LINES",
+          sampleLines: [
+            { id: "L-1", docNumber: "ZS-0612", date: "2026-06-12", amountMinor: 4500000 },
+            { id: "L-2", docNumber: "ZS-0712", date: "2026-07-12", amountMinor: 4500000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["zs-0812.pdf"],
+        expected: { overall: "fail", codes: ["MISSING_LINES"] },
+        defect: "complete",
+        tags: ["gap-v6"],
+      },
+      blobs: [
+        {
+          name: "zs-0812.pdf",
+          data: await makeLinesPdf([
+            { text: "MONTHLY RETAINER INVOICE", bold: true },
+            { text: "Invoice No: ZS-0812" },
+            { text: "Date: 12/08/2026" },
+            { text: "Bill To: Acme Trading Ltd" },
+            { text: "Grand Total: BDT 45,000.00", bold: true },
           ]),
         },
       ],

@@ -617,7 +617,20 @@ function resolveScheduleAndReport(
   // Proof rule: if we have a report and no classified schedule, check if another readable active file exists.
   if (!primarySchedule && primaryReport) {
     const candidates = [...reports.slice(1), ...otherReadable];
-    if (candidates.length > 0) {
+    const blankScheduleCand = candidates.find(
+      (cand) => cand.sheet !== null && cand.sheet.blankAmountRows.length > 0
+    );
+    if (blankScheduleCand) {
+      primarySchedule = blankScheduleCand;
+    } else if (
+      reports.length > 1 &&
+      primaryReport.sheet !== null &&
+      primaryReport.sheet.blankAmountRows.length > 0 &&
+      isXlsxFile(primaryReport.file)
+    ) {
+      primarySchedule = primaryReport;
+      primaryReport = reports[1];
+    } else if (candidates.length > 0) {
       unconfirmedScheduleCandidate = candidates[0];
     }
   }

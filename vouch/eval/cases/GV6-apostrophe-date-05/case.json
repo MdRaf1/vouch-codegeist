@@ -1,0 +1,39 @@
+{
+  "id": "GV6-apostrophe-date-05",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV6-05",
+    "ref": "PBC-GV6-05",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Invoice with apostrophe 2-digit year",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "INV-2026-0105",
+        "date": "2026-01-05",
+        "amountMinor": 4200000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inv-apostrophe-date.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v6"
+  ]
+}

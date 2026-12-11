@@ -5,6 +5,7 @@ import {
   dateUncertainMessage,
   dateUnreadMessage,
   duplicateFileMessage,
+  foreignCurrencyMessage,
   missingLinesMessage,
   notFoundYetMessage,
   possibleMatchMessage,
@@ -196,7 +197,7 @@ function runSampleChecksWithEvidence(
       if (!filePages || filePages.length === 0) continue;
       const docs = evidenceByFile[file.attachmentId] ?? [];
       for (const doc of docs) {
-        if (doc.lineId === null && doc.readable) {
+        if (doc.lineId === null && doc.readable && doc.otherDocNumbers.length === 0) {
           const text = doc.pages.map((p) => filePages[p - 1] ?? '').join('\n');
           unmatchedReadableDocs.push({ file, doc, text });
         }
@@ -269,7 +270,18 @@ function runSampleChecksWithEvidence(
     let hasMismatch = false;
     let hasUnreadField = false;
 
-    if (doc.amount.status === 'mismatch' && doc.amount.foundMinor !== null) {
+    if (doc.amount.status === 'foreign_currency') {
+      hasUnreadField = true;
+      if (linkedVerdict === 'pass') linkedVerdict = 'review';
+      const engCurr = (settings.currency || 'USD').trim().toUpperCase();
+      linkedReasons.push({
+        code: 'FOREIGN_CURRENCY',
+        message: foreignCurrencyMessage(line.docNumber, doc.amount.currency, engCurr),
+        lineId: line.id,
+        evidence: [ev],
+        audience: 'auditor',
+      });
+    } else if (doc.amount.status === 'mismatch' && doc.amount.foundMinor !== null) {
       hasMismatch = true;
       linkedVerdict = 'fail';
       linkedReasons.push({

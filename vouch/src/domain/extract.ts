@@ -13,7 +13,7 @@ const DOCUMENT_HEADER_RE =
   /\b(?:tax\s+invoice|commercial\s+invoice|invoice|credit\s+note|debit\s+note|delivery\s+note|packing\s+slip|purchase\s+order|billing\s+statement|statement|receipt)\b/i;
 
 const DATE_TOKEN_RE =
-  /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})\b/gi;
+  /(?<![A-Za-z0-9-])(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.](?:\d{4}|\d{2})|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?,?[\s-]+(?:\d{4}|['’]?\d{2})|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[\s-]+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:\d{4}|['’]?\d{2}))(?![A-Za-z0-9-])/gi;
 
 const PRIMARY_LABELED_DATE_RE =
   /\b(?:(?:invoice|bill|credit\s+note|document|issue|tax\s+point)\s+date|date\s+of\s+issue|dated|departure|arrival|check[\s-]?out)\s*[:|]?\s*([^\n|]+)/gi;
@@ -142,34 +142,51 @@ function extractAmountFromTail(tail: string): number | null {
 const PROSE_AMOUNT_RE =
   /\b(?:the\s+sum\s+of|received\b[^\n]{0,120}?)\s+(?:taka|tk\.?|bdt)\s*[:\-]?\s*((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?)/i;
 
+const TRAILING_LABEL_ONLY_RE =
+  /^[\s:\-|]*(?:\(?\s*(?:[A-Z]{1,3}\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\.?|[Rr][Ss]\.?|[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb]|[$€£¥₹৳]|[A-Z]{3})\s*\)?[\s:\-|]*)?$/;
+
+const CURRENCY_MARKED_AMOUNT_RE =
+  /(?:(?:US\$|S\$|(?:^|[^A-Za-z])(?:USD|EUR|GBP|SGD|INR|CNY|RMB|BDT|Taka)(?=\s|\d|\()|(?:^|[^A-Za-z])(?:Tk|Rs)\.?(?=\s|\d|\()|[$€£¥₹৳])\s*(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?|(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?\s*(?:USD|EUR|GBP|SGD|INR|CNY|RMB|BDT|Taka|Tk\.?|Rs\.?|[$€£¥₹৳])(?![A-Za-z]))/gi;
+
 function extractTotalAmount(text: string): number | null {
+  const nonEmptyLines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
   let strongAmount: number | null = null;
   let plainAmount: number | null = null;
   let proseAmount: number | null = null;
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
+  for (let i = 0; i < nonEmptyLines.length; i += 1) {
+    const line = nonEmptyLines[i];
     if (SUBTOTAL_LINE_RE.test(line) || TAX_ONLY_LINE_RE.test(line)) continue;
 
-    const strongMatch = STRONG_TOTAL_RE.exec(line);
-    if (strongMatch) {
-      const tail = line.slice(strongMatch.index + strongMatch[0].length);
-      const amount = extractAmountFromTail(tail);
-      if (amount !== null) {
-        strongAmount = amount;
-        continue;
+    const tryMatch = (re: RegExp): number | null => {
+      const m = re.exec(line);
+      if (!m) return null;
+      const tail = line.slice(m.index + m[0].length);
+      const sameLine = extractAmountFromTail(tail);
+      if (sameLine !== null) return sameLine;
+      if (line.slice(0, m.index).trim() === '' && TRAILING_LABEL_ONLY_RE.test(tail)) {
+        for (let offset = 1; offset <= 2 && i + offset < nonEmptyLines.length; offset += 1) {
+          const nextAmt = extractAmountFromTail(nonEmptyLines[i + offset]);
+          if (nextAmt !== null) return nextAmt;
+        }
       }
+      return null;
+    };
+
+    const strong = tryMatch(STRONG_TOTAL_RE);
+    if (strong !== null) {
+      strongAmount = strong;
+      continue;
     }
 
-    const plainMatch = PLAIN_TOTAL_RE.exec(line);
-    if (plainMatch) {
-      const tail = line.slice(plainMatch.index + plainMatch[0].length);
-      const amount = extractAmountFromTail(tail);
-      if (amount !== null) {
-        plainAmount = amount;
-        continue;
-      }
+    const plain = tryMatch(PLAIN_TOTAL_RE);
+    if (plain !== null) {
+      plainAmount = plain;
+      continue;
     }
 
     const proseMatch = PROSE_AMOUNT_RE.exec(line);
@@ -192,7 +209,25 @@ function extractTotalAmount(text: string): number | null {
     }
   }
 
-  return strongAmount ?? plainAmount ?? proseAmount;
+  const labeled = strongAmount ?? plainAmount ?? proseAmount;
+  if (labeled !== null) return labeled;
+
+  // Fallback: single currency-marked amount in the document
+  CURRENCY_MARKED_AMOUNT_RE.lastIndex = 0;
+  const currencyAmounts: number[] = [];
+  let cm: RegExpExecArray | null;
+  while ((cm = CURRENCY_MARKED_AMOUNT_RE.exec(text)) !== null) {
+    const cleaned = cm[0].replace(/^[^A-Za-z0-9$€£¥₹৳]+/, '').trim();
+    const parsed = parseAmount(cleaned);
+    if (parsed !== null) {
+      currencyAmounts.push(parsed);
+    }
+  }
+  if (currencyAmounts.length === 1) {
+    return currencyAmounts[0];
+  }
+
+  return null;
 }
 
 function extractCounterparty(text: string): string | null {

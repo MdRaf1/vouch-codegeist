@@ -1,0 +1,41 @@
+{
+  "id": "GV6-columnar-wrong-acct-04",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV6-04",
+    "ref": "PBC-GV6-04",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Columnar statement header wrong account",
+    "sampleLines": [],
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    },
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt-columnar-wrong-acct.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ACCOUNT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v6"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "GV6-grouped-blank-09",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV6-09",
+    "ref": "PBC-GV6-09",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Grouped AR schedule with blank continuation row",
+    "sampleLines": [],
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 10000000
+    },
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "grouped-ar-schedule.xlsx",
+    "ar-system-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "gap-v6"
+  ]
+}

@@ -515,7 +515,7 @@ function findFallbackHeader(
       }
     }
 
-    if (belowNumeric > 0 && belowNumeric > belowNonEmpty / 2) {
+    if (belowNumeric > 0 && belowNumeric >= belowNonEmpty / 2) {
       return { headerRowIndex: r, amountColIdx: rightCol };
     }
   }

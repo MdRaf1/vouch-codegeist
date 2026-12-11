@@ -1,7 +1,7 @@
 import type { DateOrder } from './types';
 
 const CURRENCY_TOKEN =
-  '(?:[A-Z]{2,3}\\$|[Tt][Kk]\\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr])|[A-Z]{3}(?=\\s|$|\\()|[$€£¥₹৳])';
+  '(?:[A-Z]{1,3}\\$|[Tt][Aa][Kk][Aa]|[Tt][Kk]\\.?|[Rr][Ss]\\.?|(?:[Bb][Dd][Tt]|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ss][Gg][Dd]|[Ii][Nn][Rr]|[Cc][Nn][Yy]|[Rr][Mm][Bb])|[A-Z]{3}(?=\\s|$|\\()|[$€£¥₹৳])';
 const LEADING_CURRENCY_RE = new RegExp(
   `^(?:\\(\\s*${CURRENCY_TOKEN}\\s*\\)|${CURRENCY_TOKEN})\\s*`
 );
@@ -13,8 +13,8 @@ const NUMERIC_AMOUNT_RE = /^(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?$/;
 
 const ISO_DATE_RE = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/;
 const NUMERIC_DATE_RE = /^(\d{1,2})([/\-.])(\d{1,2})\2(\d{2}|\d{4})$/;
-const DMY_NAMED_RE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{2}|\d{4})$/;
-const MDY_NAMED_RE = /^([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2}|\d{4})$/;
+const DMY_NAMED_RE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+['’]?(\d{2}|\d{4})$/;
+const MDY_NAMED_RE = /^([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?\s+['’]?(\d{2}|\d{4})$/;
 
 const MONTHS: Record<string, number> = {
   jan: 1,

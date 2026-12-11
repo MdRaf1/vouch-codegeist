@@ -1,0 +1,47 @@
+{
+  "id": "GV6-diff-docnum-missing-10",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV6-10",
+    "ref": "PBC-GV6-10",
+    "area": "Operating Expenses",
+    "kind": "sample",
+    "title": "Wrong month invoice with same fixed fee stays MISSING_LINES",
+    "sampleLines": [
+      {
+        "id": "L-1",
+        "docNumber": "ZS-0612",
+        "date": "2026-06-12",
+        "amountMinor": 4500000
+      },
+      {
+        "id": "L-2",
+        "docNumber": "ZS-0712",
+        "date": "2026-07-12",
+        "amountMinor": 4500000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "zs-0812.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "gap-v6"
+  ]
+}

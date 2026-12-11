@@ -127,6 +127,12 @@ describe('parseDate', () => {
     expect(parseDate('2026-02-30', 'DMY')).toBeNull();
     expect(parseDate('not a date', 'DMY')).toBeNull();
   });
+  test("parses dates with apostrophe 2-digit years (5th Jan '26, 2nd Mar '26)", () => {
+    expect(parseDate("5th Jan '26", "DMY", 2026)).toEqual({ iso: "2026-01-05", ambiguous: false });
+    expect(parseDate("2nd Mar '26", "DMY", 2026)).toEqual({ iso: "2026-03-02", ambiguous: false });
+    expect(parseDate("5th Jan ’26", "DMY", 2026)).toEqual({ iso: "2026-01-05", ambiguous: false });
+    expect(parseDate("Jan 5th, '26", "MDY", 2026)).toEqual({ iso: "2026-01-05", ambiguous: false });
+  });
 });
 
 describe('normalizeDocNumber', () => {
