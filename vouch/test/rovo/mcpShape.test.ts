@@ -93,7 +93,10 @@ const ENGAGEMENT_STATUS_SCHEMA: KeySchema = {
     byOwner: {
       allowed: new Set(),
       items: {
-        allowed: new Set(['owner', 'open', 'overdue']),
+        allowed: new Set(['owner', 'open', 'overdue', 'refs']),
+        children: {
+          refs: { allowed: new Set(), items: { allowed: new Set() } },
+        },
       },
     },
     firstTimeRight: {
@@ -118,7 +121,9 @@ const BLOCKER_ITEM_SCHEMA: KeySchema = {
     'title',
     'owner',
     'dueDate',
+    'dueDisplay',
     'status',
+    'statusLabel',
     'daysOverdue',
     'bounces',
     'daysOpen',
@@ -644,6 +649,10 @@ describe('manifest.yml rovo:agent, rovo:mcp, and action contracts', () => {
     'Follow-up messages are drafts. Never say a message was sent.',
     "When a file couldn't be read: call read-file-text, find the fields, call propose-fields, then tell the auditor to confirm them in the Vouch evidence panel. Proposed fields don't count until an auditor confirms them.",
     'Name requests by ref and title, for example "PBC-010 Trade receivables ageing". Keep answers short.',
+    'Show statuses with statusLabel and dates with the display fields. Never show raw status codes or ISO dates.',
+    'Only connect an owner to a request when an action result lists that request under that owner. If a request has no owner, say "no owner set".',
+    "Vouch can't send messages. After a draft, tell the user to copy it into an email or a portal reply.",
+    'Write owner names as plain text, not links.',
   ];
 
   const manifestPath = resolve(__dirname, '../../manifest.yml');

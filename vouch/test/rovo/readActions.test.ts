@@ -351,7 +351,11 @@ describe('explain-request', () => {
       issueKey: 'VCH-10',
       title: 'Bank statement',
       status: 'needs_changes',
+      statusLabel: 'Needs changes',
+      dueDate: '2026-12-15',
+      dueDisplay: '15 Dec 2026',
       lastCheckedAt: '2026-12-10T11:00:00.000Z',
+      lastCheckedDisplay: expect.any(String),
       overall: 'fail',
       checks: [
         {
@@ -514,6 +518,7 @@ describe('draft-follow-up', () => {
       ].join('\n')
     );
     expect(out.text).not.toMatch(ISO_DATE_RE);
+    expect(out.next).toBe("Copy this into an email or a portal reply. Vouch doesn't send messages.");
   });
 
   test('returns error listing both owners when owner query is ambiguous', async () => {
@@ -556,7 +561,7 @@ describe('draft-follow-up', () => {
     }
 
     expect(out.owners).toHaveLength(10);
-    expect(out.owners[0]).toEqual({ owner: 'Owner 01', open: 1, overdue: 1 });
+    expect(out.owners[0]).toEqual({ owner: 'Owner 01', open: 1, overdue: 1, refs: ['PBC-001'] });
     expect(out.more).toBe(1);
   });
 
@@ -866,5 +871,50 @@ describe('review round 1 fixes', () => {
       { name: 'dec-bank.pdf', state: 'active', kind: 'statement' },
       { name: 'ar-ageing.pdf', state: 'active', kind: 'report' },
     ]);
+  });
+});
+
+describe('site-check fixes: statusLabel, display dates, and follow-up next', () => {
+  test('explain-request returns statusLabel and lastCheckedDisplay alongside raw fields', async () => {
+    const meta: RequestMeta = {
+      issueKey: 'VCH-12',
+      ref: 'PBC-012',
+      area: 'Cash',
+      kind: 'document',
+      title: 'Bank statement',
+      sampleLines: [],
+      status: 'ready_manual',
+      dueDate: '2026-12-20',
+    };
+    const run: CheckRun = {
+      id: 'run-1',
+      issueKey: 'VCH-12',
+      seq: 1,
+      trigger: 'submit',
+      at: '2026-12-11T10:30:00.000Z',
+      ruleVersion: 'v2',
+      files: [],
+      lines: [],
+      results: [],
+      warnings: [],
+      overall: 'review',
+    };
+    const out = await handleExplainRequest(
+      { request: 'PBC-012' },
+      undefined,
+      makeDeps({
+        listRequests: async () => [meta],
+        getRequest: async () => meta,
+        getLatestRun: async () => run,
+      })
+    );
+    if ('error' in out) throw new Error(out.error);
+    expect(out.status).toBe('ready_manual');
+    expect(out.statusLabel).toBe('Manual check needed');
+    expect(out.dueDate).toBe('2026-12-20');
+    expect(out.dueDisplay).toBe('20 Dec 2026');
+    expect(out.lastCheckedAt).toBe('2026-12-11T10:30:00.000Z');
+    expect(out.lastCheckedDisplay).toBeTruthy();
+    expect(out.lastCheckedDisplay).not.toMatch(/^\d{4}-\d{2}-\d{2}/);
   });
 });

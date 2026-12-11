@@ -1,7 +1,16 @@
-import { REASON_LABELS } from './messages';
+import { REASON_LABELS, formatDisplayDate } from './messages';
 import type { CheckRun, RequestMeta, VouchStatus } from './types';
 
 export type { VouchStatus } from './types';
+
+export const STATUS_LABELS: Record<VouchStatus, string> = {
+  requested: 'Requested',
+  submitted: 'Submitted',
+  needs_changes: 'Needs changes',
+  ready_review: 'Ready for review',
+  ready_manual: 'Manual check needed',
+  accepted: 'Accepted',
+};
 
 export interface RequestSummary {
   issueKey: string;
@@ -28,7 +37,9 @@ export interface BlockerItem {
   title: string;
   owner: string | null;
   dueDate: string | null;
+  dueDisplay: string | null;
   status: VouchStatus;
+  statusLabel: string;
   daysOverdue?: number;
   bounces?: number;
   daysOpen?: number;
@@ -40,7 +51,7 @@ export interface EngagementStatus {
   byStatus: Record<VouchStatus, number>;
   overdue: number;
   byArea: { area: string; total: number; accepted: number; open: number }[];
-  byOwner: { owner: string; open: number; overdue: number }[];
+  byOwner: { owner: string; open: number; overdue: number; refs: string[] }[];
   firstTimeRight: { passedFirstTime: number; submitted: number; percent: number | null };
   topReasons: { code: string; label: string; count: number }[];
 }
@@ -167,7 +178,7 @@ export function engagementStatus(
 
   let overdue = 0;
   const areaMap = new Map<string, { area: string; total: number; accepted: number; open: number }>();
-  const ownerMap = new Map<string, { owner: string; open: number; overdue: number }>();
+  const ownerMap = new Map<string, { owner: string; open: number; overdue: number; refs: string[] }>();
   let submitted = 0;
   let passedFirstTime = 0;
   const reasonCounts = new Map<string, number>();
@@ -189,8 +200,11 @@ export function engagementStatus(
 
     if (s.owner !== null && s.owner.trim() !== '') {
       const ownerKey = s.owner.trim();
-      const ownerEntry = ownerMap.get(ownerKey) ?? { owner: ownerKey, open: 0, overdue: 0 };
-      if (open) ownerEntry.open += 1;
+      const ownerEntry = ownerMap.get(ownerKey) ?? { owner: ownerKey, open: 0, overdue: 0, refs: [] };
+      if (open) {
+        ownerEntry.open += 1;
+        ownerEntry.refs.push(s.ref);
+      }
       if (isOverdue) ownerEntry.overdue += 1;
       ownerMap.set(ownerKey, ownerEntry);
     }
@@ -208,7 +222,12 @@ export function engagementStatus(
   }
 
   const byArea = Array.from(areaMap.values()).sort((a, b) => a.area.localeCompare(b.area));
-  const byOwner = Array.from(ownerMap.values()).sort((a, b) => a.owner.localeCompare(b.owner));
+  const byOwner = Array.from(ownerMap.values())
+    .map((entry) => ({
+      ...entry,
+      refs: [...entry.refs].sort((a, b) => a.localeCompare(b)),
+    }))
+    .sort((a, b) => a.owner.localeCompare(b.owner));
 
   const percent = submitted === 0 ? null : Math.round((passedFirstTime / submitted) * 100);
 
@@ -240,7 +259,9 @@ function toBaseBlocker(s: RequestSummary): BlockerItem {
     title: s.title,
     owner: s.owner,
     dueDate: s.dueDate,
+    dueDisplay: s.dueDate ? formatDisplayDate(s.dueDate) : null,
     status: s.status,
+    statusLabel: STATUS_LABELS[s.status],
   };
 }
 

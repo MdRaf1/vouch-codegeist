@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { classifyFile, type FileKind } from '../domain/classify';
 import {
+  STATUS_LABELS,
   blockers,
   engagementStatus,
   projectFromIssueKey,
@@ -8,7 +9,7 @@ import {
   type EngagementStatus,
   type RequestSummary,
 } from '../domain/engagement';
-import { formatDisplayDate } from '../domain/messages';
+import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
 import { validateProposal, type Proposal, type ProposedFields } from '../domain/proposals';
 import type {
   CheckResult,
@@ -74,7 +75,11 @@ export type ExplainRequestActionResult =
       issueKey: string;
       title: string;
       status: VouchStatus;
+      statusLabel: string;
+      dueDate: string | null;
+      dueDisplay: string | null;
       lastCheckedAt: string | null;
+      lastCheckedDisplay: string | null;
       overall: Verdict | null;
       checks: ExplainRequestCheck[];
       files: ExplainRequestFile[];
@@ -84,8 +89,8 @@ export type ExplainRequestActionResult =
   | ActionError;
 
 export type DraftFollowUpActionResult =
-  | { owner: string; items: number; text: string }
-  | { owners: { owner: string; open: number; overdue: number }[]; more?: number }
+  | { owner: string; items: number; text: string; next?: string }
+  | { owners: { owner: string; open: number; overdue: number; refs: string[] }[]; more?: number }
   | ActionError;
 
 export type ReadFileTextActionResult =
@@ -403,7 +408,11 @@ export async function handleExplainRequest(
     issueKey: meta.issueKey,
     title: meta.title,
     status: meta.status,
+    statusLabel: STATUS_LABELS[meta.status],
+    dueDate: meta.dueDate ?? null,
+    dueDisplay: meta.dueDate ? formatDisplayDate(meta.dueDate) : null,
     lastCheckedAt: latestRun?.at ?? null,
+    lastCheckedDisplay: latestRun?.at ? formatDisplayDateTime(latestRun.at) : null,
     overall: latestRun?.overall ?? null,
     checks,
     files,
@@ -548,6 +557,7 @@ export async function handleDraftFollowUp(
     owner: matchedOwner,
     items: ordered.length,
     text,
+    next: "Copy this into an email or a portal reply. Vouch doesn't send messages.",
   };
 }
 

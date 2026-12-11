@@ -131,8 +131,8 @@ describe('engagementStatus', () => {
     ]);
 
     expect(status.byOwner).toEqual([
-      { owner: 'Alice', open: 1, overdue: 1 },
-      { owner: 'Bob', open: 2, overdue: 1 },
+      { owner: 'Alice', open: 1, overdue: 1, refs: ['PBC-001'] },
+      { owner: 'Bob', open: 2, overdue: 1, refs: ['PBC-003', 'PBC-006'] },
     ]);
 
     // 2 of 3 submitted requests passed first time (VCH-2 pass, VCH-4 review; VCH-3 fail) -> 67%
@@ -311,5 +311,82 @@ describe('REASON_LABELS', () => {
       expect(typeof REASON_LABELS[code]).toBe('string');
       expect(REASON_LABELS[code].trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('site-check fixes: byOwner refs, null owners, statusLabel & dueDisplay', () => {
+  test('owner with 1 open item lists that ref; request with no owner appears in no byOwner entry and keeps owner: null in blockers', () => {
+    const summaries: RequestSummary[] = [
+      makeSummary({
+        issueKey: 'VCH-1',
+        ref: 'PBC-001',
+        owner: null,
+        dueDate: '2026-12-05',
+        status: 'requested',
+      }),
+      makeSummary({
+        issueKey: 'VCH-34',
+        ref: 'PBC-034',
+        owner: 'Tanvir',
+        dueDate: '2026-12-20',
+        status: 'needs_changes',
+      }),
+      makeSummary({
+        issueKey: 'VCH-35',
+        ref: 'PBC-035',
+        owner: 'Tanvir',
+        dueDate: '2026-12-01',
+        status: 'accepted',
+      }),
+    ];
+
+    const st = engagementStatus(summaries, '2026-12-11');
+    expect(st.byOwner).toEqual([
+      { owner: 'Tanvir', open: 1, overdue: 0, refs: ['PBC-034'] },
+    ]);
+    for (const entry of st.byOwner) {
+      expect(entry.refs).not.toContain('PBC-001');
+    }
+
+    const blk = blockers(summaries, '2026-12-11');
+    const pbc1 = blk.overdue.find((b) => b.ref === 'PBC-001');
+    expect(pbc1).toBeDefined();
+    expect(pbc1?.owner).toBeNull();
+  });
+
+  test('blocker items include statusLabel and dueDisplay while keeping status and ISO dueDate', () => {
+    const summaries: RequestSummary[] = [
+      makeSummary({
+        issueKey: 'VCH-10',
+        ref: 'PBC-010',
+        status: 'needs_changes',
+        dueDate: '2026-12-05',
+        failedSubmitRuns: 2,
+      }),
+      makeSummary({
+        issueKey: 'VCH-11',
+        ref: 'PBC-011',
+        status: 'ready_manual',
+        dueDate: null,
+        failedSubmitRuns: 2,
+      }),
+    ];
+
+    const blk = blockers(summaries, '2026-12-11');
+    expect(blk.overdue[0]).toMatchObject({
+      ref: 'PBC-010',
+      status: 'needs_changes',
+      statusLabel: 'Needs changes',
+      dueDate: '2026-12-05',
+      dueDisplay: '5 Dec 2026',
+    });
+    const manualItem = blk.bouncedTwice.find((b) => b.ref === 'PBC-011');
+    expect(manualItem).toMatchObject({
+      ref: 'PBC-011',
+      status: 'ready_manual',
+      statusLabel: 'Manual check needed',
+      dueDate: null,
+      dueDisplay: null,
+    });
   });
 });
