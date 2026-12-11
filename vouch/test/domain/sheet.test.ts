@@ -197,4 +197,118 @@ describe('spreadsheet summary and parsing', () => {
     expect(summary.labelledTotalMinor).toBeNull();
     expect(summary.blankAmountRows).toEqual([]);
   });
+
+  test.each([
+    "Total Outstanding",
+    "NBV",
+    "Net Book Value",
+    "Value",
+    "Accrued amount",
+    "Closing balance BDT",
+    "Closing balance (Tk.)",
+    "Amount ($)",
+    "Value (৳)",
+  ])("detects flexible amount header %s", (header) => {
+    const rows: string[][] = [
+      ["Account", header],
+      ["Line 1", "10,000.00"],
+      ["Line 2", "5,000.00"],
+      ["Total", "15,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.headerRow).toBe(1);
+    expect(summary.amountColumn).toBe(header);
+    expect(summary.dataRows).toBe(2);
+    expect(summary.sumMinor).toBe(1500000);
+    expect(summary.labelledTotalMinor).toBe(1500000);
+  });
+
+  test("AP ageing with Vendor | Current | 1-30 | 31-60 | 60+ | Total Outstanding picks Total Outstanding", () => {
+    const rows: string[][] = [
+      ["Accounts Payable Ageing as at 31/12/2026"],
+      ["Vendor", "Current", "1-30", "31-60", "60+", "Total Outstanding"],
+      ["Alpha Supply", "1000", "200", "0", "0", "1200"],
+      ["Beta Trade", "500", "300", "100", "50", "950"],
+      ["Grand Total", "1500", "500", "100", "50", "2150"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.headerRow).toBe(2);
+    expect(summary.amountColumn).toBe("Total Outstanding");
+    expect(summary.sumMinor).toBe(215000);
+    expect(summary.labelledTotalMinor).toBe(215000);
+  });
+
+  test("excludes Sales subtotal and Finance subtotal rows from the sum", () => {
+    const rows: string[][] = [
+      ["Department", "Employee", "Accrued amount"],
+      ["Sales", "Rafiq", "10,000.00"],
+      ["Sales", "Nadia", "15,000.00"],
+      ["Sales subtotal", "", "25,000.00"],
+      ["Finance", "Karim", "20,000.00"],
+      ["Finance subtotal", "", "20,000.00"],
+      ["Grand Total", "", "45,000.00"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.headerRow).toBe(1);
+    expect(summary.amountColumn).toBe("Accrued amount");
+    expect(summary.dataRows).toBe(3);
+    expect(summary.sumMinor).toBe(4500000);
+    expect(summary.labelledTotalMinor).toBe(4500000);
+  });
+
+  test("detects CSV header Item code, Description, Value", () => {
+    const csv = [
+      "Item code,Description,Value",
+      "FA-01,Forklift,250000.00",
+      "FA-02,Generator,150000.00",
+      "Total,,400000.00",
+    ].join("\n");
+    const { sheets } = parseSpreadsheetBuffer(
+      new TextEncoder().encode(csv),
+      "inventory.csv",
+      "DMY"
+    );
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].headerRow).toBe(1);
+    expect(sheets[0].amountColumn).toBe("Value");
+    expect(sheets[0].dataRows).toBe(2);
+    expect(sheets[0].sumMinor).toBe(40000000);
+    expect(sheets[0].labelledTotalMinor).toBe(40000000);
+  });
+
+  test("prefers preferred header keywords over generic ones and breaks ties rightmost", () => {
+    const rows: string[][] = [
+      ["Asset", "Cost", "Accum Depr", "NBV"],
+      ["Truck", "500000", "100000", "400000"],
+      ["Van", "300000", "50000", "250000"],
+      ["Total", "800000", "150000", "650000"],
+    ];
+    const summary = summarizeSheet(rows, "DMY");
+    expect(summary.amountColumn).toBe("NBV");
+    expect(summary.sumMinor).toBe(65000000);
+  });
+
+  test("fallback uses rightmost mostly-numeric column only when sum equals labelled total", () => {
+    const matchingRows: string[][] = [
+      ["Code", "Category", "FY2026"],
+      ["A1", "Widget", "100.00"],
+      ["A2", "Gadget", "250.00"],
+      ["Total", "", "350.00"],
+    ];
+    const matched = summarizeSheet(matchingRows, "DMY");
+    expect(matched.headerRow).toBe(1);
+    expect(matched.amountColumn).toBe("FY2026");
+    expect(matched.sumMinor).toBe(35000);
+    expect(matched.labelledTotalMinor).toBe(35000);
+
+    const mismatchedRows: string[][] = [
+      ["Code", "Category", "FY2026"],
+      ["A1", "Widget", "100.00"],
+      ["A2", "Gadget", "250.00"],
+      ["Total", "", "999.00"],
+    ];
+    const mismatched = summarizeSheet(mismatchedRows, "DMY");
+    expect(mismatched.headerRow).toBeNull();
+    expect(mismatched.sumMinor).toBeNull();
+  });
 });

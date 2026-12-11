@@ -1,7 +1,10 @@
 import { getDocument } from 'unpdf/pdfjs';
 
-const MIN_READABLE_TOKENS = 30;
+const MIN_READABLE_TOKENS = 3;
 const HAS_ALNUM = /[\p{L}\p{N}]/u;
+const SCANNER_WATERMARK_RE =
+  /\b(?:scanned\s+(?:by|with)|camscanner|adobe\s+scan)\b/gi;
+const PAGE_MARKER_RE = /\bpage\s+\d+\s+of\s+\d+\b/gi;
 
 export async function extractPdfPages(bytes: Uint8Array): Promise<string[]> {
   const copy = new Uint8Array(bytes.byteLength);
@@ -29,7 +32,14 @@ export async function extractPdfPages(bytes: Uint8Array): Promise<string[]> {
 }
 
 export function looksScanned(pageText: string): boolean {
-  const tokens = pageText.trim().split(/\s+/);
+  const cleaned = pageText
+    .replace(SCANNER_WATERMARK_RE, ' ')
+    .replace(PAGE_MARKER_RE, ' ')
+    .trim();
+  if (!cleaned) {
+    return true;
+  }
+  const tokens = cleaned.split(/\s+/);
   let meaningful = 0;
   for (const token of tokens) {
     if (token.length >= 2 && HAS_ALNUM.test(token)) {

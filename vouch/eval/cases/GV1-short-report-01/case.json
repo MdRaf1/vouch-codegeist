@@ -1,0 +1,37 @@
+{
+  "id": "GV1-short-report-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV1-01",
+    "ref": "PBC-GV1-01",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Short one-page ERP report PDF with Closing balance BDT schedule",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-closing.xlsx",
+    "erp-summary.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v1"
+  ]
+}

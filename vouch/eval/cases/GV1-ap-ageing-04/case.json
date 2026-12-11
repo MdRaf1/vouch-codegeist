@@ -1,0 +1,37 @@
+{
+  "id": "GV1-ap-ageing-04",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV1-04",
+    "ref": "PBC-GV1-04",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "AP ageing with Total Outstanding column and department subtotals",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 4500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-ageing.xlsx",
+    "erp-ap-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v1"
+  ]
+}

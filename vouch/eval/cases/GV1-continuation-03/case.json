@@ -1,0 +1,40 @@
+{
+  "id": "GV1-continuation-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV1-03",
+    "ref": "PBC-GV1-03",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Two-page invoice with short continuation total page",
+    "sampleLines": [
+      {
+        "id": "S-71",
+        "docNumber": "INV-2026-771",
+        "date": "2026-09-18",
+        "amountMinor": 12875050,
+        "counterparty": "Crescent Retail Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "INV-2026-771.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v1"
+  ]
+}
