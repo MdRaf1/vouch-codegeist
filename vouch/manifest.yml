@@ -36,28 +36,72 @@ modules:
       name: Vouch assistant
       description: Answers questions about Vouch audit requests and document checks
       prompt: >
-        You are Vouch assistant. Answer questions about Vouch requests using your actions.
-        Always call the get-request-summary action to look up a request by its issue key.
+        You are Vouch assistant. Answer questions about Vouch audit engagements and requests using your actions.
       actions:
-        - get-request-summary
+        - get-engagement-status
+        - list-blockers
+        - explain-request
+        - draft-follow-up
   rovo:mcp:
     - key: vouch-mcp
       name: Vouch MCP
       tools:
-        - get-request-summary
+        - get-engagement-status
+        - list-blockers
   action:
-    - key: get-request-summary
-      name: Get request summary
-      function: get-request-summary-fn
+    - key: get-engagement-status
+      name: Get engagement status
+      function: get-engagement-status-fn
       actionVerb: GET
       description: >
-        Return file and page counts for a Vouch audit request that the calling user can access.
+        Return engagement-wide request counts by status, area, and owner, overdue count, first-time-right rate, and top rejection reasons.
       inputs:
-        issueKey:
-          title: Issue key
+        project:
+          title: Project
           type: string
-          required: true
-          description: Jira issue key of the Vouch request (for example, VCH-2)
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: list-blockers
+      name: List blockers
+      function: list-blockers-fn
+      actionVerb: GET
+      description: >
+        List overdue requests, requests bounced twice or more, and the oldest open requests for an engagement.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+    - key: explain-request
+      name: Explain request
+      function: explain-request-fn
+      actionVerb: GET
+      description: >
+        Explain the latest check results, reasons, uploaded files, and pending proposals for a single Vouch request.
+      inputs:
+        request:
+          title: Request
+          type: string
+          required: false
+          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+    - key: draft-follow-up
+      name: Draft follow-up
+      function: draft-follow-up-fn
+      actionVerb: GET
+      description: >
+        Draft a plain-text follow-up note for an owner's open audit requests, or list owners with open items if no owner is given.
+      inputs:
+        owner:
+          title: Owner
+          type: string
+          required: false
+          description: Owner name (exact or partial match). Leave empty to list owners with open items.
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
   trigger:
     - key: vouch-upload-trigger
       function: on-upload
@@ -79,8 +123,14 @@ modules:
     - key: check-worker
       handler: worker/handler.handler
       timeoutSeconds: 900
-    - key: get-request-summary-fn
-      handler: rovo/actions.getRequestSummary
+    - key: get-engagement-status-fn
+      handler: rovo/actions.getEngagementStatus
+    - key: list-blockers-fn
+      handler: rovo/actions.listBlockers
+    - key: explain-request-fn
+      handler: rovo/actions.explainRequest
+    - key: draft-follow-up-fn
+      handler: rovo/actions.draftFollowUp
 resources:
   - key: main
     path: src/frontend/portalPanel.tsx
