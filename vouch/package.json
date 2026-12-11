@@ -7,7 +7,8 @@
   "scripts": {
     "lint": "eslint src/**/*",
     "test": "vitest run",
-    "make-fixtures": "node scripts/make-fixtures.ts"
+    "make-fixtures": "node scripts/make-fixtures.ts",
+    "eval": "tsx eval/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
