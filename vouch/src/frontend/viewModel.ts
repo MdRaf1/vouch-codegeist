@@ -1,4 +1,3 @@
-import { classifyFile } from '../domain/classify';
 import { formatDisplayDate } from '../domain/messages';
 import type {
   CheckRun,
@@ -215,6 +214,37 @@ function isXlsxLike(file: FileRecord): boolean {
   return XLSX_EXT_RE.test(name) || mime.includes('spreadsheet') || mime.includes('excel');
 }
 
+const RUN_META_LABEL_RE =
+  /^(?:run\s*date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated)|report\s+date|as\s+at|as\s+on|as\s+of)$/i;
+
+function isCsvLike(file: FileRecord): boolean {
+  const name = typeof file.displayName === 'string' ? file.displayName.toLowerCase() : '';
+  const mime = typeof file.mime === 'string' ? file.mime.toLowerCase() : '';
+  return name.endsWith('.csv') || mime === 'text/csv' || mime === 'application/csv';
+}
+
+function classifyParsedFileMeta(file: FileRecord): 'schedule' | 'report' | 'other' {
+  const sheets = Array.isArray(file.parse?.sheets) ? file.parse.sheets : [];
+  const hasHeaderRow = sheets.some((s) => s.headerRow !== null);
+  const xlsx = isXlsxLike(file);
+  if (xlsx && hasHeaderRow) {
+    return 'schedule';
+  }
+  if (!xlsx) {
+    const hasReportName = sheets.some((s) => s.reportName !== null);
+    const hasDateSignal = sheets.some((s) =>
+      Array.isArray(s.metaDates) && s.metaDates.some((m) => RUN_META_LABEL_RE.test(m.label))
+    );
+    if (hasReportName && hasDateSignal) {
+      return 'report';
+    }
+  }
+  if (isCsvLike(file) && hasHeaderRow) {
+    return 'schedule';
+  }
+  return 'other';
+}
+
 function isKnownUnreadable(file: FileRecord): boolean {
   if (!file.parse) {
     return false;
@@ -263,7 +293,7 @@ function buildRequiredFiles(
       if (isKnownUnreadable(file)) {
         continue;
       }
-      const classified = file.parse ? classifyFile(file, []) : null;
+      const classified = file.parse ? classifyParsedFileMeta(file) : null;
       if (
         classified === 'schedule' ||
         isXlsxLike(file) ||
@@ -282,7 +312,7 @@ function buildRequiredFiles(
       if (isKnownUnreadable(file)) {
         continue;
       }
-      const classified = file.parse ? classifyFile(file, []) : null;
+      const classified = file.parse ? classifyParsedFileMeta(file) : null;
       if (classified === 'report' || !isXlsxLike(file)) {
         hasReport = true;
         break;
