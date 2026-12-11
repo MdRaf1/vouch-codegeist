@@ -221,11 +221,21 @@ export function createImporterHandlers(deps: ImporterDeps) {
     req: ImporterRequest,
     settings: Settings | null
   ): Promise<boolean> {
-    const projectKey = readProjectKey(req) ?? settings?.projectKey ?? '';
-    if (!projectKey) {
+    const contextKey = readProjectKey(req);
+    const targetKey = settings?.projectKey?.trim() || null;
+    const keys = new Set<string>();
+    if (targetKey) keys.add(targetKey);
+    if (contextKey) keys.add(contextKey);
+    if (keys.size === 0) {
       return false;
     }
-    return deps.canImport(projectKey);
+    for (const key of keys) {
+      const allowed = await deps.canImport(key);
+      if (!allowed) {
+        return false;
+      }
+    }
+    return true;
   }
 
   return {
@@ -341,7 +351,14 @@ export function createImporterHandlers(deps: ImporterDeps) {
           status: 'requested',
           ...(row.owner ? { owner: row.owner } : {}),
           ...(row.dueDate ? { dueDate: row.dueDate } : {}),
-          ...(row.schedule ? { schedule: row.schedule } : {}),
+          ...(row.kind === 'schedule'
+            ? {
+                schedule: {
+                  ...(row.schedule ?? {}),
+                  asAt: row.schedule?.asAt || settings.periodEnd,
+                },
+              }
+            : {}),
           ...(row.document
             ? {
                 document: {

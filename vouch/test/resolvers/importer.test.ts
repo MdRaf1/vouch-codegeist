@@ -210,4 +210,39 @@ describe('importer resolver handlers', () => {
     expect(res).toEqual({ error: 'Run Vouch setup first.' });
     expect(createRequest).not.toHaveBeenCalled();
   });
+
+  test("runImport checks permission against settings.projectKey when it differs from context project", async () => {
+    const canImportMock = vi.fn(async (projectKey: string) => projectKey === "OTHER");
+    const { deps, createRequest, saveRequest } = makeDeps({
+      canImport: canImportMock,
+      getSettings: vi.fn(async () => makeSettings({ projectKey: "VCH" })),
+    });
+    const handlers = createImporterHandlers(deps);
+
+    const res = await handlers.runImport(makeRequest(SAMPLE_PASTE, "OTHER"));
+    expect(res).toEqual({ error: "not allowed" });
+    expect(canImportMock).toHaveBeenCalledWith("VCH");
+    expect(createRequest).not.toHaveBeenCalled();
+    expect(saveRequest).not.toHaveBeenCalled();
+  });
+
+  test("runImport falls back schedule.asAt to settings.periodEnd when as_at is blank", async () => {
+    const { deps, saved } = makeDeps({
+      getSettings: vi.fn(async () => makeSettings({ periodEnd: "2026-12-31" })),
+    });
+    const handlers = createImporterHandlers(deps);
+
+    const schedulePaste = [
+      "ref\tarea\tkind\ttitle\tas_at\ttb_amount",
+      "PBC-10\tReceivables\tschedule\tAR aging schedule\t\t1,234.50",
+    ].join("\n");
+
+    const res = await handlers.runImport(makeRequest(schedulePaste));
+    expect(res).toEqual({ created: ["VCH-101"], skipped: [], errors: [] });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].schedule).toEqual({
+      asAt: "2026-12-31",
+      tbAmountMinor: 123450,
+    });
+  });
 });
