@@ -5047,14 +5047,14 @@ export async function generateAllEvalCases(
               { text: "Account Number: 100234471" },
               { text: "Statement Period: 01/12/2026 to 31/12/2026" },
               { text: "Opening Balance: 100,000.00" },
-              { text: "1/3" },
+              { text: "Page 1/3" },
             ],
             [
               { text: "Harbour Commercial Bank", bold: true },
               { text: "Account Holder: Acme Trading Ltd" },
               { text: "Account Number: 100234471" },
               { text: "Closing Balance: 125,000.00" },
-              { text: "3/3" },
+              { text: "Page 3/3" },
             ],
           ]),
         },
@@ -5308,6 +5308,51 @@ export async function generateAllEvalCases(
             { text: "Alpha Ltd           40,000.00 Dr" },
             { text: "Beta Ltd            28,500.00 Dr" },
             { text: "Balance             68,500.00 Dr", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 10. GV5-regress-ddmm-10: clean statement with dd/mm transaction rows (04/12, 10/12, 17/12) and no page markers -> pass
+    addCase({
+      caseJson: {
+        id: "GV5-regress-ddmm-10",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV5-10",
+          ref: "PBC-GV5-10",
+          area: "Cash",
+          kind: "document",
+          title: "Bank statement with dd/mm transaction dates and no page markers",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS, currency: "BDT" },
+        files: ["bank-stmt-ddmm.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "bank-stmt-ddmm.pdf",
+          data: await makeLinesPdf([
+            { text: "Harbour Commercial Bank", bold: true },
+            { text: "Bank Statement", bold: true },
+            { text: "Account Holder: Acme Trading Ltd" },
+            { text: "Account No: 1234564471" },
+            { text: "Statement Period: 01/12/2026 to 31/12/2026" },
+            { text: "04/12  transfer ref 103        50,000.00" },
+            { text: "10/12  supplier payment        25,000.00" },
+            { text: "17/12  customer receipt        80,000.00" },
+            { text: "Closing Balance: 105,000.00", bold: true },
           ]),
         },
       ],

@@ -1,0 +1,39 @@
+{
+  "id": "GV5-regress-ddmm-10",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV5-10",
+    "ref": "PBC-GV5-10",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with dd/mm transaction dates and no page markers",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-stmt-ddmm.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v5"
+  ]
+}
