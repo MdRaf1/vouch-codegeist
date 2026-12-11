@@ -653,6 +653,7 @@ describe('manifest.yml rovo:agent, rovo:mcp, and action contracts', () => {
     'Only connect an owner to a request when an action result lists that request under that owner. If a request has no owner, say "no owner set".',
     "Vouch can't send messages. After a draft, tell the user to copy it into an email or a portal reply.",
     'Write owner names as plain text, not links.',
+    'A bounce means Vouch sent the request back to the client to fix. "Ready for review" means it is waiting for the auditor.',
   ];
 
   const manifestPath = resolve(__dirname, '../../manifest.yml');

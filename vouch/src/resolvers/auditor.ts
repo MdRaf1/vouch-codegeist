@@ -69,7 +69,7 @@ export interface AuditorDeps {
   loadPagesByHash?: (sha256: string) => Promise<string[] | null>;
   getSettings: () => Promise<Settings | null>;
   enqueue: (issueKey: string, trigger: Trigger) => Promise<unknown>;
-  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'no-match'>;
+  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'already' | 'no-match'>;
   postCustomerComment: (
     issueKey: string,
     text: string,

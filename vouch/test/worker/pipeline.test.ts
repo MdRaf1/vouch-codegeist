@@ -79,7 +79,7 @@ interface Harness {
   downloads: string[];
   comments: { issueKey: string; text: string }[];
   statusCalls: { issueKey: string; statusName: string }[];
-  setStatusResult: 'done' | 'no-match';
+  setStatusResult: 'done' | 'already' | 'no-match';
   deps: PipelineDeps;
 }
 
@@ -88,7 +88,7 @@ async function createHarness(opts: {
   settings?: Settings;
   attachments?: JiraAttachment[];
   bytesById?: Record<string, Uint8Array>;
-  setStatusResult?: 'done' | 'no-match';
+  setStatusResult?: 'done' | 'already' | 'no-match';
 } = {}): Promise<Harness> {
   const mem = makeMemoryKvs();
   const repo = createRepo(mem);

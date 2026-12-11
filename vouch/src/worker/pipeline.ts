@@ -54,7 +54,7 @@ export interface PipelineDeps {
   >;
   listAttachments: (issueKey: string) => Promise<JiraAttachment[]>;
   downloadAttachment: (id: string) => Promise<Uint8Array>;
-  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'no-match'>;
+  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'already' | 'no-match'>;
   postCustomerComment: (
     issueKey: string,
     text: string
