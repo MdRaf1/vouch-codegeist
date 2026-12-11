@@ -190,7 +190,7 @@ const AdminPage = () => {
     <Stack space="space.200">
       <Stack space="space.100">
         <Label labelFor="vouch-project-key">JSM project</Label>
-        {projectOptions.length > 0 ? (
+        {projects.length > 0 ? (
           <Select
             inputId="vouch-project-key"
             name="projectKey"
