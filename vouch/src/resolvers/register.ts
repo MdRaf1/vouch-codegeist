@@ -146,11 +146,7 @@ export function createRegisterHandlers(deps: RegisterDeps) {
         };
       });
 
-      const engagementName =
-        settings?.projectKey?.trim().toUpperCase() === targetProject &&
-        settings?.entityName?.trim()
-          ? settings.entityName.trim()
-          : settings?.entityName?.trim() || projectKey;
+      const engagementName = settings?.entityName?.trim() || projectKey;
 
       return {
         project: projectKey,

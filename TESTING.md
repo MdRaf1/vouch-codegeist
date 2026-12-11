@@ -39,18 +39,17 @@ If you already have a JSM project you want to test in, you can reuse it and skip
 
 1. Open your JSM project and click **Vouch** in the left project sidebar.
 2. **Dashboard tab**:
-   - Review the engagement progress summary, status breakdown, first-time-right rate, overdue items, and top bounce reasons.
-   - Check the **Areas** and **Owners** tables to see which client owners have overdue or repeatedly bounced items.
+   - Review the summary metrics, the **Status** donut chart, and the **By audit area** horizontal stacked bar chart.
+   - Check the **Who to chase**, **Top reasons for sending back**, and **Overdue** tables to see which client owners have overdue or repeatedly bounced items.
 3. **Register tab**:
-   - Filter the 36 PBC requests by status, area, or owner.
-   - Click any request key to open the Jira issue and inspect the **Vouch evidence** panel on the right.
-   - Try **Export CSV** or **Printable view** to see the audit evidence register export.
+   - Browse the 36 PBC requests table and click any request key to open the Jira issue and inspect the **Vouch evidence** panel on the right.
+   - Scroll to the **Exports** section below the table to download the two audit evidence register file cards (`vouch-register-{project}-{date}.csv` and `vouch-register-{project}-{date}.html`).
 
 ---
 
 ## 5. Test the client portal check-and-bounce flow
 
-1. From the **Vouch** Register tab (or from any Jira issue in **Requested** status — for example **PBC-006**, **PBC-012**, or **PBC-030**), open the issue and click **View request in portal** (in the right-hand details panel) to open the JSM Customer Portal view that a client sees.
+1. From the **Vouch** Register tab (or from any Jira issue in **Requested** status — for example **PBC-006**, **PBC-012**, or **PBC-030**), open the issue and click **View request in portal** (in the right-hand details panel) to open the JSM Customer Portal view that a client sees (the demo sets you as the requester, so you can reply as yourself without creating a separate customer account).
 2. On the portal page, scroll to the **Vouch check** panel to see what Vouch requires for this request.
 3. **Upload the bad file(s) first:**
    - Open the matching folder in your unzipped `vouch-demo-files.zip` (for example `PBC-012/bad/` or `PBC-006/bad/`).

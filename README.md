@@ -2,7 +2,7 @@
 
 Vouch is an Atlassian Forge app for Jira Service Management that checks audit evidence uploads against each PBC request before an auditor opens them. When a file has a defect—a wrong amount, a missing sample item, a short statement period, or a schedule without its backing report—Vouch sends it back on the client portal with a specific reason and holds only clean uploads for auditor review.
 
-### The problem
+## The problem
 
 During statutory audits, clients upload PBC (Prepared by Client) evidence through portals, email, and shared folders, and audit teams spend fieldwork chasing incomplete schedules, wrong-period statements, and mismatched invoices. Catching mechanical defects days later turns simple document collection into repeated back-and-forth that stalls fieldwork.
 
@@ -108,7 +108,7 @@ Held-out evaluation:
 
 - **What Vouch doesn't judge:** Vouch does not judge **authenticity** (whether a document is genuine, forged, or altered) or **sufficiency** (whether the evidence is sufficient audit proof for a given assertion). Auditors remain responsible for accepting or rejecting every request.
 - **Supported files:** Text-searchable PDFs (`.pdf`), spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`), and plain text files (`.txt`). Unsupported file types are flagged for manual review rather than silently passed.
-- **Scans:** Vouch does not perform OCR. Image-only or scanned PDFs without embedded text are detected as scans and returned to the client asking for the original system export or a text-searchable PDF.
+- **Scans:** Vouch does not perform OCR. Image-only or scanned PDFs without embedded text are detected as scans and flagged for manual check with a notice asking for the original system export or a text-searchable PDF.
 
 ---
 

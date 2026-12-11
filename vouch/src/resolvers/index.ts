@@ -1,7 +1,7 @@
 import Resolver from '@forge/resolver';
 import type { CheckRun, FileRecord, RequestMeta, Trigger } from '../domain/types';
 import { toPortalView, type PortalView } from '../frontend/viewModel';
-import { canBrowseProject } from '../lib/access';
+import { canAdministerProject, canBrowseProject } from '../lib/access';
 import {
   getDemoProgress,
   getSetup,
@@ -180,9 +180,12 @@ resolver.define('loadDemoEngagement', async (req) => {
   try {
     const setup = await getSetup();
     const targetProject = overrides.projectKey ?? setup.projectKey;
-    const allowed = await canBrowseProject(targetProject);
-    if (!allowed) {
-      return { error: 'Not allowed to access this project' };
+    const [canBrowse, canAdmin] = await Promise.all([
+      canBrowseProject(targetProject),
+      canAdministerProject(targetProject),
+    ]);
+    if (!canBrowse || !canAdmin) {
+      return { error: 'not found or no access' };
     }
     return await startDemoLoad(accountId, { ...overrides, projectKey: targetProject });
   } catch (err: unknown) {
