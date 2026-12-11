@@ -169,10 +169,18 @@ function collectClientWarnings(run: CheckRun | null): PortalWarning[] {
     ...collectRunReasons(run),
     ...(Array.isArray(run.warnings) ? run.warnings : []),
   ];
+  const hasSpecificUnreadableReason = combined.some(
+    (reason) =>
+      isClientReason(reason) &&
+      (reason.code === 'SCANNED_PDF' || reason.code === 'UNREADABLE_FILE')
+  );
   const seen = new Set<string>();
   const out: PortalWarning[] = [];
   for (const reason of combined) {
     if (!isClientReason(reason)) {
+      continue;
+    }
+    if (hasSpecificUnreadableReason && reason.code === 'NOT_FOUND_YET') {
       continue;
     }
     const key = `${reason.code}|${reason.lineId ?? ''}|${reason.message}`;

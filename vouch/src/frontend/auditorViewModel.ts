@@ -430,3 +430,25 @@ export function normalizeAuditorView(raw: unknown): AuditorView {
     ...(error ? { error } : {}),
   };
 }
+
+export function formatLocalTime(iso: string | null | undefined): string {
+  if (typeof iso !== 'string') {
+    return '';
+  }
+  const trimmed = iso.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) {
+    return trimmed;
+  }
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(date);
+  } catch {
+    return date.toLocaleString();
+  }
+}

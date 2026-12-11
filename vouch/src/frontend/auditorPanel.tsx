@@ -10,11 +10,13 @@ import ForgeReconciler, {
   Stack,
   Text,
   TextArea,
+  User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { formatAmountMinor } from '../domain/messages';
 import {
   AUDITOR_EVIDENCE_COLUMNS,
+  formatLocalTime,
   normalizeAuditorView,
   type AuditorView,
   type EvidenceRow,
@@ -38,14 +40,6 @@ function extractError(raw: unknown): string | null {
     return (candidate as { error: string }).error.trim();
   }
   return null;
-}
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString();
 }
 
 function formatMatchedFile(row: EvidenceRow): string {
@@ -266,7 +260,7 @@ const AuditorPanel = () => {
         )}
         {current.lastCheckedAt && (
           <Text color="color.text.subtlest">
-            {`Last checked ${formatTimestamp(current.lastCheckedAt)}`}
+            {`Last checked ${formatLocalTime(current.lastCheckedAt)}`}
           </Text>
         )}
       </Inline>
@@ -280,11 +274,22 @@ const AuditorPanel = () => {
       {current.snapshot && (
         <SectionMessage appearance="success" title="Accepted snapshot">
           <Stack space="space.050">
-            <Text>
-              {`Run ${current.snapshot.runId} (seq ${current.snapshot.seq}) · Accepted by ${current.snapshot.acceptedBy} at ${formatTimestamp(current.snapshot.acceptedAt)}`}
-            </Text>
+            <Inline space="space.050" alignBlock="center">
+              <Text>Accepted by</Text>
+              {current.snapshot.acceptedBy &&
+              current.snapshot.acceptedBy.trim() &&
+              current.snapshot.acceptedBy.trim() !== 'unknown' ? (
+                <User accountId={current.snapshot.acceptedBy.trim()} />
+              ) : (
+                <Text>an auditor</Text>
+              )}
+              <Text>{`at ${formatLocalTime(current.snapshot.acceptedAt)}`}</Text>
+            </Inline>
             <Text>
               {`Locked files: ${Object.keys(current.snapshot.fileHashes).length}`}
+            </Text>
+            <Text size="small" color="color.text.subtlest">
+              {`Details: run ${current.snapshot.runId} (seq ${current.snapshot.seq})`}
             </Text>
           </Stack>
         </SectionMessage>

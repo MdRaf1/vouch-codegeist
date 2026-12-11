@@ -5,7 +5,7 @@ import {
   createAuditorHandlers,
   type AuditorDeps,
 } from '../../src/resolvers/auditor';
-import { AUDITOR_EVIDENCE_COLUMNS, normalizeAuditorView, toAuditorView } from '../../src/frontend/auditorViewModel';
+import { AUDITOR_EVIDENCE_COLUMNS, formatLocalTime, normalizeAuditorView, toAuditorView } from '../../src/frontend/auditorViewModel';
 
 function makeMeta(issueKey: string, status: RequestMeta['status'] = 'ready_review'): RequestMeta {
   return {
@@ -562,5 +562,18 @@ describe('auditor resolvers', () => {
       "ledgerDate",
       "status",
     ]);
+  });
+
+  test("formatLocalTime returns a readable non-ISO string for valid timestamps and handles invalid/empty strings", () => {
+    const iso = "2026-12-10T14:30:00.000Z";
+    const formatted = formatLocalTime(iso);
+    expect(formatted).toBeTruthy();
+    expect(formatted).not.toBe(iso);
+    expect(formatted).not.toContain("T");
+    expect(formatted).not.toContain("000Z");
+
+    expect(formatLocalTime("not-a-date")).toBe("not-a-date");
+    expect(formatLocalTime("")).toBe("");
+    expect(formatLocalTime("   ")).toBe("");
   });
 });

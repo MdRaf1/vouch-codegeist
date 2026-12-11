@@ -92,9 +92,15 @@ export function formatSubmitComment(run: CheckRun): string {
   if (run.overall === 'review') {
     return 'Submitted. Some items need a manual check by the auditor.';
   }
-  const reasons = run.results
+  const clientReasons = run.results
     .flatMap((r) => r.reasons)
     .filter((r) => r.audience === 'client' || r.audience === 'both');
+  const hasSpecificUnreadableReason = clientReasons.some(
+    (r) => r.code === 'SCANNED_PDF' || r.code === 'UNREADABLE_FILE'
+  );
+  const reasons = hasSpecificUnreadableReason
+    ? clientReasons.filter((r) => r.code !== 'NOT_FOUND_YET')
+    : clientReasons;
   return (
     `We checked your files and found ${reasons.length} ${reasons.length === 1 ? 'thing' : 'things'} to fix:\n` +
     reasons.map((r, i) => `${i + 1}. ${r.message}`).join('\n')

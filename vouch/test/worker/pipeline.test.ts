@@ -409,7 +409,7 @@ describe('worker pipeline v2', () => {
     expect(run?.warnings.some((w) => w.code === 'DUPLICATE_FILE')).toBe(false);
     const completeReasons = run?.results.find((r) => r.check === 'complete')?.reasons ?? [];
     expect(completeReasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toContain(
-      "2 file(s) couldn't be read"
+      "2 files couldn't be read"
     );
 
     // Remove att-doc from Jira and re-run
@@ -585,6 +585,38 @@ describe('worker pipeline v2', () => {
     expect(run2?.lines.find((l) => l.lineId === 'L1')?.status).toBe('matched');
     expect(run2?.lines.find((l) => l.lineId === 'L2')?.status).toBe('mismatch');
   });
+
+  test("17. failing submit with Linked mismatch + scanned PDF omits NOT_FOUND_YET from client fail comment while keeping it on Complete check", async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        sampleLines: [
+          { id: "P-01", docNumber: "BILL-2026-101", date: "2026-03-19", amountMinor: 999999 },
+          { id: "P-02", docNumber: "BILL-2026-102", date: "2026-05-12", amountMinor: 1380000 },
+        ],
+      }),
+      attachments: [
+        { id: "att-1", filename: "P-01.pdf", mimeType: "application/pdf", size: p01Bytes.length },
+        { id: "att-2", filename: "scan.pdf", mimeType: "application/pdf", size: scanBytes.length },
+      ],
+      bytesById: { "att-1": p01Bytes, "att-2": scanBytes },
+    });
+
+    const outcome = await processJob({ issueKey: "VCH-1", seq: 100, trigger: "submit" }, h.deps);
+    expect(outcome).toBe("saved");
+
+    const run = await h.repo.getLatestRun("VCH-1");
+    expect(run?.overall).toBe("fail");
+    const completeReasons = run?.results.find((r) => r.check === "complete")?.reasons ?? [];
+    expect(completeReasons.some((r) => r.code === "NOT_FOUND_YET")).toBe(true);
+    expect(completeReasons.some((r) => r.code === "SCANNED_PDF")).toBe(true);
+
+    expect(h.comments).toHaveLength(1);
+    const comment = h.comments[0].text;
+    expect(comment).toContain("We checked your files and found 2 things to fix:");
+    expect(comment).toContain("1. BILL-2026-101 shows 5,750.00, but the ledger records 9,999.99 for P-01.");
+    expect(comment).toContain("2. scan.pdf is a scan. Upload the original export or a text-searchable PDF.");
+    expect(comment).not.toContain("Not found yet");
+  });
 });
 
 describe('onEvent trigger handler', () => {
@@ -614,4 +646,5 @@ describe('onEvent trigger handler', () => {
 
     expect(enqueued).toEqual([{ issueKey: 'VCH-5', trigger: 'upload' }]);
   });
+
 });

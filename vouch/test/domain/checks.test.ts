@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { DEMO_ENGAGEMENT } from '../../src/demo/demoData';
 import { RULE_VERSION, runSampleChecks } from '../../src/domain/checks';
-import { formatAmountMinor } from '../../src/domain/messages';
+import { formatAmountMinor, notFoundYetMessage } from '../../src/domain/messages';
 import type { ExtractedDoc, FileRecord, RequestMeta, Settings } from '../../src/domain/types';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -169,7 +169,7 @@ describe('runSampleChecks', () => {
     const complete = out.results.find((r) => r.check === 'complete');
     expect(complete?.verdict).toBe('review');
     expect(complete?.reasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toBe(
-      "Not found yet: 1 file(s) couldn't be read."
+      "Not found yet: 1 file couldn't be read."
     );
     const scannedReason = complete?.reasons.find((r) => r.code === 'SCANNED_PDF');
     expect(scannedReason).toBeDefined();
@@ -476,7 +476,7 @@ describe('runSampleChecks', () => {
     expect(complete?.reasons).toHaveLength(1);
     expect(complete?.reasons[0]).toMatchObject({
       code: 'NOT_FOUND_YET',
-      message: "Not found yet: 1 file(s) couldn't be read.",
+      message: "Not found yet: 1 file couldn't be read.",
     });
     expect(out.lines.find((l) => l.lineId === 'S-15')?.status).toBe('unknown');
   });
@@ -561,7 +561,7 @@ describe('runSampleChecks', () => {
     const complete = out.results.find((r) => r.check === 'complete');
     expect(complete?.verdict).toBe('review');
     expect(complete?.reasons.find((r) => r.code === 'NOT_FOUND_YET')?.message).toContain(
-      "2 file(s) couldn't be read"
+      "2 files couldn't be read"
     );
   });
 
@@ -635,5 +635,10 @@ describe('runSampleChecks', () => {
     expect(out.lines.find((l) => l.lineId === "S-11")?.status).toBe("mismatch");
     expect(linked?.reasons.some((r) => r.code === "DATE_MISMATCH")).toBe(true);
     expect(linked?.reasons.some((r) => r.code === "AMOUNT_UNREAD" && r.audience === "auditor")).toBe(true);
+  });
+
+  test("notFoundYetMessage uses singular for 1 file and plural for multiple files", () => {
+    expect(notFoundYetMessage(1)).toBe("Not found yet: 1 file couldn't be read.");
+    expect(notFoundYetMessage(2)).toBe("Not found yet: 2 files couldn't be read.");
   });
 });

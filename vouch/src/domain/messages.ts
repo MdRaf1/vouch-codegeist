@@ -58,7 +58,8 @@ export function unmatchedDocMessage(name: string, pages: number[]): string {
 }
 
 export function notFoundYetMessage(unreadableFileCount: number): string {
-  return `Not found yet: ${unreadableFileCount} file(s) couldn't be read.`;
+  const noun = unreadableFileCount === 1 ? 'file' : 'files';
+  return `Not found yet: ${unreadableFileCount} ${noun} couldn't be read.`;
 }
 
 export function scannedPdfMessage(name: string): string {

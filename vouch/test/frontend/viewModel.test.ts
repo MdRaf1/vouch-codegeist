@@ -275,6 +275,75 @@ describe('toPortalView', () => {
     expect(normalized.checklist[0].label).toBe('Received (auditor will check)');
   });
 
+  test("suppresses NOT_FOUND_YET warning when SCANNED_PDF or UNREADABLE_FILE is present while keeping Not found yet row status", () => {
+    const meta = makeMeta({
+      sampleLines: [
+        { id: "S-01", docNumber: "INV-1001", date: "2026-01-05", amountMinor: 10000 },
+      ],
+    });
+    const scanRun: CheckRun = {
+      id: "VCH-10:4",
+      issueKey: "VCH-10",
+      seq: 4,
+      trigger: "upload",
+      at: "2026-12-10T04:00:00.000Z",
+      ruleVersion: "sample-1",
+      files: [],
+      lines: [{ lineId: "S-01", status: "unknown" }],
+      results: [
+        {
+          check: "complete",
+          verdict: "review",
+          reasons: [
+            {
+              code: "NOT_FOUND_YET",
+              message: "Not found yet: 1 file couldn't be read.",
+              audience: "both",
+            },
+            {
+              code: "SCANNED_PDF",
+              message: "scan.pdf is a scan. Upload the original export or a text-searchable PDF.",
+              audience: "client",
+            },
+          ],
+        },
+      ],
+      warnings: [],
+      overall: "review",
+    };
+
+    const scanView = toPortalView(meta, [], scanRun);
+    expect(scanView.checklist[0].status).toBe("unknown");
+    expect(scanView.checklist[0].label).toBe("Not found yet");
+    expect(scanView.warnings.map((w) => w.code)).toEqual(["SCANNED_PDF"]);
+
+    const unreadableRun: CheckRun = {
+      ...scanRun,
+      results: [
+        {
+          check: "complete",
+          verdict: "review",
+          reasons: [
+            {
+              code: "NOT_FOUND_YET",
+              message: "Not found yet: 1 file couldn't be read.",
+              audience: "both",
+            },
+            {
+              code: "UNREADABLE_FILE",
+              message: "We couldn't read notes.docx. The auditor will check it.",
+              audience: "client",
+            },
+          ],
+        },
+      ],
+    };
+
+    const unreadableView = toPortalView(meta, [], unreadableRun);
+    expect(unreadableView.checklist[0].label).toBe("Not found yet");
+    expect(unreadableView.warnings.map((w) => w.code)).toEqual(["UNREADABLE_FILE"]);
+  });
+
   test('maps every VouchStatus to its exact label', () => {
     const expected: Record<VouchStatus, string> = {
       requested: 'Requested',
