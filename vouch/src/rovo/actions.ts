@@ -9,7 +9,7 @@ import {
   type EngagementStatus,
   type RequestSummary,
 } from '../domain/engagement';
-import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
+import { formatAmountMinor, formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
 import { validateProposal, type Proposal, type ProposedFields } from '../domain/proposals';
 import type {
   CheckResult,
@@ -103,11 +103,22 @@ export type ReadFileTextActionResult =
     }
   | ActionError;
 
+export interface ProposeFieldsDisplay {
+  date?: string;
+  amount?: string;
+  total?: string;
+  asAt?: string;
+  runDate?: string;
+  periodStart?: string;
+  periodEnd?: string;
+}
+
 export type ProposeFieldsActionResult =
   | {
       proposalId: string;
       file: string;
       fields: ProposedFields;
+      display: ProposeFieldsDisplay;
       next: string;
     }
   | ActionError;
@@ -719,6 +730,32 @@ export async function handleReadFileText(
   return result;
 }
 
+function formatProposedFieldsDisplay(fields: ProposedFields): ProposeFieldsDisplay {
+  const display: ProposeFieldsDisplay = {};
+  if (fields.date !== undefined) {
+    display.date = formatDisplayDate(fields.date);
+  }
+  if (fields.amount !== undefined) {
+    display.amount = formatAmountMinor(fields.amount);
+  }
+  if (fields.total !== undefined) {
+    display.total = formatAmountMinor(fields.total);
+  }
+  if (fields.asAt !== undefined) {
+    display.asAt = formatDisplayDate(fields.asAt);
+  }
+  if (fields.runDate !== undefined) {
+    display.runDate = formatDisplayDate(fields.runDate);
+  }
+  if (fields.periodStart !== undefined) {
+    display.periodStart = formatDisplayDate(fields.periodStart);
+  }
+  if (fields.periodEnd !== undefined) {
+    display.periodEnd = formatDisplayDate(fields.periodEnd);
+  }
+  return display;
+}
+
 export async function handleProposeFields(
   payload: { request?: unknown; file?: unknown; fields?: unknown; context?: unknown } | undefined,
   context: unknown,
@@ -785,6 +822,7 @@ export async function handleProposeFields(
     proposalId: proposal.id,
     file: match.file.displayName,
     fields: validated.fields,
+    display: formatProposedFieldsDisplay(validated.fields),
     next: 'Ask an auditor to confirm these in the Vouch evidence panel.',
   };
 }

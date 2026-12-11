@@ -253,6 +253,10 @@ describe('propose-fields action', () => {
         date: '2026-12-31',
         amount: 128435000,
       },
+      display: {
+        date: '31 Dec 2026',
+        amount: '1,284,350.00',
+      },
       next: 'Ask an auditor to confirm these in the Vouch evidence panel.',
     });
 
@@ -273,6 +277,62 @@ describe('propose-fields action', () => {
         state: 'proposed',
       },
     ]);
+  });
+
+  test('includes formatted display.date and display.amount for sample and schedule proposals', async () => {
+    const sampleRes = await handleProposeFields(
+      {
+        request: 'VCH-10',
+        file: 'INV-1001.pdf',
+        fields: JSON.stringify({
+          docNumber: 'BILL-2026-122',
+          date: '2026-07-18',
+          amount: '125,000.00',
+        }),
+      },
+      { accountId: 'auditor-1' },
+      makeDeps()
+    );
+
+    expect(sampleRes).toMatchObject({
+      fields: {
+        docNumber: 'BILL-2026-122',
+        date: '2026-07-18',
+        amount: 12500000,
+      },
+      display: {
+        date: '18 Jul 2026',
+        amount: '125,000.00',
+      },
+    });
+
+    const schedRes = await handleProposeFields(
+      {
+        request: 'VCH-10',
+        file: 'INV-1001.pdf',
+        fields: JSON.stringify({
+          role: 'schedule',
+          asAt: '2026-12-31',
+          total: '54200.00',
+        }),
+      },
+      { accountId: 'auditor-1' },
+      makeDeps({
+        getRequest: async () => makeMeta({ kind: 'schedule' }),
+      })
+    );
+
+    expect(schedRes).toMatchObject({
+      fields: {
+        role: 'schedule',
+        asAt: '2026-12-31',
+        total: 5420000,
+      },
+      display: {
+        asAt: '31 Dec 2026',
+        total: '54,200.00',
+      },
+    });
   });
 
   test('returns validation error and does not persist on invalid fields', async () => {

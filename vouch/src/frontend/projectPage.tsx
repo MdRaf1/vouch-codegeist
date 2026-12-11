@@ -19,6 +19,8 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { DashboardTab } from './dashboard';
+import { RegisterTab } from './register';
 
 interface NormalizedPreviewRow {
   ref: string;
@@ -354,14 +356,10 @@ const ProjectPage = () => {
           <ImportTab />
         </TabPanel>
         <TabPanel>
-          <Stack space="space.100">
-            <Text>Coming soon</Text>
-          </Stack>
+          <DashboardTab />
         </TabPanel>
         <TabPanel>
-          <Stack space="space.100">
-            <Text>Coming soon</Text>
-          </Stack>
+          <RegisterTab />
         </TabPanel>
       </Tabs>
     </Box>

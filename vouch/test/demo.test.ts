@@ -2,11 +2,15 @@ import { expect, test } from 'vitest';
 import {
   createDemoRequestWithDeps,
   getSetupWithDeps,
-  loadDemoEngagementWithDeps,
   saveSetupWithDeps,
   type DemoRequestDeps,
 } from '../src/lib/demo';
-import { normalizeLoadDemoResult, normalizeSetup } from '../src/frontend/normalizeSetup';
+import {
+  normalizeAdminServiceProjects,
+  normalizeDemoProgress,
+  normalizeLoadDemoResult,
+  normalizeSetup,
+} from '../src/frontend/normalizeSetup';
 import { DEMO_ENGAGEMENT } from '../src/demo/demoData';
 import { createRepo, type KvsLike } from '../src/store/repo';
 
@@ -188,115 +192,6 @@ test('createDemoRequest throws when Questions for finance request type is not fo
   );
 });
 
-test('loadDemoEngagement creates 5 requests, saves settings, and is idempotent on second call', async () => {
-  const repo = createRepo(makeMemoryKvs());
-  let postCount = 0;
-  const postBodies: Array<Record<string, unknown>> = [];
-
-  const requestJira: DemoRequestDeps['requestJira'] = async (path, init) => {
-    const method = init?.method ?? 'GET';
-    if (path === '/rest/servicedeskapi/servicedesk' && method === 'GET') {
-      return jsonResponse({ values: [{ id: '42', projectKey: 'VCH' }] });
-    }
-    if (path === '/rest/servicedeskapi/servicedesk/42/requesttype' && method === 'GET') {
-      return jsonResponse({ values: [{ id: '205', name: 'Questions for finance' }] });
-    }
-    if (path === '/rest/servicedeskapi/servicedesk/42/requesttype/205/field' && method === 'GET') {
-      return jsonResponse({
-        requestTypeFields: [
-          { fieldId: 'summary', name: 'Summary', required: true },
-          { fieldId: 'description', name: 'Description', required: true },
-          { fieldId: 'duedate', name: 'Due date', required: true },
-        ],
-      });
-    }
-    if (path === '/rest/servicedeskapi/request' && method === 'POST') {
-      postCount += 1;
-      postBodies.push(JSON.parse(init?.body ?? '{}'));
-      return jsonResponse(
-        {
-          issueKey: `VCH-${postCount}`,
-          _links: { web: `https://example.atlassian.net/servicedesk/customer/portal/42/VCH-${postCount}` },
-        },
-        201
-      );
-    }
-    throw new Error(`Unexpected request: ${method} ${path}`);
-  };
-
-  const first = await loadDemoEngagementWithDeps({
-    accountId: 'acc-judge-123',
-    repo,
-    requestJira,
-    now: () => new Date('2026-12-10T12:00:00.000Z'),
-  });
-
-  expect(first).toEqual({
-    created: ['VCH-1', 'VCH-2', 'VCH-3', 'VCH-4', 'VCH-5'],
-    skipped: [],
-  });
-  expect(postCount).toBe(5);
-  expect(postBodies.every((b) => b.raiseOnBehalfOf === 'acc-judge-123')).toBe(true);
-
-  const storedRequests = await repo.listRequests();
-  expect(storedRequests).toHaveLength(5);
-  for (let i = 0; i < DEMO_ENGAGEMENT.requests.length; i += 1) {
-    const expected = DEMO_ENGAGEMENT.requests[i];
-    expect(storedRequests[i]).toEqual({
-      issueKey: `VCH-${i + 1}`,
-      ref: expected.ref,
-      area: expected.area,
-      kind: expected.kind,
-      title: expected.title,
-      sampleLines: expected.sampleLines,
-      ...(expected.schedule ? { schedule: expected.schedule } : {}),
-      ...(expected.document ? { document: expected.document } : {}),
-      status: 'requested',
-    });
-  }
-
-  expect(storedRequests[3].schedule).toEqual({ asAt: '2026-12-31', tbAmountMinor: 128435000 });
-  expect(storedRequests[4].document).toEqual({
-    accountRef: '4471',
-    periodStart: '2026-12-01',
-    periodEnd: '2026-12-31',
-    monthly: false,
-  });
-
-  const savedSettings = await repo.getSettings();
-  expect(savedSettings).toEqual({
-    projectKey: 'VCH',
-    serviceDeskId: '42',
-    requestTypeId: '205',
-    entityName: DEMO_ENGAGEMENT.entityName,
-    periodStart: DEMO_ENGAGEMENT.periodStart,
-    periodEnd: DEMO_ENGAGEMENT.periodEnd,
-    currency: 'BDT',
-    amountToleranceMinor: 100,
-    dateOrder: 'DMY',
-    statusMap: {
-      submitted: 'Pending',
-      ready_review: 'Pending',
-      ready_manual: 'Pending',
-      needs_changes: 'In Progress',
-      accepted: 'Done',
-    },
-  });
-
-  const second = await loadDemoEngagementWithDeps({
-    accountId: 'acc-judge-123',
-    repo,
-    requestJira,
-    now: () => new Date('2026-12-10T12:00:00.000Z'),
-  });
-
-  expect(second).toEqual({
-    created: [],
-    skipped: ['PBC-001', 'PBC-002', 'PBC-003', 'PBC-010', 'PBC-020'],
-  });
-  expect(postCount).toBe(5);
-});
-
 test('getSetup and saveSetup return defaults and persist updates', async () => {
   const repo = createRepo(makeMemoryKvs());
 
@@ -348,7 +243,7 @@ test('getSetup and saveSetup return defaults and persist updates', async () => {
   expect(reloaded.periodEnd).toBe('2026-06-30');
 });
 
-test('normalizeSetup and normalizeLoadDemoResult handle missing or malformed payloads safely', () => {
+test('normalizeSetup, normalizeDemoProgress, normalizeAdminServiceProjects, and normalizeLoadDemoResult handle payloads safely', () => {
   expect(normalizeSetup(null)).toEqual({
     projectKey: 'VCH',
     requestTypeName: 'Questions for finance',
@@ -363,6 +258,42 @@ test('normalizeSetup and normalizeLoadDemoResult handle missing or malformed pay
     periodStart: '2026-01-01',
     periodEnd: '2026-12-31',
   });
+
+  expect(normalizeDemoProgress(null)).toEqual({
+    state: 'idle',
+    created: 0,
+    total: 36,
+    problems: [],
+  });
+  expect(
+    normalizeDemoProgress({
+      body: { state: 'running', created: 10, total: 36, current: 'PBC-011', problems: ['warn'] },
+    })
+  ).toEqual({
+    state: 'running',
+    created: 10,
+    total: 36,
+    current: 'PBC-011',
+    problems: ['warn'],
+  });
+  expect(normalizeDemoProgress({ body: { error: 'Not allowed' } })).toEqual({
+    state: 'idle',
+    created: 0,
+    total: 36,
+    problems: [],
+    error: 'Not allowed',
+  });
+
+  expect(
+    normalizeAdminServiceProjects({
+      body: {
+        projects: [
+          { projectKey: 'VCH', projectName: 'Vouch', serviceDeskId: '1' },
+          { projectKey: '', projectName: 'Invalid' },
+        ],
+      },
+    })
+  ).toEqual([{ projectKey: 'VCH', projectName: 'Vouch', serviceDeskId: '1' }]);
 
   expect(normalizeLoadDemoResult(undefined)).toEqual({ created: [], skipped: [] });
   expect(normalizeLoadDemoResult({ body: { created: ['VCH-1', 42], skipped: ['PBC-001'] } })).toEqual({

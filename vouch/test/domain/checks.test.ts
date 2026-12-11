@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { DEMO_ENGAGEMENT } from '../../src/demo/demoData';
 import { RULE_VERSION, runSampleChecks } from '../../src/domain/checks';
 import { formatAmountMinor, notFoundYetMessage } from '../../src/domain/messages';
-import type { ExtractedDoc, FileRecord, RequestMeta, Settings } from '../../src/domain/types';
+import type { ExtractedDoc, FileRecord, RequestMeta, SampleLine, Settings } from '../../src/domain/types';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const labelsPath = resolve(__dirname, '../fixtures/gen/labels.json');
@@ -24,25 +23,57 @@ const baseSettings: Settings = {
   projectKey: 'AUD',
   serviceDeskId: '1',
   requestTypeId: '10',
-  entityName: DEMO_ENGAGEMENT.entityName,
-  periodStart: DEMO_ENGAGEMENT.periodStart,
-  periodEnd: DEMO_ENGAGEMENT.periodEnd,
-  currency: DEMO_ENGAGEMENT.currency,
-  amountToleranceMinor: DEMO_ENGAGEMENT.amountToleranceMinor,
-  dateOrder: DEMO_ENGAGEMENT.dateOrder,
+  entityName: 'Acme Trading Ltd',
+  periodStart: '2026-01-01',
+  periodEnd: '2026-12-31',
+  currency: 'USD',
+  amountToleranceMinor: 100,
+  dateOrder: 'DMY',
   statusMap: {},
 };
 
+function linesFromIds(ids: string[]): SampleLine[] {
+  return ids.map((id) => {
+    const label = labels[`${id}.pdf`]?.[0];
+    if (!label || !label.docNumber || !label.date || label.amountMinor === null) {
+      throw new Error(`Missing fixture label for ${id}`);
+    }
+    return {
+      id,
+      docNumber: label.docNumber,
+      date: label.date,
+      amountMinor: label.amountMinor,
+    };
+  });
+}
+
+const FIXTURE_REQUESTS: Record<'PBC-001' | 'PBC-002' | 'PBC-003', { area: string; title: string; ids: string[] }> = {
+  'PBC-001': {
+    area: 'Revenue',
+    title: 'Sales invoices S-01..S-10',
+    ids: ['S-01', 'S-02', 'S-03', 'S-04', 'S-05', 'S-06', 'S-07', 'S-08', 'S-09', 'S-10'],
+  },
+  'PBC-002': {
+    area: 'Revenue',
+    title: 'Sales invoices S-11..S-15',
+    ids: ['S-11', 'S-12', 'S-13', 'S-14', 'S-15'],
+  },
+  'PBC-003': {
+    area: 'Purchases',
+    title: 'Purchase invoices P-01..P-05',
+    ids: ['P-01', 'P-02', 'P-03', 'P-04', 'P-05'],
+  },
+};
+
 function makeMeta(ref: 'PBC-001' | 'PBC-002' | 'PBC-003'): RequestMeta {
-  const req = DEMO_ENGAGEMENT.requests.find((r) => r.ref === ref);
-  if (!req) throw new Error(`Unknown demo request ${ref}`);
+  const req = FIXTURE_REQUESTS[ref];
   return {
     issueKey: `AUD-${ref.slice(-1)}`,
-    ref: req.ref,
+    ref,
     area: req.area,
-    kind: req.kind,
+    kind: 'sample',
     title: req.title,
-    sampleLines: req.sampleLines,
+    sampleLines: linesFromIds(req.ids),
     status: 'submitted',
   };
 }

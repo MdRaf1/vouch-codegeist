@@ -54,7 +54,7 @@ export interface PipelineDeps {
   >;
   listAttachments: (issueKey: string) => Promise<JiraAttachment[]>;
   downloadAttachment: (id: string) => Promise<Uint8Array>;
-  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'no-match'>;
+  setStatus: (issueKey: string, targetStatusName: string) => Promise<'done' | 'already' | 'no-match'>;
   postCustomerComment: (
     issueKey: string,
     text: string
@@ -131,6 +131,12 @@ const RESETTABLE_ON_CHANGE: ReadonlySet<VouchStatus> = new Set([
   'ready_review',
   'ready_manual',
   'needs_changes',
+]);
+
+const RECHECK_UPDATABLE_STATUSES: ReadonlySet<VouchStatus> = new Set([
+  'submitted',
+  'ready_review',
+  'ready_manual',
 ]);
 
 function activeFilesSignature(
@@ -420,8 +426,7 @@ export async function processJob(
   };
 
   const prevRun = await deps.repo.getLatestRun(job.issueKey);
-  const saveOutcome = await deps.repo.saveRun(run);
-  if (saveOutcome === 'stale') {
+  if (prevRun && run.seq < prevRun.seq) {
     return 'stale';
   }
 
@@ -440,6 +445,10 @@ export async function processJob(
       changedAfterSubmit: false,
     };
     await deps.repo.saveRequest(updatedMeta);
+    const saveOutcome = await deps.repo.saveRun(run);
+    if (saveOutcome === 'stale') {
+      return 'stale';
+    }
     await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
     return 'saved';
   }
@@ -472,28 +481,36 @@ export async function processJob(
     }
 
     await deps.repo.saveRequest(updatedMeta);
+    const saveOutcome = await deps.repo.saveRun(run);
+    if (saveOutcome === 'stale') {
+      return 'stale';
+    }
     await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
     return 'saved';
   }
 
-  if (job.trigger === 'confirm' && RESETTABLE_ON_CHANGE.has(meta.status)) {
-    const nextStatus: VouchStatus =
-      run.overall === 'pass'
-        ? 'ready_review'
-        : run.overall === 'review'
-          ? 'ready_manual'
-          : 'needs_changes';
+  if (
+    (job.trigger === 'confirm' || job.trigger === 'recheck') &&
+    RECHECK_UPDATABLE_STATUSES.has(meta.status)
+  ) {
+    const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
     if (nextStatus !== meta.status) {
       await deps.repo.saveRequest({
         ...meta,
         status: nextStatus,
       });
+    }
+    const saveOutcome = await deps.repo.saveRun(run);
+    if (saveOutcome === 'stale') {
+      return 'stale';
+    }
+    if (nextStatus !== meta.status) {
       await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
     }
     return 'saved';
   }
 
-  // Trigger is upload / withdraw / recheck:
+  // Trigger is upload / withdraw:
   // If files changed after a prior submit (and not accepted), reset status to requested without touching Jira status.
   if (
     (job.trigger === 'upload' || job.trigger === 'withdraw') &&
@@ -508,8 +525,12 @@ export async function processJob(
         status: 'requested',
         changedAfterSubmit: true,
       });
-      return 'saved';
     }
+  }
+
+  const saveOutcome = await deps.repo.saveRun(run);
+  if (saveOutcome === 'stale') {
+    return 'stale';
   }
 
   return 'saved';

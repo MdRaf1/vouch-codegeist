@@ -44,3 +44,7 @@ export function summaryKey(issueKey: string): string {
 export function proposalsKey(issueKey: string): string {
   return `proposals:${issueKey}`;
 }
+
+export function demoProgressKey(projectKey: string): string {
+  return `demo:progress:${projectKey.trim().toUpperCase()}`;
+}

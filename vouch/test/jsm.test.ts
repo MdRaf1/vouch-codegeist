@@ -121,6 +121,7 @@ test('setStatus transitions to matching target status name and returns done', as
 
   expect(result).toBe('done');
   expect(requests).toEqual([
+    { path: '/rest/api/3/issue/VCH-2?fields=status', method: undefined, body: undefined },
     { path: '/rest/api/3/issue/VCH-2/transitions', method: undefined, body: undefined },
     {
       path: '/rest/api/3/issue/VCH-2/transitions',
@@ -142,8 +143,8 @@ test('setStatus returns no-match without throwing when no transition matches tar
   const client = createJsmClient(fetchJira);
   await expect(client.setStatus('VCH-2', 'Pending')).resolves.toBe('no-match');
   expect(requests).toEqual([
-    { path: '/rest/api/3/issue/VCH-2/transitions', method: undefined },
     { path: '/rest/api/3/issue/VCH-2?fields=status', method: undefined },
+    { path: '/rest/api/3/issue/VCH-2/transitions', method: undefined },
   ]);
 });
 
@@ -197,8 +198,8 @@ test('setStatus transitions Done -> Reopened -> Pending when no direct transitio
 
   expect(result).toBe('done');
   expect(calls).toEqual([
-    { path: '/rest/api/3/issue/VCH-7/transitions', method: undefined, body: undefined },
     { path: '/rest/api/3/issue/VCH-7?fields=status', method: undefined, body: undefined },
+    { path: '/rest/api/3/issue/VCH-7/transitions', method: undefined, body: undefined },
     { path: '/rest/api/3/issue/VCH-7/transitions', method: 'POST', body: { transition: { id: '51' } } },
     { path: '/rest/api/3/issue/VCH-7/transitions', method: undefined, body: undefined },
     { path: '/rest/api/3/issue/VCH-7/transitions', method: 'POST', body: { transition: { id: '91' } } },
@@ -269,4 +270,68 @@ test('setStatus returns no-match if target is still unreachable after reopening 
 
   const client = createJsmClient(fetchJira);
   await expect(client.setStatus('VCH-9', 'Pending')).resolves.toBe('no-match');
+});
+
+
+test('setStatus returns already and makes no transition when issue is already in target status (case-insensitive)', async () => {
+  const calls: { path: string; method?: string }[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    calls.push({ path, method: init?.method });
+    if (path === '/rest/api/3/issue/VCH-10?fields=status') {
+      return makeResponse(200, {
+        fields: {
+          status: {
+            name: 'Done',
+            statusCategory: { key: 'done', name: 'Done' },
+          },
+        },
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-10/transitions' && (!init?.method || init.method === 'GET')) {
+      return makeResponse(200, {
+        transitions: [
+          { id: '51', name: 'Reopened', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+        ],
+      });
+    }
+    return makeResponse(204, '');
+  };
+
+  const client = createJsmClient(fetchJira);
+  const result = await client.setStatus('VCH-10', 'done');
+
+  expect(result).toBe('already');
+  expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  expect(calls).toEqual([{ path: '/rest/api/3/issue/VCH-10?fields=status', method: undefined }]);
+});
+
+test('setStatus returns already without posting even if a self-transition to target exists', async () => {
+  const calls: { path: string; method?: string }[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    calls.push({ path, method: init?.method });
+    if (path === '/rest/api/3/issue/VCH-11?fields=status') {
+      return makeResponse(200, {
+        fields: {
+          status: {
+            name: 'Pending',
+            statusCategory: { key: 'indeterminate', name: 'In Progress' },
+          },
+        },
+      });
+    }
+    if (path === '/rest/api/3/issue/VCH-11/transitions' && (!init?.method || init.method === 'GET')) {
+      return makeResponse(200, {
+        transitions: [{ id: '91', name: 'Pending', to: { name: 'Pending' } }],
+      });
+    }
+    return makeResponse(204, '');
+  };
+
+  const client = createJsmClient(fetchJira);
+  const result = await client.setStatus('VCH-11', '  PENDING  ');
+
+  expect(result).toBe('already');
+  expect(calls.some((c) => c.method === 'POST')).toBe(false);
 });

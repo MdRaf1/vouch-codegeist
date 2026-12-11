@@ -166,4 +166,5 @@ export interface Snapshot {
   acceptedBy: string;
   acceptedAt: string;
   fileHashes: Record<string, string>;
+  note?: string;
 }
