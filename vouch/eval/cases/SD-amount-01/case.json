@@ -1,0 +1,47 @@
+{
+  "id": "SD-amount-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-A1",
+    "ref": "PBC-SD-A1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Sales invoice amount mismatch (transposed digits)",
+    "sampleLines": [
+      {
+        "id": "DA1-1",
+        "docNumber": "INV-2026-501",
+        "date": "2026-08-15",
+        "amountMinor": 5420000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "DA1-2",
+        "docNumber": "INV-2026-502",
+        "date": "2026-08-28",
+        "amountMinor": 1265000,
+        "counterparty": "Silverline Exports Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DA1-1.pdf",
+    "DA1-2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

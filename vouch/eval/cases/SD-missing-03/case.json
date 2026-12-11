@@ -1,0 +1,46 @@
+{
+  "id": "SD-missing-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-03",
+    "ref": "PBC-SD-missing-03",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Missing 1 of 2 purchase bills",
+    "sampleLines": [
+      {
+        "id": "DM3-1",
+        "docNumber": "BILL-2026-571",
+        "date": "2026-03-21",
+        "amountMinor": 575000,
+        "counterparty": "Delta Raw Materials Ltd"
+      },
+      {
+        "id": "DM3-2",
+        "docNumber": "BILL-2026-572",
+        "date": "2026-05-16",
+        "amountMinor": 1380000,
+        "counterparty": "Metro Freight Services"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM3-1.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

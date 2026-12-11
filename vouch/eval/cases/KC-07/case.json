@@ -1,0 +1,35 @@
+{
+  "id": "KC-07",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-07",
+    "ref": "PBC-KC-07",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Clean schedule + report with stray non-report PDF",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 75000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-summary.xlsx",
+    "ar-summary-report.pdf",
+    "delivery-note.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

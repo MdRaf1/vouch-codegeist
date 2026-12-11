@@ -381,8 +381,14 @@ export async function loadDemoEngagementWithDeps(
     for (const demoReq of toCreate) {
       const summary = `${demoReq.ref} — ${demoReq.title}`;
       const description =
-        `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodStart} to ${periodEnd}). ` +
-        `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`;
+        demoReq.kind === 'sample'
+          ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodStart} to ${periodEnd}). ` +
+            `Please attach supporting PDF documents for the ${demoReq.sampleLines.length} requested sample items.`
+          : demoReq.kind === 'schedule'
+            ? `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodStart} to ${periodEnd}). ` +
+              `Please attach the schedule and system report as at ${demoReq.schedule?.asAt ?? periodEnd}.`
+            : `Audit request ${demoReq.ref} (${demoReq.area}) for ${entityName} (${periodStart} to ${periodEnd}). ` +
+              `Please attach the supporting statement covering ${demoReq.document?.periodStart ?? periodStart} to ${demoReq.document?.periodEnd ?? periodEnd}.`;
 
       const createdReq = await postServiceDeskRequest(
         serviceDeskId,
@@ -401,6 +407,8 @@ export async function loadDemoEngagementWithDeps(
         kind: demoReq.kind,
         title: demoReq.title,
         sampleLines: demoReq.sampleLines,
+        ...(demoReq.schedule ? { schedule: demoReq.schedule } : {}),
+        ...(demoReq.document ? { document: demoReq.document } : {}),
         status: 'requested',
       };
       await deps.repo.saveRequest(meta);

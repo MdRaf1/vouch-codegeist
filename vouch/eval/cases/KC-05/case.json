@@ -1,0 +1,34 @@
+{
+  "id": "KC-05",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-05",
+    "ref": "PBC-KC-05",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Clean prepayments CSV schedule within TB tolerance",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 10000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "prepayments.csv",
+    "prepayments-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

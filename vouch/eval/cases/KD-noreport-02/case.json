@@ -1,0 +1,35 @@
+{
+  "id": "KD-noreport-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-NR2",
+    "ref": "PBC-KD-NR2",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory XLSX uploaded without system report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 42000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inventory.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source"
+}

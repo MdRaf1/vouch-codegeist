@@ -1,0 +1,37 @@
+{
+  "id": "DD-acct-02",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-A2",
+    "ref": "PBC-DD-A2",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Masked account ending 7741 instead of 4471",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-masked-wrong.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ACCOUNT"
+    ]
+  },
+  "defect": "linked"
+}

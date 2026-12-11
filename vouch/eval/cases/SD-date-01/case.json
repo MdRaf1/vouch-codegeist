@@ -1,0 +1,47 @@
+{
+  "id": "SD-date-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-D1",
+    "ref": "PBC-SD-D1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Invoice date wrong month",
+    "sampleLines": [
+      {
+        "id": "DD1-1",
+        "docNumber": "INV-2026-531",
+        "date": "2026-01-15",
+        "amountMinor": 1150000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "DD1-2",
+        "docNumber": "INV-2026-532",
+        "date": "2026-03-20",
+        "amountMinor": 920000,
+        "counterparty": "Harbour Freight Co"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DD1-1.pdf",
+    "DD1-2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "KD-blank-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-B2",
+    "ref": "PBC-KD-B2",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "AP schedule has 2 rows with blank amount cells",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 60000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ap-blank.xlsx",
+    "ap-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete"
+}

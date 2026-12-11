@@ -44,13 +44,27 @@ describe('fixture determinism and demoData', () => {
 
   test('DEMO_ENGAGEMENT matches expected structure and generated good files', () => {
     expect(DEMO_ENGAGEMENT.name).toBe('FY2026 audit — Acme Trading Ltd');
-    expect(DEMO_ENGAGEMENT.requests).toHaveLength(3);
+    expect(DEMO_ENGAGEMENT.requests).toHaveLength(5);
     expect(DEMO_ENGAGEMENT.requests[0].ref).toBe('PBC-001');
     expect(DEMO_ENGAGEMENT.requests[0].sampleLines).toHaveLength(10);
     expect(DEMO_ENGAGEMENT.requests[1].ref).toBe('PBC-002');
     expect(DEMO_ENGAGEMENT.requests[1].sampleLines).toHaveLength(5);
     expect(DEMO_ENGAGEMENT.requests[2].ref).toBe('PBC-003');
     expect(DEMO_ENGAGEMENT.requests[2].sampleLines).toHaveLength(5);
+    expect(DEMO_ENGAGEMENT.requests[3].ref).toBe('PBC-010');
+    expect(DEMO_ENGAGEMENT.requests[3].kind).toBe('schedule');
+    expect(DEMO_ENGAGEMENT.requests[3].schedule).toEqual({
+      asAt: '2026-12-31',
+      tbAmountMinor: 128435000,
+    });
+    expect(DEMO_ENGAGEMENT.requests[4].ref).toBe('PBC-020');
+    expect(DEMO_ENGAGEMENT.requests[4].kind).toBe('document');
+    expect(DEMO_ENGAGEMENT.requests[4].document).toEqual({
+      accountRef: '4471',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31',
+      monthly: false,
+    });
 
     for (const req of DEMO_ENGAGEMENT.requests) {
       for (const line of req.sampleLines) {

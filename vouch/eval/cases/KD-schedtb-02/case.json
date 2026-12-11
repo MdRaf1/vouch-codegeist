@@ -1,0 +1,36 @@
+{
+  "id": "KD-schedtb-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-schedtb-02",
+    "ref": "PBC-KD-schedtb-02",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "AP schedule off by 15,000 from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 84210000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "schedule.xlsx",
+    "system-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source"
+}

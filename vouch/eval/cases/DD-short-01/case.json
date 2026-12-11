@@ -1,0 +1,37 @@
+{
+  "id": "DD-short-01",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-S1",
+    "ref": "PBC-DD-S1",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement ends early (20 Dec instead of 31 Dec)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-short-end.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete"
+}

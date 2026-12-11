@@ -1,0 +1,36 @@
+{
+  "id": "KC-08",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-08",
+    "ref": "PBC-KC-08",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Schedule with scanned PDF report (abstention)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 50000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing.xlsx",
+    "ar-report-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "NOT_FOUND_YET"
+    ]
+  },
+  "defect": null
+}

@@ -1,0 +1,36 @@
+{
+  "id": "DC-04",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-04",
+    "ref": "PBC-DC-04",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean Nov-Dec monthly statements",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "3390",
+      "periodStart": "2026-11-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nov-3390.pdf",
+    "dec-3390.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

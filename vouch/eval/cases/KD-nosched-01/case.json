@@ -1,0 +1,35 @@
+{
+  "id": "KD-nosched-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-NS1",
+    "ref": "PBC-KD-NS1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "PDF report uploaded without schedule",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_SCHEDULE"
+    ]
+  },
+  "defect": "source"
+}

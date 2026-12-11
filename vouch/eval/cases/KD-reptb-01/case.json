@@ -1,0 +1,36 @@
+{
+  "id": "KD-reptb-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-RT1",
+    "ref": "PBC-KD-RT1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "PDF system report total mismatches TB (schedule matches)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing.xlsx",
+    "ar-ageing-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "REPORT_TB_MISMATCH"
+    ]
+  },
+  "defect": "source"
+}

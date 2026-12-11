@@ -1,0 +1,34 @@
+{
+  "id": "KC-03",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-03",
+    "ref": "PBC-KC-03",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Clean inventory schedule with subtotals + PDF report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 56000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "inventory-valuation.xlsx",
+    "inventory-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

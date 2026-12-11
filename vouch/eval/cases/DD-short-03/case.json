@@ -1,0 +1,39 @@
+{
+  "id": "DD-short-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-S3",
+    "ref": "PBC-DD-S3",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Q4 monthly where Dec statement is cut short (to 15 Dec)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "q4-oct.pdf",
+    "q4-nov.pdf",
+    "q4-dec-short.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete"
+}

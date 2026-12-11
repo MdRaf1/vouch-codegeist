@@ -1,0 +1,61 @@
+{
+  "id": "SC-04",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-04",
+    "ref": "PBC-SC-04",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sales sample — mixed layouts A/B/C",
+    "sampleLines": [
+      {
+        "id": "E04-1",
+        "docNumber": "INV-2026-421",
+        "date": "2026-01-20",
+        "amountMinor": 1058000,
+        "counterparty": "Orion Electronics PLC"
+      },
+      {
+        "id": "E04-2",
+        "docNumber": "INV-2026-422",
+        "date": "2026-02-25",
+        "amountMinor": 2070000,
+        "counterparty": "Vanguard Industrial Co"
+      },
+      {
+        "id": "E04-3",
+        "docNumber": "INV-2026-423",
+        "date": "2026-04-19",
+        "amountMinor": 1610000,
+        "counterparty": "Beacon Hardware Ltd"
+      },
+      {
+        "id": "E04-4",
+        "docNumber": "INV-2026-424",
+        "date": "2026-07-14",
+        "amountMinor": 3450000,
+        "counterparty": "Atlas Distribution Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E04-1.pdf",
+    "E04-2.pdf",
+    "E04-3.pdf",
+    "E04-4.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

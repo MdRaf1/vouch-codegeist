@@ -1,0 +1,33 @@
+{
+  "id": "KC-04",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-04",
+    "ref": "PBC-KC-04",
+    "area": "Fixed Assets",
+    "kind": "schedule",
+    "title": "Clean fixed assets XLSX (serial date, string amounts, no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "fa-register.xlsx",
+    "fa-summary-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

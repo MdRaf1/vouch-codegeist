@@ -1,0 +1,36 @@
+{
+  "id": "KD-blank-03",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-B3",
+    "ref": "PBC-KD-B3",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments CSV has blank amount cell",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 18000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "prepayments-blank.csv",
+    "prepayments-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "DD-months-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-M3",
+    "ref": "PBC-DD-M3",
+    "area": "Cash",
+    "kind": "document",
+    "title": "4-month monthly statements (Sep-Dec) missing November",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8820",
+      "periodStart": "2026-09-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt-sep.pdf",
+    "stmt-oct.pdf",
+    "stmt-dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": "complete"
+}

@@ -1,0 +1,8 @@
+Report Name,Payables System Report
+As at,2026-09-30
+Run Date,05 Jan 2027
+
+Account,Balance
+Account A,"300,000.00"
+Account B,"200,000.00"
+Grand Total,"500,000.00"

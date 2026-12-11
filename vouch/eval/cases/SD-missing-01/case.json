@@ -1,0 +1,54 @@
+{
+  "id": "SD-missing-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-01",
+    "ref": "PBC-SD-missing-01",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Missing 1 of 3 sales invoices",
+    "sampleLines": [
+      {
+        "id": "DM1-1",
+        "docNumber": "INV-2026-551",
+        "date": "2026-01-18",
+        "amountMinor": 1150000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "DM1-2",
+        "docNumber": "INV-2026-552",
+        "date": "2026-02-22",
+        "amountMinor": 920000,
+        "counterparty": "Harbour Freight Co"
+      },
+      {
+        "id": "DM1-3",
+        "docNumber": "INV-2026-553",
+        "date": "2026-03-19",
+        "amountMinor": 1725000,
+        "counterparty": "Meridian Retail Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM1-1.pdf",
+    "DM1-2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

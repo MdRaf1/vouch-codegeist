@@ -1,0 +1,36 @@
+{
+  "id": "KD-blank-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-B1",
+    "ref": "PBC-KD-B1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "AR schedule has 1 row with blank balance cell",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 90000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-blank.xlsx",
+    "ar-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete"
+}

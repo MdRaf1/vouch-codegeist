@@ -1,0 +1,39 @@
+{
+  "id": "DC-09",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-09",
+    "ref": "PBC-DC-09",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Q4 monthly with scanned Dec statement (abstention)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt-oct.pdf",
+    "stmt-nov.pdf",
+    "stmt-dec-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": null
+}

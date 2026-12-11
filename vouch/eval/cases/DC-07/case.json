@@ -1,0 +1,36 @@
+{
+  "id": "DC-07",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DC-07",
+    "ref": "PBC-DC-07",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Clean statement with subsidiary entity override",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Holdings PLC",
+      "accountRef": "5519",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-holdings.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

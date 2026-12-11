@@ -1,0 +1,46 @@
+{
+  "id": "SC-09",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-09",
+    "ref": "PBC-SC-09",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sample with stray delivery note (warning only)",
+    "sampleLines": [
+      {
+        "id": "E09-1",
+        "docNumber": "INV-2026-471",
+        "date": "2026-08-14",
+        "amountMinor": 950000,
+        "counterparty": "Crown Cold Storage"
+      },
+      {
+        "id": "E09-2",
+        "docNumber": "INV-2026-472",
+        "date": "2026-08-24",
+        "amountMinor": 1320000,
+        "counterparty": "Keystone Beverages Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E09-1.pdf",
+    "E09-2.pdf",
+    "delivery-note.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

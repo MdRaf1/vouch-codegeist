@@ -1,0 +1,53 @@
+{
+  "id": "SC-03",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-03",
+    "ref": "PBC-SC-03",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Clean purchase sample — Layout C ISO dates",
+    "sampleLines": [
+      {
+        "id": "E03-1",
+        "docNumber": "BILL-2026-411",
+        "date": "2026-03-19",
+        "amountMinor": 575000,
+        "counterparty": "Delta Raw Materials Ltd"
+      },
+      {
+        "id": "E03-2",
+        "docNumber": "BILL-2026-412",
+        "date": "2026-07-24",
+        "amountMinor": 1380000,
+        "counterparty": "Metro Freight Services"
+      },
+      {
+        "id": "E03-3",
+        "docNumber": "BILL-2026-413",
+        "date": "2026-09-30",
+        "amountMinor": 977500,
+        "counterparty": "Apex Packaging Corp"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E03-1.pdf",
+    "E03-2.pdf",
+    "E03-3.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

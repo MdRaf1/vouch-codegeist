@@ -1,0 +1,65 @@
+{
+  "id": "SC-05",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-05",
+    "ref": "PBC-SC-05",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean merged 5-invoice PDF with multi-page invoice",
+    "sampleLines": [
+      {
+        "id": "E05-1",
+        "docNumber": "INV-2026-431",
+        "date": "2026-08-15",
+        "amountMinor": 5420000,
+        "counterparty": "Pacific Rim Traders"
+      },
+      {
+        "id": "E05-2",
+        "docNumber": "INV-2026-432",
+        "date": "2026-08-28",
+        "amountMinor": 1265000,
+        "counterparty": "Silverline Exports Ltd"
+      },
+      {
+        "id": "E05-3",
+        "docNumber": "INV-2026-433",
+        "date": "2026-09-14",
+        "amountMinor": 1932000,
+        "counterparty": "Redwood Supply Co"
+      },
+      {
+        "id": "E05-4",
+        "docNumber": "INV-2026-434",
+        "date": "2026-10-15",
+        "amountMinor": 874000,
+        "counterparty": "Crown Cold Storage"
+      },
+      {
+        "id": "E05-5",
+        "docNumber": "INV-2026-435",
+        "date": "2026-10-22",
+        "amountMinor": 2875000,
+        "counterparty": "Keystone Beverages Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "merged-batch.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

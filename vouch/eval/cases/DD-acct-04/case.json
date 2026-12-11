@@ -1,0 +1,39 @@
+{
+  "id": "DD-acct-04",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-A4",
+    "ref": "PBC-DD-A4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Q4 monthly statements where December is wrong account 6610",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "q4-oct.pdf",
+    "q4-nov.pdf",
+    "q4-dec-wrong-acct.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ACCOUNT"
+    ]
+  },
+  "defect": "linked"
+}

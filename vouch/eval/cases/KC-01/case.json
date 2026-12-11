@@ -1,0 +1,34 @@
+{
+  "id": "KC-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KC-01",
+    "ref": "PBC-KC-01",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Clean AR ageing XLSX + PDF report matching TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing.xlsx",
+    "ar-ageing-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

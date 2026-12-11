@@ -1,0 +1,56 @@
+{
+  "id": "SC-11",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-11",
+    "ref": "PBC-SC-11",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Sample with scanned PDF for 3rd line (abstention)",
+    "sampleLines": [
+      {
+        "id": "E11-1",
+        "docNumber": "INV-2026-491",
+        "date": "2026-10-14",
+        "amountMinor": 1400000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "E11-2",
+        "docNumber": "INV-2026-492",
+        "date": "2026-10-20",
+        "amountMinor": 980000,
+        "counterparty": "Harbour Freight Co"
+      },
+      {
+        "id": "E11-3",
+        "docNumber": "INV-2026-493",
+        "date": "2026-10-28",
+        "amountMinor": 2100000,
+        "counterparty": "Meridian Retail Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E11-1.pdf",
+    "E11-2.pdf",
+    "E11-3-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "NOT_FOUND_YET",
+      "SCANNED_PDF"
+    ]
+  },
+  "defect": null
+}

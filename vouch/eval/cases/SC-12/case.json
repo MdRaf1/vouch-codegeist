@@ -1,0 +1,40 @@
+{
+  "id": "SC-12",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-12",
+    "ref": "PBC-SC-12",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Single-line sample with scanned PDF (abstention)",
+    "sampleLines": [
+      {
+        "id": "E12-1",
+        "docNumber": "BILL-2026-499",
+        "date": "2026-11-19",
+        "amountMinor": 650000,
+        "counterparty": "Delta Raw Materials Ltd"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bill-scan.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "NOT_FOUND_YET",
+      "SCANNED_PDF"
+    ]
+  },
+  "defect": null
+}

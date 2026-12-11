@@ -1,0 +1,69 @@
+{
+  "id": "SD-missing-02",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SD-missing-02",
+    "ref": "PBC-SD-missing-02",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Missing 2 of 5 sales invoices",
+    "sampleLines": [
+      {
+        "id": "DM2-1",
+        "docNumber": "INV-2026-561",
+        "date": "2026-04-14",
+        "amountMinor": 736000,
+        "counterparty": "Summit Packaging Inc"
+      },
+      {
+        "id": "DM2-2",
+        "docNumber": "INV-2026-562",
+        "date": "2026-05-19",
+        "amountMinor": 2530000,
+        "counterparty": "Bluewater Foods Ltd"
+      },
+      {
+        "id": "DM2-3",
+        "docNumber": "INV-2026-563",
+        "date": "2026-06-22",
+        "amountMinor": 1437500,
+        "counterparty": "Crestline Textiles Ltd"
+      },
+      {
+        "id": "DM2-4",
+        "docNumber": "INV-2026-564",
+        "date": "2026-07-15",
+        "amountMinor": 1058000,
+        "counterparty": "Orion Electronics PLC"
+      },
+      {
+        "id": "DM2-5",
+        "docNumber": "INV-2026-565",
+        "date": "2026-08-21",
+        "amountMinor": 2070000,
+        "counterparty": "Vanguard Industrial Co"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DM2-1.pdf",
+    "DM2-3.pdf",
+    "DM2-5.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete"
+}

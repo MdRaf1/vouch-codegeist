@@ -1,0 +1,53 @@
+{
+  "id": "SC-06",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-06",
+    "ref": "PBC-SC-06",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sample with credit note",
+    "sampleLines": [
+      {
+        "id": "E06-1",
+        "docNumber": "INV-2026-441",
+        "date": "2026-11-14",
+        "amountMinor": 1500000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "E06-2",
+        "docNumber": "CN-2026-442",
+        "date": "2026-11-25",
+        "amountMinor": -125000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "E06-3",
+        "docNumber": "INV-2026-443",
+        "date": "2026-12-02",
+        "amountMinor": 840000,
+        "counterparty": "Harbour Freight Co"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E06-1.pdf",
+    "E06-2.pdf",
+    "E06-3.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

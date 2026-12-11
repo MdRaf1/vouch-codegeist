@@ -1,0 +1,35 @@
+{
+  "id": "KD-noreport-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-NR1",
+    "ref": "PBC-KD-NR1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "AR ageing XLSX uploaded without system report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 128435000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ar-ageing.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source"
+}

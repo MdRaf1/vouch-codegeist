@@ -1,0 +1,53 @@
+{
+  "id": "SC-01",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-SC-01",
+    "ref": "PBC-SC-01",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Clean sales sample — Layout A DMY",
+    "sampleLines": [
+      {
+        "id": "E01-1",
+        "docNumber": "INV-2026-401",
+        "date": "2026-01-15",
+        "amountMinor": 1150000,
+        "counterparty": "Northbridge Logistics Ltd"
+      },
+      {
+        "id": "E01-2",
+        "docNumber": "INV-2026-402",
+        "date": "2026-02-18",
+        "amountMinor": 920000,
+        "counterparty": "Harbour Freight Co"
+      },
+      {
+        "id": "E01-3",
+        "docNumber": "INV-2026-403",
+        "date": "2026-03-22",
+        "amountMinor": 1725000,
+        "counterparty": "Meridian Retail Group"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "E01-1.pdf",
+    "E01-2.pdf",
+    "E01-3.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null
+}

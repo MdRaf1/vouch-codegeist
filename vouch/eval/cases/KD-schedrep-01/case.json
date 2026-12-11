@@ -1,0 +1,35 @@
+{
+  "id": "KD-schedrep-01",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-KD-SR1",
+    "ref": "PBC-KD-SR1",
+    "area": "Fixed Assets",
+    "kind": "schedule",
+    "title": "Fixed assets XLSX disagrees with PDF report (no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "fa-register.xlsx",
+    "fa-report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_REPORT_MISMATCH"
+    ]
+  },
+  "defect": "source"
+}

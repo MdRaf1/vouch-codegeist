@@ -188,7 +188,7 @@ test('createDemoRequest throws when Questions for finance request type is not fo
   );
 });
 
-test('loadDemoEngagement creates 3 requests, saves settings, and is idempotent on second call', async () => {
+test('loadDemoEngagement creates 5 requests, saves settings, and is idempotent on second call', async () => {
   const repo = createRepo(makeMemoryKvs());
   let postCount = 0;
   const postBodies: Array<Record<string, unknown>> = [];
@@ -232,14 +232,14 @@ test('loadDemoEngagement creates 3 requests, saves settings, and is idempotent o
   });
 
   expect(first).toEqual({
-    created: ['VCH-1', 'VCH-2', 'VCH-3'],
+    created: ['VCH-1', 'VCH-2', 'VCH-3', 'VCH-4', 'VCH-5'],
     skipped: [],
   });
-  expect(postCount).toBe(3);
+  expect(postCount).toBe(5);
   expect(postBodies.every((b) => b.raiseOnBehalfOf === 'acc-judge-123')).toBe(true);
 
   const storedRequests = await repo.listRequests();
-  expect(storedRequests).toHaveLength(3);
+  expect(storedRequests).toHaveLength(5);
   for (let i = 0; i < DEMO_ENGAGEMENT.requests.length; i += 1) {
     const expected = DEMO_ENGAGEMENT.requests[i];
     expect(storedRequests[i]).toEqual({
@@ -249,9 +249,19 @@ test('loadDemoEngagement creates 3 requests, saves settings, and is idempotent o
       kind: expected.kind,
       title: expected.title,
       sampleLines: expected.sampleLines,
+      ...(expected.schedule ? { schedule: expected.schedule } : {}),
+      ...(expected.document ? { document: expected.document } : {}),
       status: 'requested',
     });
   }
+
+  expect(storedRequests[3].schedule).toEqual({ asAt: '2026-12-31', tbAmountMinor: 128435000 });
+  expect(storedRequests[4].document).toEqual({
+    accountRef: '4471',
+    periodStart: '2026-12-01',
+    periodEnd: '2026-12-31',
+    monthly: false,
+  });
 
   const savedSettings = await repo.getSettings();
   expect(savedSettings).toEqual({
@@ -282,9 +292,9 @@ test('loadDemoEngagement creates 3 requests, saves settings, and is idempotent o
 
   expect(second).toEqual({
     created: [],
-    skipped: ['PBC-001', 'PBC-002', 'PBC-003'],
+    skipped: ['PBC-001', 'PBC-002', 'PBC-003', 'PBC-010', 'PBC-020'],
   });
-  expect(postCount).toBe(3);
+  expect(postCount).toBe(5);
 });
 
 test('getSetup and saveSetup return defaults and persist updates', async () => {

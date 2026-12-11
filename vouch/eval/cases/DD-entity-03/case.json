@@ -1,0 +1,37 @@
+{
+  "id": "DD-entity-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-DD-entity-03",
+    "ref": "PBC-DD-entity-03",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement for wrong entity (Harbour Retail Group Ltd)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-wrong-entity.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ENTITY"
+    ]
+  },
+  "defect": "linked"
+}
