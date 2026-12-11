@@ -1,0 +1,38 @@
+{
+  "id": "GV5-xlsx-report-only-06",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV5-06",
+    "ref": "PBC-GV5-06",
+    "area": "General Ledger",
+    "kind": "schedule",
+    "title": "XLSX GL report uploaded without schedule",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gl-balances-export.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_SCHEDULE"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "gap-v5"
+  ]
+}

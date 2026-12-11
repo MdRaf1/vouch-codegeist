@@ -46,10 +46,13 @@ const TAX_ONLY_LINE_RE =
   /^(?:(?:total\s+)?(?:vat|gst|sales\s+tax|tax)|(?:vat|gst|sales\s+tax|tax)\s+total)\b/i;
 
 const STRONG_TOTAL_RE =
-  /\b(?:grand\s+total|invoice\s+total|bill\s+total|credit\s+total|total\s+amount\s+due|amount\s+due|total\s+due|balance\s+due|amount\s+payable|total\s+payable|net\s+payable|amount\s+debited|amount\s+credited)\b/i;
+  /\b(?:grand\s+total|invoice\s+total|bill\s+total|credit\s+total|credit\s+amount|debit\s+amount|net\s+value|total\s+amount\s+due|amount\s+due|total\s+due|balance\s+due|amount\s+payable|total\s+payable|net\s+payable|amount\s+debited|amount\s+credited)\b/i;
 
 const PLAIN_TOTAL_RE =
-  /(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal(?:\s+amount)?\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)/i;
+  /(?:(?<!\b(?:vat|gst|sales\s+tax|tax)\s+)\btotal(?:\s+amount)?\b(?!\s*(?:qty|quantity|units|items|weight|pages|vat|gst|sales\s+tax|tax)\b)|(?<!\b(?:opening|beginning)\s+)\bbalance\b(?!\s+(?:b\/f|brought\s+forward)\b))/i;
+
+const CREDIT_DOC_RE = /\bcredit\s+(?:note|memo|amount)\b/i;
+const TRAILING_CR_RE = /\bcr\.?$/i;
 
 const TRAILING_LABEL_ONLY_RE =
   /^[\s:\-|]*(?:\(?\s*(?:[Bb][Dd][Tt]|[Tt][Kk]\.?|[Uu][Ss][Dd]|[Ee][Uu][Rr]|[Gg][Bb][Pp]|[Ii][Nn][Rr]|[$€£¥₹৳]|[A-Z]{3})\s*\)?[\s:\-|]*)?$/;
@@ -358,10 +361,18 @@ function verifyAmount(
   line: SampleLine,
   toleranceMinor: number
 ): DocEvidence['amount'] {
+  const isCreditDoc = CREDIT_DOC_RE.test(text);
   const allTokens = scanMoneyTokens(text);
   for (const tok of allTokens) {
     if (Math.abs(tok.minor - line.amountMinor) <= toleranceMinor) {
       return { status: 'confirmed', foundMinor: tok.minor };
+    }
+    if (
+      line.amountMinor < 0 &&
+      (isCreditDoc || TRAILING_CR_RE.test(tok.raw)) &&
+      Math.abs(Math.abs(tok.minor) - Math.abs(line.amountMinor)) <= toleranceMinor
+    ) {
+      return { status: 'confirmed', foundMinor: -Math.abs(tok.minor) };
     }
   }
 
@@ -369,6 +380,13 @@ function verifyAmount(
   if (labeledTotal !== null) {
     if (Math.abs(labeledTotal - line.amountMinor) <= toleranceMinor) {
       return { status: 'confirmed', foundMinor: labeledTotal };
+    }
+    if (
+      line.amountMinor < 0 &&
+      isCreditDoc &&
+      Math.abs(Math.abs(labeledTotal) - Math.abs(line.amountMinor)) <= toleranceMinor
+    ) {
+      return { status: 'confirmed', foundMinor: -Math.abs(labeledTotal) };
     }
     return { status: 'mismatch', foundMinor: labeledTotal };
   }

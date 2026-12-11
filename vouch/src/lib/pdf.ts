@@ -4,7 +4,7 @@ const MIN_READABLE_TOKENS = 3;
 const HAS_ALNUM = /[\p{L}\p{N}]/u;
 const SCANNER_WATERMARK_RE =
   /\b(?:scanned\s+(?:by|with)|camscanner|adobe\s+scan)\b/gi;
-const PAGE_MARKER_RE = /\bpage\s+\d+\s+of\s+\d+\b/gi;
+const PAGE_MARKER_RE = /\bpage\s+\d+\s*(?:of|\/)\s*\d+\b/gi;
 
 export async function extractPdfPages(bytes: Uint8Array): Promise<string[]> {
   const copy = new Uint8Array(bytes.byteLength);

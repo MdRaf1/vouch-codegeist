@@ -1,0 +1,39 @@
+{
+  "id": "GV5-credit-memo-pass-07",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV5-07",
+    "ref": "PBC-GV5-07",
+    "area": "Sales Returns",
+    "kind": "sample",
+    "title": "Credit memo against negative ledger entry",
+    "sampleLines": [
+      {
+        "id": "CM-01",
+        "docNumber": "CN-2026-0041",
+        "date": "2026-10-12",
+        "amountMinor": -150000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "credit-memo-0041.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v5"
+  ]
+}

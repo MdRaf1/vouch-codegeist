@@ -1,0 +1,37 @@
+{
+  "id": "GV5-total-first-pass-04",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV5-04",
+    "ref": "PBC-GV5-04",
+    "area": "Security Deposits",
+    "kind": "schedule",
+    "title": "Security deposits schedule with total row above details",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 5000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "deposits-total-first.xlsx",
+    "deposits-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v5"
+  ]
+}

@@ -1,8 +1,8 @@
-Cases: 111 (60 with a defect, 51 clean)
-Defects caught automatically: 60/60 (100%)
-False bounces on clean files: 0/51
-Needs-review (abstentions): 11/111 (10%)
+Cases: 120 (64 with a defect, 56 clean)
+Defects caught automatically: 64/64 (100%)
+False bounces on clean files: 0/56
+Needs-review (abstentions): 12/120 (10%)
 Wrong reason (failed, but not with the expected code): 0
-Per kind: sample 21/21 caught · schedule 21/21 caught · document 18/18 caught
+Per kind: sample 22/22 caught · schedule 23/23 caught · document 19/19 caught
 
 No cases differed from expected.

@@ -4888,6 +4888,432 @@ export async function generateAllEvalCases(
     });
   }
 
+
+  // --- Held-out v5 gap cases (9 cases, tagged "gap-v5") ---
+  {
+    const makeLinesPdf = async (
+      lines: { text: string; bold?: boolean; size?: number }[]
+    ): Promise<Buffer> => {
+      const { doc, font, bold } = await createDeterministicPdf();
+      const page = doc.addPage([595, 842]);
+      drawLines(page, lines, font, bold);
+      return Buffer.from(await doc.save());
+    };
+    const makeMultiPageLinesPdf = async (
+      pageLinesList: { text: string; bold?: boolean; size?: number }[][]
+    ): Promise<Buffer> => {
+      const { doc, font, bold } = await createDeterministicPdf();
+      for (const lines of pageLinesList) {
+        const page = doc.addPage([595, 842]);
+        drawLines(page, lines, font, bold);
+      }
+      return Buffer.from(await doc.save());
+    };
+    const makeAoaXlsx = (rows: (string | number | null)[][]): Buffer => {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+      return Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
+    };
+
+    // 1. GV5-thousands-pass-01: schedule in BDT '000 tying to TB/report -> pass
+    addCase({
+      caseJson: {
+        id: "GV5-thousands-pass-01",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-01",
+          ref: "PBC-GV5-01",
+          area: "Security Deposits",
+          kind: "schedule",
+          title: "Security deposits schedule in BDT '000",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 2150000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["deposits-000.xlsx", "deposits-report.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "deposits-000.xlsx",
+          data: makeAoaXlsx([
+            ["Security Deposits Schedule (Amounts in BDT '000)"],
+            ["As at", "31 Dec 2026"],
+            ["Description", "Amount"],
+            ["Office lease deposit", 12500],
+            ["Warehouse lease deposit", 9000],
+            ["Total", 21500],
+          ]),
+        },
+        {
+          name: "deposits-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Security Deposits Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Office lease deposit       12,500,000.00" },
+            { text: "Warehouse lease deposit     9,000,000.00" },
+            { text: "Grand Total                21,500,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 2. GV5-units-uncertain-02: same schedule WITHOUT units label -> review (SCHEDULE_UNITS_UNCERTAIN)
+    addCase({
+      caseJson: {
+        id: "GV5-units-uncertain-02",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-02",
+          ref: "PBC-GV5-02",
+          area: "Security Deposits",
+          kind: "schedule",
+          title: "Security deposits schedule missing thousands label",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 2150000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["deposits-unlabeled.xlsx", "deposits-report.pdf"],
+        expected: { overall: "review", codes: ["SCHEDULE_UNITS_UNCERTAIN"] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "deposits-unlabeled.xlsx",
+          data: makeAoaXlsx([
+            ["Security Deposits Schedule"],
+            ["As at", "31 Dec 2026"],
+            ["Description", "Amount"],
+            ["Office lease deposit", 12500],
+            ["Warehouse lease deposit", 9000],
+            ["Total", 21500],
+          ]),
+        },
+        {
+          name: "deposits-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Security Deposits Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Office lease deposit       12,500,000.00" },
+            { text: "Warehouse lease deposit     9,000,000.00" },
+            { text: "Grand Total                21,500,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 3. GV5-page-slash-missing-03: bank statement with 1/3 and 3/3 only -> fail (PAGES_MISSING)
+    addCase({
+      caseJson: {
+        id: "GV5-page-slash-missing-03",
+        kind: "document",
+        meta: {
+          issueKey: "VCH-GV5-03",
+          ref: "PBC-GV5-03",
+          area: "Cash",
+          kind: "document",
+          title: "Bank statement with compact 1/3 and 3/3 page markers",
+          sampleLines: [],
+          status: "submitted",
+          document: {
+            entityName: "Acme Trading Ltd",
+            accountRef: "4471",
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-31",
+            monthly: false,
+          },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["bank-stmt-missing-p2.pdf"],
+        expected: { overall: "fail", codes: ["PAGES_MISSING"] },
+        defect: "complete",
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "bank-stmt-missing-p2.pdf",
+          data: await makeMultiPageLinesPdf([
+            [
+              { text: "Harbour Commercial Bank", bold: true },
+              { text: "Account Holder: Acme Trading Ltd" },
+              { text: "Account Number: 100234471" },
+              { text: "Statement Period: 01/12/2026 to 31/12/2026" },
+              { text: "Opening Balance: 100,000.00" },
+              { text: "1/3" },
+            ],
+            [
+              { text: "Harbour Commercial Bank", bold: true },
+              { text: "Account Holder: Acme Trading Ltd" },
+              { text: "Account Number: 100234471" },
+              { text: "Closing Balance: 125,000.00" },
+              { text: "3/3" },
+            ],
+          ]),
+        },
+      ],
+    });
+
+    // 4. GV5-total-first-pass-04: total row above detail rows, clean -> pass
+    addCase({
+      caseJson: {
+        id: "GV5-total-first-pass-04",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-04",
+          ref: "PBC-GV5-04",
+          area: "Security Deposits",
+          kind: "schedule",
+          title: "Security deposits schedule with total row above details",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 5000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["deposits-total-first.xlsx", "deposits-report.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "deposits-total-first.xlsx",
+          data: makeAoaXlsx([
+            ["Security Deposits Schedule"],
+            ["As at", "31 Dec 2026"],
+            ["Description", "Amount"],
+            ["Total security deposits", 50000],
+            ["Office lease", 30000],
+            ["Warehouse lease", 20000],
+          ]),
+        },
+        {
+          name: "deposits-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Security Deposits Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Office lease         30,000.00" },
+            { text: "Warehouse lease      20,000.00" },
+            { text: "Grand Total          50,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 5. GV5-total-first-blank-05: total row above detail rows with blank detail amount -> fail (BLANK_AMOUNTS)
+    addCase({
+      caseJson: {
+        id: "GV5-total-first-blank-05",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-05",
+          ref: "PBC-GV5-05",
+          area: "Security Deposits",
+          kind: "schedule",
+          title: "Security deposits schedule with total row above details and blank row",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 5000000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["deposits-total-first-blank.xlsx", "deposits-report.pdf"],
+        expected: { overall: "fail", codes: ["BLANK_AMOUNTS"] },
+        defect: "complete",
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "deposits-total-first-blank.xlsx",
+          data: makeAoaXlsx([
+            ["Security Deposits Schedule"],
+            ["As at", "31 Dec 2026"],
+            ["Description", "Amount"],
+            ["Total security deposits", 50000],
+            ["Office lease", 30000],
+            ["Warehouse lease", ""],
+            ["Utility deposit", 20000],
+          ]),
+        },
+        {
+          name: "deposits-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Security Deposits Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Office lease         30,000.00" },
+            { text: "Warehouse lease          0.00" },
+            { text: "Utility deposit      20,000.00" },
+            { text: "Grand Total          50,000.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 6. GV5-xlsx-report-only-06: XLSX ledger export with Report + Run date uploaded alone -> fail (NO_SCHEDULE)
+    addCase({
+      caseJson: {
+        id: "GV5-xlsx-report-only-06",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-06",
+          ref: "PBC-GV5-06",
+          area: "General Ledger",
+          kind: "schedule",
+          title: "XLSX GL report uploaded without schedule",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 6850000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["gl-balances-export.xlsx"],
+        expected: { overall: "fail", codes: ["NO_SCHEDULE"] },
+        defect: "source",
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "gl-balances-export.xlsx",
+          data: makeAoaXlsx([
+            ["Report", "General Ledger Balances"],
+            ["As at", "31 Dec 2026"],
+            ["Run date", "05 Jan 2027"],
+            ["Account", "Balance"],
+            ["Trade Receivables", 68500],
+            ["Total", 68500],
+          ]),
+        },
+      ],
+    });
+
+    // 7. GV5-credit-memo-pass-07: credit memo with Credit amount Cr against negative ledger -> pass
+    addCase({
+      caseJson: {
+        id: "GV5-credit-memo-pass-07",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV5-07",
+          ref: "PBC-GV5-07",
+          area: "Sales Returns",
+          kind: "sample",
+          title: "Credit memo against negative ledger entry",
+          sampleLines: [
+            { id: "CM-01", docNumber: "CN-2026-0041", date: "2026-10-12", amountMinor: -150000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["credit-memo-0041.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "credit-memo-0041.pdf",
+          data: await makeLinesPdf([
+            { text: "CREDIT MEMO", bold: true },
+            { text: "Credit Note No: CN-2026-0041" },
+            { text: "Date: 12/10/2026" },
+            { text: "Customer: Delta Retail Ltd" },
+            { text: "Returned goods adjustment" },
+            { text: "Credit amount 1,500.00 Cr", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 8. GV5-net-value-mismatch-08: invoice with Net value differing from ledger -> fail (AMOUNT_MISMATCH)
+    addCase({
+      caseJson: {
+        id: "GV5-net-value-mismatch-08",
+        kind: "sample",
+        meta: {
+          issueKey: "VCH-GV5-08",
+          ref: "PBC-GV5-08",
+          area: "Purchases",
+          kind: "sample",
+          title: "Invoice with Net value mismatch",
+          sampleLines: [
+            { id: "NV-01", docNumber: "INV-2026-0881", date: "2026-11-05", amountMinor: 12450000 },
+          ],
+          status: "submitted",
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["invoice-0881.pdf"],
+        expected: { overall: "fail", codes: ["AMOUNT_MISMATCH"] },
+        defect: "linked",
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "invoice-0881.pdf",
+          data: await makeLinesPdf([
+            { text: "TAX INVOICE", bold: true },
+            { text: "Invoice No: INV-2026-0881" },
+            { text: "Date: 05/11/2026" },
+            { text: "Supplier: Eastern Industrial Co" },
+            { text: "Net value 1,42,500.00", bold: true },
+          ]),
+        },
+      ],
+    });
+
+    // 9. GV5-balance-dr-report-09: schedule + report with "Balance 68,500.00 Dr" -> pass
+    addCase({
+      caseJson: {
+        id: "GV5-balance-dr-report-09",
+        kind: "schedule",
+        meta: {
+          issueKey: "VCH-GV5-09",
+          ref: "PBC-GV5-09",
+          area: "Receivables",
+          kind: "schedule",
+          title: "Receivables schedule with Balance Dr report",
+          sampleLines: [],
+          status: "submitted",
+          schedule: { asAt: "2026-12-31", tbAmountMinor: 6850000 },
+        },
+        settings: { ...DEFAULT_SETTINGS },
+        files: ["receivables-sched.xlsx", "receivables-balance-report.pdf"],
+        expected: { overall: "pass", codes: [] },
+        defect: null,
+        tags: ["gap-v5"],
+      },
+      blobs: [
+        {
+          name: "receivables-sched.xlsx",
+          data: makeAoaXlsx([
+            ["Trade Receivables Schedule"],
+            ["As at", "31 Dec 2026"],
+            ["Customer", "Amount"],
+            ["Alpha Ltd", 40000],
+            ["Beta Ltd", 28500],
+            ["Total", 68500],
+          ]),
+        },
+        {
+          name: "receivables-balance-report.pdf",
+          data: await makeLinesPdf([
+            { text: "Acme Trading Ltd — Receivables Ledger Report", bold: true },
+            { text: "As at 31 Dec 2026" },
+            { text: "Run date: 05/01/2027" },
+            { text: "Alpha Ltd           40,000.00 Dr" },
+            { text: "Beta Ltd            28,500.00 Dr" },
+            { text: "Balance             68,500.00 Dr", bold: true },
+          ]),
+        },
+      ],
+    });
+  }
+
   // Write all cases deterministically
   const written: EvalCaseJson[] = [];
   for (const entry of cases) {

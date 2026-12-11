@@ -1055,4 +1055,134 @@ describe('formatDisplayDate and client-facing date messages', () => {
     expect(source.reasons.some((r) => r.code === "SCHEDULE_TB_MISMATCH")).toBe(false);
   });
 
+
+  test("passes when schedule title declares BDT '000 and ties to TB and report", () => {
+    const rows = [
+      ["Security Deposits Schedule (Amounts in BDT '000)"],
+      ["As at", "31 Dec 2026"],
+      ["Description", "Amount"],
+      ["Office lease", "12,500"],
+      ["Warehouse lease", "9,000"],
+      ["Total", "21,500"],
+    ];
+    const sheet = summarizeSheet(rows, "DMY");
+    const sched = makeScheduleFile(sheet);
+    const reportText = [
+      "Acme Trading Ltd — Security Deposits Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 21,500,000.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 2150000000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [""], "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(out.overall).toBe("pass");
+  });
+
+  test("returns SCHEDULE_UNITS_UNCERTAIN review (not fail) when schedule differs by x1000 without units label", () => {
+    const rows = [
+      ["Security Deposits Schedule"],
+      ["As at", "31 Dec 2026"],
+      ["Description", "Amount"],
+      ["Office lease", "12,500"],
+      ["Warehouse lease", "9,000"],
+      ["Total", "21,500"],
+    ];
+    const sheet = summarizeSheet(rows, "DMY");
+    const sched = makeScheduleFile(sheet);
+    const reportText = [
+      "Acme Trading Ltd — Security Deposits Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Total: 21,500,000.00",
+    ].join("\n");
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 2150000000 }),
+      [sched, makeReportFile()],
+      { [sched.attachmentId]: [""], "rep-1": [reportText] },
+      baseSettings
+    );
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.verdict).toBe("review");
+    expect(out.overall).toBe("review");
+    const reason = source.reasons.find((r) => r.code === "SCHEDULE_UNITS_UNCERTAIN");
+    expect(reason?.audience).toBe("auditor");
+    expect(reason?.message).toBe(
+      "The schedule looks to be in thousands. Check the units against TB."
+    );
+    expect(source.reasons.some((r) => r.code === "SCHEDULE_TB_MISMATCH")).toBe(false);
+  });
+
+  test("total-first schedule: clean passes with Balance Dr report, blank detail row fails with BLANK_AMOUNTS", () => {
+    const cleanRows = [
+      ["As at", "31 Dec 2026"],
+      ["Description", "Amount"],
+      ["Total security deposits", "68,500.00"],
+      ["Office lease", "40,000.00"],
+      ["Warehouse lease", "28,500.00"],
+    ];
+    const reportText = [
+      "Acme Trading Ltd — Security Deposits Report",
+      "As at 31 Dec 2026",
+      "Run date: 05/01/2027",
+      "Balance 68,500.00 Dr",
+    ].join("\n");
+
+    const cleanSched = makeScheduleFile(summarizeSheet(cleanRows, "DMY"));
+    const cleanOut = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 6850000 }),
+      [cleanSched, makeReportFile()],
+      { [cleanSched.attachmentId]: [""], "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(cleanOut.overall).toBe("pass");
+
+    const blankRows = [
+      ["As at", "31 Dec 2026"],
+      ["Description", "Amount"],
+      ["Total security deposits", "68,500.00"],
+      ["Office lease", "40,000.00"],
+      ["Warehouse lease", ""],
+      ["Utility deposit", "28,500.00"],
+    ];
+    const blankSched = makeScheduleFile(summarizeSheet(blankRows, "DMY"));
+    const blankOut = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 6850000 }),
+      [blankSched, makeReportFile()],
+      { [blankSched.attachmentId]: [""], "rep-1": [reportText] },
+      baseSettings
+    );
+    expect(blankOut.overall).toBe("fail");
+    const complete = blankOut.results.find((r) => r.check === "complete")!;
+    expect(complete.reasons.some((r) => r.code === "BLANK_AMOUNTS")).toBe(true);
+  });
+
+  test("XLSX ledger export with Report + Run date uploaded alone fails with NO_SCHEDULE", () => {
+    const rows = [
+      ["Report", "General Ledger Balances"],
+      ["As at", "31 Dec 2026"],
+      ["Run date", "05 Jan 2027"],
+      ["Account", "Balance"],
+      ["Cash", "68,500.00"],
+      ["Total", "68,500.00"],
+    ];
+    const sheet = summarizeSheet(rows, "DMY");
+    const xlsxReport = makeScheduleFile(sheet, {
+      attachmentId: "xlsx-rep",
+      displayName: "gl-balances.xlsx",
+    });
+    const out = runScheduleChecks(
+      makeMeta({ asAt: "2026-12-31", tbAmountMinor: 6850000 }),
+      [xlsxReport],
+      { "xlsx-rep": ["Report | General Ledger Balances\nAs at | 31 Dec 2026\nRun date | 05 Jan 2027\nTotal | 68,500.00"] },
+      baseSettings
+    );
+    expect(out.overall).toBe("fail");
+    const source = out.results.find((r) => r.check === "source")!;
+    expect(source.reasons.some((r) => r.code === "NO_SCHEDULE")).toBe(true);
+    expect(source.reasons.some((r) => r.code === "NO_REPORT")).toBe(false);
+  });
 });

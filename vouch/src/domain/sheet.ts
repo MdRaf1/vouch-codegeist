@@ -32,6 +32,7 @@ export interface SheetSummary {
   metaDates: SheetMetaDate[];
   reportName: string | null;
   candidateColumns?: SheetCandidateColumn[];
+  unitScale?: 1 | 1000 | 100000 | 1000000;
 }
 
 export const MAX_TEXT_PAGE_CHARS = 6000;
@@ -79,6 +80,28 @@ const INLINE_AS_AT_RE =
   /\b(as\s+at|as\s+on|as\s+of|for\s+the\s+period\s+ended|period\s+end(?:ed|ing)?)\s*[:\-–—,]?\s*(.+)$/i;
 
 const INLINE_LABEL_VALUE_RE = /^([A-Za-z][A-Za-z0-9\s/\-&]{1,40}?)\s*:\s*(.+)$/;
+const FOOTNOTE_ROW_RE = /^(?:prepared\s+by|approved\s+by|reviewed\s+by|checked\s+by|notes?\s*:|source\s*:|printed\b|run\s+date\b)/i;
+
+const UNIT_MILLIONS_RE =
+  /\bin\s+millions?\b|\(\s*(?:[a-z$৳.]+\s+)?millions?\s*\)|\bamounts?\s+in\s+(?:[a-z$৳.]+\s+)?millions?\b/i;
+const UNIT_LAKH_RE =
+  /\bin\s+lakhs?\b|\(\s*(?:[a-z$৳.]+\s+)?lakhs?\s*\)|\bamounts?\s+in\s+(?:[a-z$৳.]+\s+)?lakhs?\b/i;
+const UNIT_THOUSANDS_RE =
+  /(?:^|[\s(a-z$৳.])['’`]000s?\b|\(\s*(?:[a-z$৳.]+\s+)?['’`]?000s?\s*\)|\b(?:tk\.?|bdt|usd|eur|gbp|inr)\s*['’`]000\b|\bin\s+thousands?\b|\bamounts?\s+in\s+(?:[a-z$৳.]+\s+)?(?:['’`]?000s?|thousands?)\b|\(\s*(?:[a-z$৳.]+\s+)?thousands?\s*\)/i;
+
+function detectUnitScale(rows: string[][], headerRowIndex: number): 1 | 1000 | 100000 | 1000000 {
+  const end = headerRowIndex !== -1 ? Math.min(headerRowIndex + 1, rows.length) : Math.min(10, rows.length);
+  for (let r = 0; r < end; r += 1) {
+    for (const cell of rows[r]) {
+      const text = (cell ?? "").trim();
+      if (!text) continue;
+      if (UNIT_MILLIONS_RE.test(text)) return 1_000_000;
+      if (UNIT_LAKH_RE.test(text)) return 100_000;
+      if (UNIT_THOUSANDS_RE.test(text)) return 1_000;
+    }
+  }
+  return 1;
+}
 const EXCEL_SERIAL_RE = /^\d{5}(?:\.\d+)?$/;
 
 export function excelSerialToIso(serial: number): string | null {
@@ -397,7 +420,20 @@ function computeColumnStats(
   let labelledTotalMinor =
     grandTotalIdx !== -1 ? parseAmount(rows[grandTotalIdx][amountColIdx] ?? '') : null;
 
-  const dataEnd = grandTotalIdx !== -1 ? grandTotalIdx : rows.length;
+  let hasNumericDataAfterGrandTotal = false;
+  if (grandTotalIdx !== -1) {
+    for (let r = grandTotalIdx + 1; r < rows.length; r += 1) {
+      const row = rows[r];
+      if (isRowEmpty(row) || isSubtotalOrTotalRow(row, amountColIdx)) continue;
+      if (parseAmount(row[amountColIdx] ?? '') !== null) {
+        hasNumericDataAfterGrandTotal = true;
+        break;
+      }
+    }
+  }
+
+  const dataEnd =
+    grandTotalIdx !== -1 && !hasNumericDataAfterGrandTotal ? grandTotalIdx : rows.length;
   let dataRows = 0;
   let sum = 0;
   let parsedCount = 0;
@@ -406,11 +442,16 @@ function computeColumnStats(
 
   for (let r = headerRowIndex + 1; r < dataEnd; r += 1) {
     const row = rows[r];
+    if (r === grandTotalIdx) continue;
     if (isRowEmpty(row)) continue;
     if (isSubtotalOrTotalRow(row, amountColIdx)) continue;
 
-    dataRows += 1;
     const rawAmt = (row[amountColIdx] ?? '').trim();
+    if (rawAmt === '' && FOOTNOTE_ROW_RE.test(firstNonEmptyCell(row))) {
+      continue;
+    }
+
+    dataRows += 1;
     if (rawAmt === '') {
       blankAmountRows.push(r + 1);
       continue;
@@ -565,6 +606,10 @@ export function summarizeSheet(
     };
   }
 
+  const unitScale = detectUnitScale(rows, headerRowIndex);
+  const scaleAmt = (v: number | null): number | null =>
+    v === null ? null : unitScale === 1 ? v : Math.round(v * unitScale);
+
   if (usedNumericFallback) {
     const stats = computeColumnStats(rows, headerRowIndex, amountColIdx);
     if (
@@ -592,10 +637,11 @@ export function summarizeSheet(
       amountColumn: (rows[headerRowIndex][amountColIdx] ?? '').trim(),
       dataRows: stats.dataRows,
       blankAmountRows: stats.blankAmountRows,
-      sumMinor: stats.sumMinor,
-      labelledTotalMinor: stats.labelledTotalMinor,
+      sumMinor: scaleAmt(stats.sumMinor),
+      labelledTotalMinor: scaleAmt(stats.labelledTotalMinor),
       metaDates,
       reportName,
+      ...(unitScale !== 1 ? { unitScale } : {}),
     };
   }
 
@@ -624,8 +670,8 @@ export function summarizeSheet(
       header: col.header,
       colIndex: col.colIndex,
       tier: col.tier,
-      sumMinor: colStats.sumMinor,
-      labelledTotalMinor: colStats.labelledTotalMinor,
+      sumMinor: scaleAmt(colStats.sumMinor),
+      labelledTotalMinor: scaleAmt(colStats.labelledTotalMinor),
       dataRows: colStats.dataRows,
       blankAmountRows: colStats.blankAmountRows,
       headerDateIso,
@@ -650,11 +696,12 @@ export function summarizeSheet(
     amountColumn: defaultCand ? defaultCand.header : (rows[headerRowIndex][amountColIdx] ?? '').trim(),
     dataRows: stats.dataRows,
     blankAmountRows: stats.blankAmountRows,
-    sumMinor: stats.sumMinor,
-    labelledTotalMinor: stats.labelledTotalMinor,
+    sumMinor: defaultCand ? stats.sumMinor : scaleAmt(stats.sumMinor),
+    labelledTotalMinor: defaultCand ? stats.labelledTotalMinor : scaleAmt(stats.labelledTotalMinor),
     metaDates,
     reportName,
     ...(candidateColumns.length > 0 ? { candidateColumns } : {}),
+    ...(unitScale !== 1 ? { unitScale } : {}),
   };
 }
 

@@ -214,4 +214,35 @@ describe('classifyFile', () => {
 
     expect(classifyFile(file, pages)).toBe('other');
   });
+
+  test("classifies XLSX with report-name row + run-date row as report", () => {
+    const file = makeFile({
+      displayName: "gl-export.xlsx",
+      mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: "Sheet1",
+            headerRow: 4,
+            amountColumn: "Balance",
+            dataRows: 2,
+            blankAmountRows: [],
+            sumMinor: 6850000,
+            labelledTotalMinor: 6850000,
+            metaDates: [
+              { label: "As at", iso: "2026-12-31", ambiguous: false },
+              { label: "Run date", iso: "2027-01-05", ambiguous: false },
+            ],
+            reportName: "General Ledger Balances",
+          },
+        ],
+      },
+    });
+    expect(
+      classifyFile(file, ["Report | General Ledger Balances\nAs at | 31 Dec 2026\nRun date | 05 Jan 2027"])
+    ).toBe("report");
+  });
 });

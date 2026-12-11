@@ -734,4 +734,49 @@ describe('runDocumentChecks', () => {
     expect(complete.reasons.some((r) => r.code === "PERIOD_SHORT")).toBe(true);
   });
 
+
+  test("detects missing pages from compact slash markers (1/3, 3/3 and Page 1 / 3, Page 3 / 3) and ignores dates", () => {
+    const header = [
+      "Account Holder: Acme Trading Ltd",
+      "Account No: 1234564471",
+      "Statement Period: 01/12/2026 to 31/12/2026",
+      "Transaction 02/03/2026 Opening",
+    ].join("\n");
+    const meta = makeMeta({
+      entityName: "Acme Trading Ltd",
+      accountRef: "4471",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+
+    const bareMissing = runDocumentChecks(
+      meta,
+      [makeFile("f-1", "stmt.pdf")],
+      { "f-1": [header + "\n1/3", header + "\n3/3"] },
+      baseSettings
+    );
+    expect(bareMissing.overall).toBe("fail");
+    expect(
+      bareMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(true);
+
+    const pageSlashMissing = runDocumentChecks(
+      meta,
+      [makeFile("f-2", "stmt2.pdf")],
+      { "f-2": [header + "\nPage 1 / 3", header + "\nPage 3 / 3"] },
+      baseSettings
+    );
+    expect(pageSlashMissing.overall).toBe("fail");
+    expect(
+      pageSlashMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(true);
+
+    const completeBare = runDocumentChecks(
+      meta,
+      [makeFile("f-3", "stmt3.pdf")],
+      { "f-3": [header + "\n1/3", header + "\n2/3", header + "\n3/3"] },
+      baseSettings
+    );
+    expect(completeBare.overall).toBe("pass");
+  });
 });

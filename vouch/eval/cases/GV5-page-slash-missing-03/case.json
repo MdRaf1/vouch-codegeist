@@ -1,0 +1,41 @@
+{
+  "id": "GV5-page-slash-missing-03",
+  "kind": "document",
+  "meta": {
+    "issueKey": "VCH-GV5-03",
+    "ref": "PBC-GV5-03",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Bank statement with compact 1/3 and 3/3 page markers",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "entityName": "Acme Trading Ltd",
+      "accountRef": "4471",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "bank-stmt-missing-p2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PAGES_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "gap-v5"
+  ]
+}

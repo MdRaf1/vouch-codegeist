@@ -357,4 +357,35 @@ describe('vouchDocs — synthetic unseen invoice layouts', () => {
     expect(lowerDocs[0].amount).toEqual({ status: "confirmed", foundMinor: 450000 });
   });
 
+
+  test("confirms credit memo with Credit amount Cr against negative ledger amount", () => {
+    const lines: SampleLine[] = [
+      { id: "CM-1", docNumber: "CN-2026-0041", date: "2026-10-12", amountMinor: -150000 },
+    ];
+    const page = [
+      "CREDIT MEMO",
+      "Credit Note No: CN-2026-0041",
+      "Date: 12/10/2026",
+      "Credit amount 1,500.00 Cr",
+    ].join("\n");
+    const docs = vouchDocs([page], [], lines, baseSettings);
+    expect(docs[0].lineId).toBe("CM-1");
+    expect(docs[0].amount).toEqual({ status: "confirmed", foundMinor: -150000 });
+    expect(docs[0].date).toEqual({ status: "confirmed", foundIso: "2026-10-12" });
+  });
+
+  test("extracts Net value as strong total and detects mismatch against ledger", () => {
+    const lines: SampleLine[] = [
+      { id: "NV-1", docNumber: "INV-2026-0881", date: "2026-11-05", amountMinor: 12450000 },
+    ];
+    const page = [
+      "TAX INVOICE",
+      "Invoice No: INV-2026-0881",
+      "Date: 05/11/2026",
+      "Net value 1,42,500.00",
+    ].join("\n");
+    const docs = vouchDocs([page], [], lines, baseSettings);
+    expect(docs[0].lineId).toBe("NV-1");
+    expect(docs[0].amount).toEqual({ status: "mismatch", foundMinor: 14250000 });
+  });
 });
