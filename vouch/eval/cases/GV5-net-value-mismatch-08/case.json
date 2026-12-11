@@ -1,0 +1,41 @@
+{
+  "id": "GV5-net-value-mismatch-08",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "VCH-GV5-08",
+    "ref": "PBC-GV5-08",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Invoice with Net value mismatch",
+    "sampleLines": [
+      {
+        "id": "NV-01",
+        "docNumber": "INV-2026-0881",
+        "date": "2026-11-05",
+        "amountMinor": 12450000
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "invoice-0881.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "gap-v5"
+  ]
+}

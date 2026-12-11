@@ -182,6 +182,13 @@ export function scheduleTotalUnconfirmedMessage(
   return `Couldn't find the schedule's total row. The rows add up to ${formatAmountMinor(sumMinor)}; the ${sourceLabel} shows ${formatAmountMinor(otherMinor)}. Check it manually.`;
 }
 
+export function scheduleUnitsUncertainMessage(
+  unitWord: 'thousands' | 'lakh' | 'millions',
+  sourceLabel: 'TB' | 'report'
+): string {
+  return `The schedule looks to be in ${unitWord}. Check the units against ${sourceLabel}.`;
+}
+
 export function scheduleColumnUncertainMessage(
   columns: string[],
   sourceLabel: 'TB' | 'the report'
@@ -277,6 +284,7 @@ export const REASON_LABELS: Record<string, string> = {
   SCHEDULE_TB_MISMATCH: 'Schedule differs from trial balance',
   SCHEDULE_TOTAL_UNCONFIRMED: 'Schedule total unconfirmed',
   SCHEDULE_COLUMN_UNCERTAIN: 'Multiple amount columns',
+  SCHEDULE_UNITS_UNCERTAIN: 'Schedule units uncertain',
   REPORT_TB_MISMATCH: 'Report differs from trial balance',
   REPORT_TOTAL_UNREAD: 'Report total unreadable',
   SCHEDULE_REPORT_MISMATCH: 'Schedule differs from report',

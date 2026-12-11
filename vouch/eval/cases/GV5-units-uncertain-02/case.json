@@ -1,0 +1,39 @@
+{
+  "id": "GV5-units-uncertain-02",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV5-02",
+    "ref": "PBC-GV5-02",
+    "area": "Security Deposits",
+    "kind": "schedule",
+    "title": "Security deposits schedule missing thousands label",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2150000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "deposits-unlabeled.xlsx",
+    "deposits-report.pdf"
+  ],
+  "expected": {
+    "overall": "review",
+    "codes": [
+      "SCHEDULE_UNITS_UNCERTAIN"
+    ]
+  },
+  "defect": null,
+  "tags": [
+    "gap-v5"
+  ]
+}

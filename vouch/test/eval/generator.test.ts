@@ -147,26 +147,27 @@ async function evaluateCase(dir: string, c: EvalCaseJson) {
   return runChecks(c.meta, files, pagesByFile, settings);
 }
 
-describe('eval generator v2 (111 labelled cases)', () => {
+describe('eval generator v2 (120 labelled cases)', () => {
   const allCases = loadAllCases();
 
-  test('produces exactly 111 cases: 51 clean (17 sample, 20 schedule, 14 document) and 60 defective', () => {
-    expect(allCases).toHaveLength(111);
+  test('produces exactly 120 cases: 56 clean (18 sample, 24 schedule, 14 document) and 64 defective', () => {
+    expect(allCases).toHaveLength(120);
 
     const clean = allCases.filter((c) => c.data.defect === null);
     const defective = allCases.filter((c) => c.data.defect !== null);
 
-    expect(clean).toHaveLength(51);
-    expect(defective).toHaveLength(60);
+    expect(clean).toHaveLength(56);
+    expect(defective).toHaveLength(64);
 
-    expect(clean.filter((c) => c.data.kind === 'sample')).toHaveLength(17);
-    expect(clean.filter((c) => c.data.kind === 'schedule')).toHaveLength(20);
+    expect(clean.filter((c) => c.data.kind === 'sample')).toHaveLength(18);
+    expect(clean.filter((c) => c.data.kind === 'schedule')).toHaveLength(24);
     expect(allCases.filter((c) => c.data.tags?.includes('gap-v1'))).toHaveLength(6);
     expect(allCases.filter((c) => c.data.tags?.includes('regression'))).toHaveLength(2);
     expect(clean.filter((c) => c.data.kind === 'document')).toHaveLength(14);
     expect(allCases.filter((c) => c.data.tags?.includes('gap-v2'))).toHaveLength(6);
     expect(allCases.filter((c) => c.data.tags?.includes('gap-v3'))).toHaveLength(9);
     expect(allCases.filter((c) => c.data.tags?.includes('gap-v4'))).toHaveLength(8);
+    expect(allCases.filter((c) => c.data.tags?.includes('gap-v5'))).toHaveLength(9);
 
     // Clean cases include pass (including stray-file warning) and review (scan abstentions)
     expect(clean.some((c) => c.data.expected.overall === 'pass')).toBe(true);

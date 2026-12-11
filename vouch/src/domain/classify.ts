@@ -3,7 +3,7 @@ import type { FileRecord } from './types';
 
 export type FileKind = 'schedule' | 'report' | 'statement' | 'invoice' | 'other';
 
-const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,]/i;
+const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,|]/i;
 const ENDS_WITH_REPORT_RE = /\breport["'\s,;]*$/i;
 const REPORT_KEYWORD_RE =
   /\b(?:report|ageing|aging|outstanding|receivables?|payables?|ledger|trial\s+balance|register|listing|summary|analysis)\b/i;
@@ -11,7 +11,11 @@ const REPORT_KEYWORD_RE =
 const REPORT_DATE_SIGNAL_RE =
   /\b(?:printed|run|generated|report\s+date|as\s+at|as\s+on|as\s+of)\b/i;
 const RUN_META_LABEL_RE =
-  /^(?:run\s*date|printed(?:\s+(?:on|date))?|generated(?:\s+(?:on|date))?|date\s+(?:run|printed|generated)|report\s+date|as\s+at|as\s+on|as\s+of)$/i;
+  /^(?:run\s*(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|date\s+(?:run|printed|generated|extracted|exported)|report\s+date(?:\s*&\s*time)?|date\s*&\s*time|as\s+at|as\s+on|as\s+of)$/i;
+const STRICT_RUN_DATE_LABEL_RE =
+  /^(?:run\s*(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|date\s+(?:run|printed|generated|extracted|exported)|report\s+date(?:\s*&\s*time)?|date\s*&\s*time)$/i;
+const STRICT_RUN_DATE_LINE_RE =
+  /\b(?:run\s+(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|report\s+date(?:\s*&\s*time)?|date\s*&\s*time)\b/i;
 
 const STATEMENT_WORD_RE = /\bstatement\b/i;
 const STATEMENT_BALANCE_RE =
@@ -117,9 +121,25 @@ function hasHeaderRow(file: FileRecord, text: string): boolean {
 export function classifyFile(file: FileRecord, textPages: string[]): FileKind {
   const fullText = textPages.join('\n');
 
-  // 1. XLSX with a header row -> schedule (never report)
-  if (isXlsxFile(file) && hasHeaderRow(file, fullText)) {
-    return 'schedule';
+  // 1. XLSX with explicit report-name row + run-date row -> report; otherwise XLSX with a header row -> schedule
+  if (isXlsxFile(file)) {
+    const sheets = file.parse?.sheets ?? [];
+    const lines = fullText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const hasExplicitReportName =
+      sheets.some((s) => s.reportName !== null) ||
+      lines.slice(0, 10).some((line) => REPORT_NAME_LINE_RE.test(line));
+    const hasRunDateRow =
+      sheets.some((s) => s.metaDates.some((m) => STRICT_RUN_DATE_LABEL_RE.test(m.label))) ||
+      lines.slice(0, 15).some((line) => STRICT_RUN_DATE_LINE_RE.test(line));
+    if (hasExplicitReportName && hasRunDateRow) {
+      return 'report';
+    }
+    if (hasHeaderRow(file, fullText)) {
+      return 'schedule';
+    }
   }
 
   // 2. Text with "statement" and an opening/closing balance -> statement (before report so statements with "summary"/"as at" stay statement)

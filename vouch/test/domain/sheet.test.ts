@@ -386,4 +386,75 @@ describe('spreadsheet summary and parsing', () => {
     expect(summary.candidateColumns?.[1].headerDateIso).toBe("2025-12-31");
   });
 
+
+  test("scales amounts when title/header specifies thousands (BDT '000), lakh, or millions, and ignores literal numbers", () => {
+    const rowsThousands: string[][] = [
+      ["Security Deposits Schedule (Amounts in BDT '000)"],
+      ["As at", "31 Dec 2026"],
+      ["Description", "Amount"],
+      ["Office lease", "12,500"],
+      ["Warehouse lease", "9,000"],
+      ["Total", "21,500"],
+    ];
+    const sumK = summarizeSheet(rowsThousands, "DMY");
+    expect(sumK.unitScale).toBe(1000);
+    expect(sumK.sumMinor).toBe(2150000000);
+    expect(sumK.labelledTotalMinor).toBe(2150000000);
+
+    const rowsLakh: string[][] = [
+      ["Fixed Assets (in lakh)"],
+      ["Asset", "NBV"],
+      ["Plant", "15"],
+      ["Total", "15"],
+    ];
+    const sumL = summarizeSheet(rowsLakh, "DMY");
+    expect(sumL.unitScale).toBe(100000);
+    expect(sumL.labelledTotalMinor).toBe(150000000);
+
+    const rowsMillions: string[][] = [
+      ["Revenue Summary (USD Millions)"],
+      ["Segment", "Total"],
+      ["Core", "4.5"],
+      ["Total", "4.5"],
+    ];
+    const sumM = summarizeSheet(rowsMillions, "DMY");
+    expect(sumM.unitScale).toBe(1000000);
+    expect(sumM.labelledTotalMinor).toBe(450000000);
+
+    const rowsLiteral: string[][] = [
+      ["Schedule of 20,000 items"],
+      ["Item", "Amount"],
+      ["A", "1,000.00"],
+      ["Total", "1,000.00"],
+    ];
+    const sumLit = summarizeSheet(rowsLiteral, "DMY");
+    expect(sumLit.unitScale).toBeUndefined();
+    expect(sumLit.labelledTotalMinor).toBe(100000);
+  });
+
+  test("scans detail rows placed below a top total row and catches blank detail rows", () => {
+    const cleanRows: string[][] = [
+      ["Description", "Amount"],
+      ["Total security deposits", "50,000.00"],
+      ["Office lease", "30,000.00"],
+      ["Warehouse lease", "20,000.00"],
+    ];
+    const clean = summarizeSheet(cleanRows, "DMY");
+    expect(clean.labelledTotalMinor).toBe(5000000);
+    expect(clean.sumMinor).toBe(5000000);
+    expect(clean.dataRows).toBe(2);
+    expect(clean.blankAmountRows).toEqual([]);
+
+    const blankRows: string[][] = [
+      ["Description", "Amount"],
+      ["Total security deposits", "50,000.00"],
+      ["Office lease", "30,000.00"],
+      ["Warehouse lease", ""],
+      ["Utility deposit", "20,000.00"],
+    ];
+    const withBlank = summarizeSheet(blankRows, "DMY");
+    expect(withBlank.labelledTotalMinor).toBe(5000000);
+    expect(withBlank.dataRows).toBe(3);
+    expect(withBlank.blankAmountRows).toEqual([4]);
+  });
 });

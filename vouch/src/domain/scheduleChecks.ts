@@ -12,6 +12,7 @@ import {
   reportUnconfirmedMessage,
   rowCountDiffersMessage,
   scheduleColumnUncertainMessage,
+  scheduleUnitsUncertainMessage,
   scheduleReportMismatchMessage,
   scheduleTbMismatchMessage,
   scheduleTotalUnconfirmedMessage,
@@ -43,7 +44,7 @@ import {
   scanMoneyTokens,
 } from './vouch';
 
-const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,]/i;
+const REPORT_NAME_LINE_RE = /^\s*"?report(?:\s+name)?\s*[:\-,|]/i;
 const ENDS_WITH_REPORT_RE = /\breport["'\s,;]*$/i;
 const RUN_META_LABEL_RE =
   /^(?:run\s*(?:date|on|at)|report\s+date(?:\s*&\s*time)?|date\s*&\s*time|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|date\s+(?:run|printed|generated|extracted|exported))$/i;
@@ -56,7 +57,7 @@ const AS_AT_LINE_RE =
   /\b(?:as\s+at|as\s+on|as\s+of|for\s+the\s+period\s+ended|period\s+end(?:ed|ing)?|balance\s+date|cut[\s-]*off\s+date)\s*[:|,\-–—]?\s*(.*)$/i;
 
 const REPORT_TOTAL_OR_SUBTOTAL_LINE_RE =
-  /\b(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\b/i;
+  /(?:\b(?:grand\s+total|overall\s+total|report\s+total|net\s+total|sub[\s-]*total|subtotal|total)\b|^\s*(?:closing\s+)?balance\b)/i;
 const REPORT_META_LINE_RE =
   /^\s*(?:report(?:\s+(?:name|date(?:\s*&\s*time)?))?|date\s*&\s*time|run\s+(?:date|on|at)|printed(?:\s+(?:on|at|date))?|generated(?:\s+(?:on|at|date))?|extracted(?:\s+(?:on|at|date))?|exported(?:\s+(?:on|at|date))?|as\s+at|as\s+on|as\s+of|period|currency|entity|company|page\s+\d+)\b/i;
 const SEPARATOR_LINE_RE = /^[\s\-=_*+|:]+$/;
@@ -92,6 +93,30 @@ function amountsMatch(foundMinor: number, expectedMinor: number, toleranceMinor:
     Math.abs(foundMinor - expectedMinor) <= toleranceMinor ||
     Math.abs(Math.abs(foundMinor) - Math.abs(expectedMinor)) <= toleranceMinor
   );
+}
+
+const UNIT_SCALE_FACTORS: readonly { factor: number; word: 'thousands' | 'lakh' | 'millions' }[] = [
+  { factor: 1_000, word: 'thousands' },
+  { factor: 100_000, word: 'lakh' },
+  { factor: 1_000_000, word: 'millions' },
+];
+
+function detectUnitScaleFactor(
+  a: number,
+  b: number,
+  toleranceMinor: number
+): 'thousands' | 'lakh' | 'millions' | null {
+  if (a === 0 || b === 0) return null;
+  for (const { factor, word } of UNIT_SCALE_FACTORS) {
+    const scaledTol = Math.max(toleranceMinor, toleranceMinor * factor);
+    if (
+      amountsMatch(a * factor, b, scaledTol) ||
+      amountsMatch(b * factor, a, scaledTol)
+    ) {
+      return word;
+    }
+  }
+  return null;
 }
 
 function isXlsxFile(file: FileRecord): boolean {
@@ -310,6 +335,13 @@ function resolveScheduleColumn(
     });
     if (tying.length === 1) {
       return { resolvedSheet: applyCandidateToSheet(sheet, tying[0]), uncertainColumns: null };
+    }
+    const unitTying = pool.filter((c) => {
+      const total = c.labelledTotalMinor ?? c.sumMinor;
+      return total !== null && detectUnitScaleFactor(total, targetMinor, toleranceMinor) !== null;
+    });
+    if (unitTying.length === 1) {
+      return { resolvedSheet: applyCandidateToSheet(sheet, unitTying[0]), uncertainColumns: null };
     }
   }
 
@@ -728,7 +760,20 @@ export function runScheduleChecks(
       } else if (
         !amountsMatch(scheduleTotal, tbAmountMinor, settings.amountToleranceMinor)
       ) {
-        if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
+        const unitWord = detectUnitScaleFactor(
+          scheduleTotal,
+          tbAmountMinor,
+          settings.amountToleranceMinor
+        );
+        if (unitWord) {
+          sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+          sourceReasons.push({
+            code: 'SCHEDULE_UNITS_UNCERTAIN',
+            message: scheduleUnitsUncertainMessage(unitWord, 'TB'),
+            evidence: [fileEvidence(primarySchedule.file)],
+            audience: 'auditor',
+          });
+        } else if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
           sourceVerdict = 'fail';
           sourceReasons.push({
             code: 'SCHEDULE_TB_MISMATCH',
@@ -794,7 +839,23 @@ export function runScheduleChecks(
         settings.amountToleranceMinor
       );
       if (repCheck.status === 'mismatch' && repCheck.foundMinor !== null) {
-        if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
+        const unitWord = detectUnitScaleFactor(
+          scheduleTotal,
+          repCheck.foundMinor,
+          settings.amountToleranceMinor
+        );
+        if (unitWord) {
+          sourceVerdict = bumpVerdict(sourceVerdict, 'review');
+          sourceReasons.push({
+            code: 'SCHEDULE_UNITS_UNCERTAIN',
+            message: scheduleUnitsUncertainMessage(unitWord, 'report'),
+            evidence: [
+              fileEvidence(primarySchedule.file),
+              fileEvidence(primaryReport.file),
+            ],
+            audience: 'auditor',
+          });
+        } else if (hasConfirmedOrLabelledScheduleTotal(primarySchedule)) {
           sourceVerdict = 'fail';
           sourceReasons.push({
             code: 'SCHEDULE_REPORT_MISMATCH',

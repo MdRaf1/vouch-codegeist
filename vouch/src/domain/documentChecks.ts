@@ -50,7 +50,12 @@ const MONTH_NAMES = [
 ];
 
 const PAGE_OF_MARKER_RE =
-  /(?<!continued\s+on\s+)(?<!see\s+)\bpage\s+(\d+)\s+of\s+(\d+)\b/gi;
+  /(?<!continued\s+on\s+)(?<!see\s+)\bpage\s+(\d+)\s*(?:of|\/)\s*(\d+)\b/gi;
+
+const BARE_PAGE_SLASH_START_RE =
+  /^\s*(?<![/\-.\d])([1-9]\d{0,2})\s*\/\s*([1-9]\d{0,2})(?![/\-.\d])(?=\s|$)/;
+const BARE_PAGE_SLASH_END_RE =
+  /(?:^|\s)(?<![/\-.\d])([1-9]\d{0,2})\s*\/\s*([1-9]\d{0,2})(?![/\-.\d])\s*$/;
 
 const PERIOD_LABEL_RE =
   /\b(?:statement\s+period|period(?:\s+covered)?|statement\s+date\s+range|date\s+range|for\s+the\s+period)\s*[:|\-]?\s*(.*)$/i;
@@ -407,15 +412,30 @@ function findMissingPages(pages: string[]): { missing: number[]; total: number }
   for (const pageText of pages) {
     PAGE_OF_MARKER_RE.lastIndex = 0;
     const seenOnPage = new Set<string>();
-    let match: RegExpExecArray | null;
-    while ((match = PAGE_OF_MARKER_RE.exec(pageText)) !== null) {
-      const n = Number(match[1]);
-      const m = Number(match[2]);
-      if (Number.isFinite(n) && Number.isFinite(m) && m >= 2 && n >= 1 && n <= m) {
+    const addMarker = (n: number, m: number): void => {
+      if (Number.isFinite(n) && Number.isFinite(m) && m >= 2 && m <= 200 && n >= 1 && n <= m) {
         const key = `${n}/${m}`;
         if (!seenOnPage.has(key)) {
           seenOnPage.add(key);
           markers.push({ n, m });
+        }
+      }
+    };
+    let match: RegExpExecArray | null;
+    while ((match = PAGE_OF_MARKER_RE.exec(pageText)) !== null) {
+      addMarker(Number(match[1]), Number(match[2]));
+    }
+    if (seenOnPage.size === 0) {
+      const lines = pageText.split(/\r?\n/);
+      for (const line of lines) {
+        if (/\bdate\s*[:\-]?\s*\d+\s*\/\s*\d+\s*$/i.test(line)) continue;
+        const mStart = BARE_PAGE_SLASH_START_RE.exec(line);
+        if (mStart) {
+          addMarker(Number(mStart[1]), Number(mStart[2]));
+        }
+        const mEnd = BARE_PAGE_SLASH_END_RE.exec(line);
+        if (mEnd) {
+          addMarker(Number(mEnd[1]), Number(mEnd[2]));
         }
       }
     }

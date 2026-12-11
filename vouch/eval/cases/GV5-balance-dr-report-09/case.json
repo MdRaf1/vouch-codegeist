@@ -1,0 +1,37 @@
+{
+  "id": "GV5-balance-dr-report-09",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "VCH-GV5-09",
+    "ref": "PBC-GV5-09",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Receivables schedule with Balance Dr report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "USD",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "receivables-sched.xlsx",
+    "receivables-balance-report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "gap-v5"
+  ]
+}
