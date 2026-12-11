@@ -73,3 +73,25 @@ export async function canAudit(
     return false;
   }
 }
+
+export async function canAuditProject(
+  projectKey: string,
+  requestJiraAsUser: RouteRequester = defaultAsUserRequester
+): Promise<boolean> {
+  const key = projectKey.trim();
+  if (!key) {
+    return false;
+  }
+  try {
+    const res = await requestJiraAsUser(
+      route`/rest/api/3/mypermissions?projectKey=${key}&permissions=TRANSITION_ISSUES`
+    );
+    if (!res.ok) {
+      return false;
+    }
+    const data = (await res.json()) as MyPermissionsResponse;
+    return Boolean(data?.permissions?.TRANSITION_ISSUES?.havePermission);
+  } catch {
+    return false;
+  }
+}

@@ -13,6 +13,7 @@ import { enqueue } from '../worker/onEvent';
 import { defaultAuditorHandlers } from './auditor';
 import { defaultDashboardHandlers } from './dashboard';
 import { defaultImporterHandlers } from './importer';
+import { defaultRegisterHandlers } from './register';
 
 const resolver = new Resolver();
 
@@ -179,5 +180,6 @@ resolver.define('previewImport', (req) => defaultImporterHandlers.previewImport(
 resolver.define('runImport', (req) => defaultImporterHandlers.runImport(req));
 
 resolver.define('getDashboard', (req) => defaultDashboardHandlers.getDashboard(req));
+resolver.define('getRegister', (req) => defaultRegisterHandlers.getRegister(req));
 
 export const handler = resolver.getDefinitions();
