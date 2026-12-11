@@ -144,6 +144,31 @@ describe('spreadsheet summary and parsing', () => {
     }
   });
 
+  test('XLSX date-formatted numeric serial cells render as ISO dates in textPages', () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['As at', 46387],
+      ['Customer', 'Invoice Date', 'Amount'],
+      ['Acme Corp', 46387, 54200],
+      ['Total', '', 54200],
+    ]);
+    ws['B1'] = { t: 'n', v: 46387, z: 'dd/mm/yyyy' };
+    ws['B3'] = { t: 'n', v: 46387, z: 'yyyy-mm-dd' };
+    XLSX.utils.book_append_sheet(wb, ws, 'AR');
+
+    const buf = new Uint8Array(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const { sheets, textPages } = parseSpreadsheetBuffer(buf, 'dated.xlsx', 'DMY');
+
+    const rendered = textPages.join('\n');
+    expect(rendered).toContain('As at,2026-12-31');
+    expect(rendered).toContain('Acme Corp,2026-12-31,54200');
+    expect(rendered).not.toContain('46387');
+    expect(sheets[0].metaDates).toEqual([
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+    expect(sheets[0].sumMinor).toBe(5420000);
+  });
+
   test('sheet without amount-like header returns nulls', () => {
     const rows: string[][] = [
       ['Notes', 'Owner'],

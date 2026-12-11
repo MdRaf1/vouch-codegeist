@@ -511,7 +511,7 @@ export function parseSpreadsheetBuffer(
     return { sheets: [summary], textPages };
   }
 
-  const wb = XLSX.read(buf, { type: 'array' });
+  const wb = XLSX.read(buf, { type: 'array', cellNF: true });
   const sheets: SheetSummary[] = [];
   const textPages: string[] = [];
 
