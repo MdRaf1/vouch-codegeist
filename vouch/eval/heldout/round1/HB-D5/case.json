@@ -1,0 +1,41 @@
+{
+  "id": "HB-D5",
+  "kind": "document",
+  "meta": {
+    "issueKey": "HO-HB-D5",
+    "ref": "PBC-HB-D5",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Monthly statements, November missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stmt_oct.pdf",
+    "stmt_dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out"
+  ]
+}

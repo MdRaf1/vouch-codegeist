@@ -1,0 +1,47 @@
+{
+  "id": "ZS-C6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C6",
+    "ref": "PBC-ZS-C6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Two invoices in one PDF",
+    "sampleLines": [
+      {
+        "id": "Z6-1",
+        "docNumber": "HPL-5501",
+        "date": "2026-08-03",
+        "amountMinor": 2760000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "Z6-2",
+        "docNumber": "HPL-5544",
+        "date": "2026-08-24",
+        "amountMinor": 1138000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "horizon_aug.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

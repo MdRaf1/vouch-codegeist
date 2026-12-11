@@ -1,0 +1,38 @@
+{
+  "id": "VK-D2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-D2",
+    "ref": "PBC-VK-D2",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Schedule and report disagree (no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Debtors_ageing_31Dec.xlsx",
+    "Debtors_Outstanding_Report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_REPORT_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v2"
+  ]
+}

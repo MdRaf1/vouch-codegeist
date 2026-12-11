@@ -1,0 +1,38 @@
+{
+  "id": "VK-D1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-D1",
+    "ref": "PBC-VK-D1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Report only, schedule missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 81225000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Debtors_Outstanding_Report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_SCHEDULE"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v2"
+  ]
+}

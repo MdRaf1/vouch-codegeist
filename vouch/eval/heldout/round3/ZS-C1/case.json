@@ -1,0 +1,40 @@
+{
+  "id": "ZS-C1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C1",
+    "ref": "PBC-ZS-C1",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Interior works invoice, advance deducted",
+    "sampleLines": [
+      {
+        "id": "Z1-1",
+        "docNumber": "SKY/INV/0412",
+        "date": "2026-04-21",
+        "amountMinor": 9800000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "SKY-INV-0412.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

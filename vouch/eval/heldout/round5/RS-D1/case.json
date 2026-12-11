@@ -1,0 +1,42 @@
+{
+  "id": "RS-D1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D1",
+    "ref": "PBC-RS-D1",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Chemical invoice, ledger has gross not net",
+    "sampleLines": [
+      {
+        "id": "RD1-1",
+        "docNumber": "MCL/SI/2388",
+        "date": "2026-03-02",
+        "amountMinor": 15570000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "MCL-SI-2388.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

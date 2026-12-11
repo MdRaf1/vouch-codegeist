@@ -1,0 +1,37 @@
+{
+  "id": "RK-C3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-C3",
+    "ref": "PBC-RK-C3",
+    "area": "Other assets",
+    "kind": "schedule",
+    "title": "Security deposits, XLSX system report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Security_deposits.xlsx",
+    "GL_export_security_deposits.xlsx"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

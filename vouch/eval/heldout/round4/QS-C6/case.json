@@ -1,0 +1,48 @@
+{
+  "id": "QS-C6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C6",
+    "ref": "PBC-QS-C6",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Detergent purchases, two PDFs",
+    "sampleLines": [
+      {
+        "id": "Q6-1",
+        "docNumber": "DET-7790",
+        "date": "2026-05-02",
+        "amountMinor": 15600000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "Q6-2",
+        "docNumber": "DET-7802",
+        "date": "2026-05-16",
+        "amountMinor": 18700000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DET-7790.pdf",
+    "DET-7802.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

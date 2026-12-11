@@ -1,0 +1,40 @@
+{
+  "id": "TS-C7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C7",
+    "ref": "PBC-TS-C7",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Foreign supplier invoice in USD, ledger in BDT",
+    "sampleLines": [
+      {
+        "id": "T7-1",
+        "docNumber": "INV-88120",
+        "date": "2026-08-12",
+        "amountMinor": 29375000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "PCPL_INV-88120.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

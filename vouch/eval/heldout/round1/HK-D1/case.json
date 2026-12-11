@@ -1,0 +1,38 @@
+{
+  "id": "HK-D1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-D1",
+    "ref": "PBC-HK-D1",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Payables ageing without report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 87654000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "AP_ageing_Dec2026.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out"
+  ]
+}

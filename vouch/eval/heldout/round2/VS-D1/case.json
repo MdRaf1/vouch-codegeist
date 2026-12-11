@@ -1,0 +1,49 @@
+{
+  "id": "VS-D1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D1",
+    "ref": "PBC-VS-D1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Contractor invoices, one missing",
+    "sampleLines": [
+      {
+        "id": "VD1-1",
+        "docNumber": "PE/INV/1301",
+        "date": "2026-11-11",
+        "amountMinor": 2750000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "VD1-2",
+        "docNumber": "PE/INV/1302",
+        "date": "2026-11-18",
+        "amountMinor": 1100000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "PE-INV-1301.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v2"
+  ]
+}

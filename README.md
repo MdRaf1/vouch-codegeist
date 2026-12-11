@@ -112,6 +112,8 @@ Re-run on the submitted code (these rounds are no longer held out, because their
 The rounds shaped the design. Vouch now refuses to bounce when its own reading is uncertain: an ambiguous amount column, a schedule total it had to infer, a difference of exactly ×1,000, a document in another currency, a page marker it can't place. Those go to the auditor instead. "Manual review" is never counted as a defect caught.
 
 Reproduce the development set: `cd vouch && npm run eval -- --dir eval/cases`
+
+Reproduce the held-out rounds: `cd vouch && npm run eval -- --dir eval/heldout/round6` (any round 1–6; first-run results are in `eval/heldout/as-measured/`).
 ---
 
 ## Architecture

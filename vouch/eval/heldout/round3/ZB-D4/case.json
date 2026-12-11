@@ -1,0 +1,42 @@
+{
+  "id": "ZB-D4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H3-ZB-D4",
+    "ref": "PBC-ZB-D4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Monthly series, October twice and November missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "EDB_Oct.pdf",
+    "EDB_Oct_copy.pdf",
+    "EDB_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v3"
+  ]
+}

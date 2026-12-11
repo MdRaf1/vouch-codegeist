@@ -1,0 +1,37 @@
+{
+  "id": "RK-C2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-C2",
+    "ref": "PBC-RK-C2",
+    "area": "Other assets",
+    "kind": "schedule",
+    "title": "Security deposits, total row first",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Security_deposits.xlsx",
+    "Deposit_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

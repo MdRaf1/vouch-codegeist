@@ -1,0 +1,48 @@
+{
+  "id": "HS-C1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C1",
+    "ref": "PBC-HS-C1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Tax invoices, table layout",
+    "sampleLines": [
+      {
+        "id": "H1-1",
+        "docNumber": "INV-2026-701",
+        "date": "2026-08-15",
+        "amountMinor": 5420000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "H1-2",
+        "docNumber": "INV-2026-702",
+        "date": "2026-08-28",
+        "amountMinor": 1265000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "INV-2026-701.pdf",
+    "INV-2026-702.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "HK-D4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-D4",
+    "ref": "PBC-HK-D4",
+    "area": "Payroll",
+    "kind": "schedule",
+    "title": "Payroll accrual with a blank amount",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 24800000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "payroll_accrual.xlsx",
+    "Payroll_Register_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out"
+  ]
+}

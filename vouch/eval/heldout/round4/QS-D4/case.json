@@ -1,0 +1,43 @@
+{
+  "id": "QS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D4",
+    "ref": "PBC-QS-D4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Two different bills for one item",
+    "sampleLines": [
+      {
+        "id": "QD4-1",
+        "docNumber": "SC-415",
+        "date": "2026-12-08",
+        "amountMinor": 1990000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sapphire_SC-415.pdf",
+    "sapphire_SC-415b.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v4"
+  ]
+}

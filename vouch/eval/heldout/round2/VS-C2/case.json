@@ -1,0 +1,40 @@
+{
+  "id": "VS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-C2",
+    "ref": "PBC-VS-C2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "VAT invoices with sub-total lines",
+    "sampleLines": [
+      {
+        "id": "V2-1",
+        "docNumber": "GAP-00451",
+        "date": "2026-06-19",
+        "amountMinor": 1150000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "GAP_6.3_00451.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "ZK-C4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H3-ZK-C4",
+    "ref": "PBC-ZK-C4",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Trade creditors without TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Creditors_31Dec2026.xlsx",
+    "Creditors_Summary.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

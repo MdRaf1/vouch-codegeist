@@ -1,0 +1,43 @@
+{
+  "id": "TS-D5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D5",
+    "ref": "PBC-TS-D5",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Two different receipts for one item",
+    "sampleLines": [
+      {
+        "id": "TD5-1",
+        "docNumber": "GVN-81",
+        "date": "2026-03-02",
+        "amountMinor": 600000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gvn_receipt_81.pdf",
+    "gvn_receipt_81b.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v6"
+  ]
+}

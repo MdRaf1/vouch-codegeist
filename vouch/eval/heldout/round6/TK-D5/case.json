@@ -1,0 +1,39 @@
+{
+  "id": "TK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-D5",
+    "ref": "PBC-TK-D5",
+    "area": "Revenue",
+    "kind": "schedule",
+    "title": "Sales register total differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 1234567890
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Revenue_by_product.xlsx",
+    "Sales_register_summary.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "REPORT_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v6"
+  ]
+}

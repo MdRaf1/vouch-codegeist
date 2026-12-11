@@ -1,0 +1,37 @@
+{
+  "id": "HK-C4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-C4",
+    "ref": "PBC-HK-C4",
+    "area": "Payroll",
+    "kind": "schedule",
+    "title": "Payroll accrual at 31 Dec 2026",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 24800000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "payroll_accrual.xlsx",
+    "Payroll_Register_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

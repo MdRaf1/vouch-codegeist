@@ -1,0 +1,37 @@
+{
+  "id": "VK-C2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-C2",
+    "ref": "PBC-VK-C2",
+    "area": "Borrowings",
+    "kind": "schedule",
+    "title": "Borrowings schedule, closing balance",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6000000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Borrowings_2026.xlsx",
+    "Loan_balance_confirmation_export.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

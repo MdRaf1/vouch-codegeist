@@ -1,0 +1,38 @@
+{
+  "id": "TB-C6",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H6-TB-C6",
+    "ref": "PBC-TB-C6",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Columnar statement, 3 pages",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RSB_CD8812_Dec_3p.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

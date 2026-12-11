@@ -1,0 +1,42 @@
+{
+  "id": "QS-D7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D7",
+    "ref": "PBC-QS-D7",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Canteen bill, amount differs",
+    "sampleLines": [
+      {
+        "id": "QD7-1",
+        "docNumber": "SC-372",
+        "date": "2026-11-04",
+        "amountMinor": 1595000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sapphire_SC-372.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v4"
+  ]
+}

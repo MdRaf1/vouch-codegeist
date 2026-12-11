@@ -1,0 +1,38 @@
+{
+  "id": "RB-C6",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H5-RB-C6",
+    "ref": "PBC-RB-C6",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement, 3 pages with 'Page n/3'",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "JCB_8812_Dec_3p.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

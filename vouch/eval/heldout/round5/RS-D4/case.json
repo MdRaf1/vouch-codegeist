@@ -1,0 +1,49 @@
+{
+  "id": "RS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D4",
+    "ref": "PBC-RS-D4",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Chemical invoices, one missing",
+    "sampleLines": [
+      {
+        "id": "RD4-1",
+        "docNumber": "MCL/SI/2401",
+        "date": "2026-03-11",
+        "amountMinor": 6000000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "RD4-2",
+        "docNumber": "MCL/SI/2415",
+        "date": "2026-03-19",
+        "amountMinor": 7300000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "MCL-SI-2401.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v5"
+  ]
+}

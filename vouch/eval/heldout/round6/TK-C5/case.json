@@ -1,0 +1,36 @@
+{
+  "id": "TK-C5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-C5",
+    "ref": "PBC-TK-C5",
+    "area": "Payroll",
+    "kind": "schedule",
+    "title": "Gratuity CSV without TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gratuity_31dec.csv",
+    "HR_gratuity_report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

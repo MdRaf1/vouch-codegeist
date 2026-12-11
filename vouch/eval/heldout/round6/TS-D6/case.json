@@ -1,0 +1,42 @@
+{
+  "id": "TS-D6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D6",
+    "ref": "PBC-TS-D6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Receipt amount differs",
+    "sampleLines": [
+      {
+        "id": "TD6-1",
+        "docNumber": "GVN-90",
+        "date": "2026-04-14",
+        "amountMinor": 8100000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gvn_receipt_90.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v6"
+  ]
+}

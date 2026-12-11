@@ -1,0 +1,40 @@
+{
+  "id": "QS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C2",
+    "ref": "PBC-QS-C2",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Challan and invoice in one PDF",
+    "sampleLines": [
+      {
+        "id": "Q2-1",
+        "docNumber": "DET-7781",
+        "date": "2026-03-18",
+        "amountMinor": 31200000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DET-7781_challan_invoice.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

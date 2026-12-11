@@ -1,0 +1,40 @@
+{
+  "id": "TS-C1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C1",
+    "ref": "PBC-TS-C1",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Glassware invoices with PO numbers",
+    "sampleLines": [
+      {
+        "id": "T1-1",
+        "docNumber": "R-5531",
+        "date": "2026-06-08",
+        "amountMinor": 23500000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CGL_R-5531.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

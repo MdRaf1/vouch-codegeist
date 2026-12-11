@@ -1,0 +1,38 @@
+{
+  "id": "ZK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H3-ZK-D5",
+    "ref": "PBC-ZK-D5",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Receivables listing without report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 512750000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Receivables_listing.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v3"
+  ]
+}

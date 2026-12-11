@@ -1,0 +1,40 @@
+{
+  "id": "QS-C8",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C8",
+    "ref": "PBC-QS-C8",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Canteen bill, single",
+    "sampleLines": [
+      {
+        "id": "Q8-1",
+        "docNumber": "SC-401",
+        "date": "2026-12-01",
+        "amountMinor": 2010000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sapphire_SC-401.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

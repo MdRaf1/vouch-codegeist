@@ -1,0 +1,63 @@
+{
+  "id": "ZS-D2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-D2",
+    "ref": "PBC-ZS-D2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Horizon invoices, two of four missing",
+    "sampleLines": [
+      {
+        "id": "ZD2-1",
+        "docNumber": "HPL-5601",
+        "date": "2026-09-02",
+        "amountMinor": 990000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "ZD2-2",
+        "docNumber": "HPL-5615",
+        "date": "2026-09-09",
+        "amountMinor": 660000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "ZD2-3",
+        "docNumber": "HPL-5640",
+        "date": "2026-09-21",
+        "amountMinor": 1475000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "ZD2-4",
+        "docNumber": "HPL-5652",
+        "date": "2026-09-28",
+        "amountMinor": 820000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "horizon_sep.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v3"
+  ]
+}

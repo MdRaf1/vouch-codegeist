@@ -1,0 +1,40 @@
+{
+  "id": "ZS-C4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C4",
+    "ref": "PBC-ZS-C4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Hotel folio",
+    "sampleLines": [
+      {
+        "id": "Z4-1",
+        "docNumber": "88213",
+        "date": "2026-11-14",
+        "amountMinor": 34567050,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "orchid_folio_88213.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

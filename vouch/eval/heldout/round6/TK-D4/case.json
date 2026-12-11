@@ -1,0 +1,39 @@
+{
+  "id": "TK-D4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-D4",
+    "ref": "PBC-TK-D4",
+    "area": "Liabilities",
+    "kind": "schedule",
+    "title": "Customer advances with a blank amount",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Customer_advances.xlsx",
+    "Advances_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

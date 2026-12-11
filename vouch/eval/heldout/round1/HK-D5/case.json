@@ -1,0 +1,39 @@
+{
+  "id": "HK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-D5",
+    "ref": "PBC-HK-D5",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Payables ageing, report total differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 87654000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "AP_ageing_Dec2026.xlsx",
+    "AP_aging_summary_export.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "REPORT_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "QS-D3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D3",
+    "ref": "PBC-QS-D3",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Detergent invoice, wrong date",
+    "sampleLines": [
+      {
+        "id": "QD3-1",
+        "docNumber": "DET-7850",
+        "date": "2026-08-12",
+        "amountMinor": 12000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DET-7850.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v4"
+  ]
+}

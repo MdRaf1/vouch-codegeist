@@ -1,0 +1,42 @@
+{
+  "id": "HS-D6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-D6",
+    "ref": "PBC-HS-D6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Electricity bill, amount differs",
+    "sampleLines": [
+      {
+        "id": "HD6-1",
+        "docNumber": "EB-55123010",
+        "date": "2026-12-10",
+        "amountMinor": 9090000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "dmpsc_bill_dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out"
+  ]
+}

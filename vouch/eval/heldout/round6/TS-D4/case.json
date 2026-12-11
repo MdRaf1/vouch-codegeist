@@ -1,0 +1,49 @@
+{
+  "id": "TS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D4",
+    "ref": "PBC-TS-D4",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Glassware invoices, one missing",
+    "sampleLines": [
+      {
+        "id": "TD4-1",
+        "docNumber": "R-5701",
+        "date": "2026-08-03",
+        "amountMinor": 880000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "TD4-2",
+        "docNumber": "R-5722",
+        "date": "2026-08-17",
+        "amountMinor": 1960000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CGL_R-5701.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

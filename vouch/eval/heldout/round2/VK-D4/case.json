@@ -1,0 +1,39 @@
+{
+  "id": "VK-D4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-D4",
+    "ref": "PBC-VK-D4",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Debtors ageing with a blank balance",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 81225000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Debtors_ageing_31Dec.xlsx",
+    "Debtors_Outstanding_Report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v2"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "RS-C7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C7",
+    "ref": "PBC-RS-C7",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Software invoice, second licence",
+    "sampleLines": [
+      {
+        "id": "R7-1",
+        "docNumber": "NS-26-0502",
+        "date": "2026-11-18",
+        "amountMinor": 12500000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nordic_NS-26-0502.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

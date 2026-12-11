@@ -1,0 +1,40 @@
+{
+  "id": "HB-D4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "HO-HB-D4",
+    "ref": "PBC-HB-D4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement with page 2 missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CA_8812_Dec2026.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PAGES_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out"
+  ]
+}

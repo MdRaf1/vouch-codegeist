@@ -1,0 +1,49 @@
+{
+  "id": "TS-D7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D7",
+    "ref": "PBC-TS-D7",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Security invoices, both missing",
+    "sampleLines": [
+      {
+        "id": "TD7-1",
+        "docNumber": "ZS-0612",
+        "date": "2026-06-30",
+        "amountMinor": 9600000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "TD7-2",
+        "docNumber": "ZS-0712",
+        "date": "2026-07-31",
+        "amountMinor": 9600000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "zenith_ZS-0812.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

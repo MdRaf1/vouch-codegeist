@@ -1,0 +1,48 @@
+{
+  "id": "HS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C2",
+    "ref": "PBC-HS-C2",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Software invoices, stacked labels",
+    "sampleLines": [
+      {
+        "id": "H2-1",
+        "docNumber": "SI/26/0712",
+        "date": "2026-08-28",
+        "amountMinor": 1265000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "H2-2",
+        "docNumber": "SI/26/0745",
+        "date": "2026-09-30",
+        "amountMinor": 980050,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Cloudwave_SI_26_0712.pdf",
+    "Cloudwave_SI_26_0745.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

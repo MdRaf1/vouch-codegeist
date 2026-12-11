@@ -1,0 +1,39 @@
+{
+  "id": "HK-D2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-D2",
+    "ref": "PBC-HK-D2",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "Fixed asset register, total differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2782000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "FAR_2026.xlsx",
+    "FA_register_report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out"
+  ]
+}

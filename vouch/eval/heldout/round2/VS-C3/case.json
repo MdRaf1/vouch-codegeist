@@ -1,0 +1,40 @@
+{
+  "id": "VS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-C3",
+    "ref": "PBC-VS-C3",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Security deposit receipt",
+    "sampleLines": [
+      {
+        "id": "V3-1",
+        "docNumber": "MR-5520",
+        "date": "2026-03-03",
+        "amountMinor": 2500000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "receipt_MR5520.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

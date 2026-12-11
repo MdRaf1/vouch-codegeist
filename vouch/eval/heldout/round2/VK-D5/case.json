@@ -1,0 +1,39 @@
+{
+  "id": "VK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-D5",
+    "ref": "PBC-VK-D5",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Accruals schedule differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 165000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "accruals_dec.csv",
+    "GL_accruals_listing.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v2"
+  ]
+}

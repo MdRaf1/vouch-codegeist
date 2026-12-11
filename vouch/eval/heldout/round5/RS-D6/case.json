@@ -1,0 +1,42 @@
+{
+  "id": "RS-D6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D6",
+    "ref": "PBC-RS-D6",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Credit memo amount differs",
+    "sampleLines": [
+      {
+        "id": "RD6-1",
+        "docNumber": "PPI-CM-152",
+        "date": "2026-10-14",
+        "amountMinor": -180000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "PPI-CM-152.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

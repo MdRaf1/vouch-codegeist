@@ -1,0 +1,40 @@
+{
+  "id": "ZS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C3",
+    "ref": "PBC-ZS-C3",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Cash memo, day-first ambiguous date",
+    "sampleLines": [
+      {
+        "id": "Z3-1",
+        "docNumber": "RTA-2310",
+        "date": "2026-05-04",
+        "amountMinor": 3150000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RTA_bill_2310.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

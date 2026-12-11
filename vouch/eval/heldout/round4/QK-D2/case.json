@@ -1,0 +1,39 @@
+{
+  "id": "QK-D2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-D2",
+    "ref": "PBC-QK-D2",
+    "area": "Borrowings",
+    "kind": "schedule",
+    "title": "Loan ledger at wrong date",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 97500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "STL_31Dec.xlsx",
+    "Loan_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v4"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "TK-D6",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-D6",
+    "ref": "PBC-TK-D6",
+    "area": "Payroll",
+    "kind": "schedule",
+    "title": "Gratuity CSV disagrees with HR report (no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gratuity_31dec.csv",
+    "HR_gratuity_report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_REPORT_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v6"
+  ]
+}

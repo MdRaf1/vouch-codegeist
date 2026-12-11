@@ -1,0 +1,57 @@
+{
+  "id": "HS-D1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-D1",
+    "ref": "PBC-HS-D1",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Stacked invoices, one missing",
+    "sampleLines": [
+      {
+        "id": "HD1-1",
+        "docNumber": "SI/26/0801",
+        "date": "2026-10-02",
+        "amountMinor": 450000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "HD1-2",
+        "docNumber": "SI/26/0802",
+        "date": "2026-10-09",
+        "amountMinor": 615000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "HD1-3",
+        "docNumber": "SI/26/0803",
+        "date": "2026-10-16",
+        "amountMinor": 300000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Cloudwave_SI_26_0801.pdf",
+    "Cloudwave_SI_26_0802.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out"
+  ]
+}

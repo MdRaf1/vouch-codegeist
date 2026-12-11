@@ -1,0 +1,42 @@
+{
+  "id": "RS-D3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D3",
+    "ref": "PBC-RS-D3",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Software invoice, wrong date",
+    "sampleLines": [
+      {
+        "id": "RD3-1",
+        "docNumber": "NS-26-0530",
+        "date": "2026-02-12",
+        "amountMinor": 9900000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nordic_NS-26-0530.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

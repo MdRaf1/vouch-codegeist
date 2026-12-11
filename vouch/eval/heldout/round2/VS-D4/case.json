@@ -1,0 +1,56 @@
+{
+  "id": "VS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D4",
+    "ref": "PBC-VS-D4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Courier bills, one missing from batch",
+    "sampleLines": [
+      {
+        "id": "VD4-1",
+        "docNumber": "DCS-30402",
+        "date": "2026-12-01",
+        "amountMinor": 760000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "VD4-2",
+        "docNumber": "DCS-30431",
+        "date": "2026-12-08",
+        "amountMinor": 640000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "VD4-3",
+        "docNumber": "DCS-30455",
+        "date": "2026-12-14",
+        "amountMinor": 1288000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "delta_bills_dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v2"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "QS-D1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D1",
+    "ref": "PBC-QS-D1",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Office invoices, two of three missing",
+    "sampleLines": [
+      {
+        "id": "QD1-1",
+        "docNumber": "ORB/24/1300",
+        "date": "2026-06-11",
+        "amountMinor": 1322500,
+        "counterparty": "Party"
+      },
+      {
+        "id": "QD1-2",
+        "docNumber": "ORB/24/1311",
+        "date": "2026-06-18",
+        "amountMinor": 760000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "QD1-3",
+        "docNumber": "ORB/24/1320",
+        "date": "2026-06-25",
+        "amountMinor": 990000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ORB-24-1300.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v4"
+  ]
+}

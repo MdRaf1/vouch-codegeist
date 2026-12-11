@@ -1,0 +1,43 @@
+{
+  "id": "RS-D5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D5",
+    "ref": "PBC-RS-D5",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Two versions of one credit memo",
+    "sampleLines": [
+      {
+        "id": "RD5-1",
+        "docNumber": "PPI-CM-140",
+        "date": "2026-09-02",
+        "amountMinor": -300000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "PPI-CM-140.pdf",
+    "PPI-CM-140_v2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

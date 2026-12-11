@@ -1,0 +1,41 @@
+{
+  "id": "TB-D5",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H6-TB-D5",
+    "ref": "PBC-TB-D5",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Monthly series, October missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RSB_Nov.pdf",
+    "RSB_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

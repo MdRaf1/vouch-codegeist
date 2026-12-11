@@ -1,0 +1,40 @@
+{
+  "id": "TS-C4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C4",
+    "ref": "PBC-TS-C4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Nursery receipt, apostrophe year",
+    "sampleLines": [
+      {
+        "id": "T4-1",
+        "docNumber": "GVN-77",
+        "date": "2026-01-05",
+        "amountMinor": 4250000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "gvn_receipt_77.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

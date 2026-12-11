@@ -1,0 +1,37 @@
+{
+  "id": "RK-C1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-C1",
+    "ref": "PBC-RK-C1",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory schedule in BDT '000",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2150000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Inventory_by_location.xlsx",
+    "Stock_summary_report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

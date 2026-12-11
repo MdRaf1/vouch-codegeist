@@ -1,0 +1,48 @@
+{
+  "id": "TS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C5",
+    "ref": "PBC-TS-C5",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Two glassware invoices",
+    "sampleLines": [
+      {
+        "id": "T5-1",
+        "docNumber": "R-5560",
+        "date": "2026-06-15",
+        "amountMinor": 1150000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "T5-2",
+        "docNumber": "R-5602",
+        "date": "2026-06-29",
+        "amountMinor": 3400000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CGL_R-5560.pdf",
+    "CGL_R-5602.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "ZB-C3",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H3-ZB-C3",
+    "ref": "PBC-ZB-C3",
+    "area": "Cash",
+    "kind": "document",
+    "title": "December statement split into two files",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "EDB_8812_Dec_part1.pdf",
+    "EDB_8812_Dec_part2.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

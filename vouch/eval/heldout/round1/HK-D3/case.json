@@ -1,0 +1,39 @@
+{
+  "id": "HK-D3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-D3",
+    "ref": "PBC-HK-D3",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory valuation, report at wrong date",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2707500
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stock_valuation.csv",
+    "Inventory_Valuation_Report.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out"
+  ]
+}

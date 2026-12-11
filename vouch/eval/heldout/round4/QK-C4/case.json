@@ -1,0 +1,36 @@
+{
+  "id": "QK-C4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-C4",
+    "ref": "PBC-QK-C4",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Lead schedule without TB figure",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Other_payables_lead.xlsx",
+    "TB_extract_other_payables.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "HK-C3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "HO-HK-C3",
+    "ref": "PBC-HK-C3",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory valuation at 31 Dec 2026",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 2707500
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "stock_valuation.csv",
+    "Inventory_Valuation_Report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

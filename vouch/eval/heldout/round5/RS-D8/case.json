@@ -1,0 +1,42 @@
+{
+  "id": "RS-D8",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D8",
+    "ref": "PBC-RS-D8",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Software invoice, amount differs",
+    "sampleLines": [
+      {
+        "id": "RD8-1",
+        "docNumber": "NS-26-0577",
+        "date": "2026-07-07",
+        "amountMinor": 13000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nordic_NS-26-0577.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

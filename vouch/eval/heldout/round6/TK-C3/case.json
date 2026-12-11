@@ -1,0 +1,37 @@
+{
+  "id": "TK-C3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-C3",
+    "ref": "PBC-TK-C3",
+    "area": "Revenue",
+    "kind": "schedule",
+    "title": "Revenue by product, crore-level report total",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 1234567890
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Revenue_by_product.xlsx",
+    "Sales_register_summary.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

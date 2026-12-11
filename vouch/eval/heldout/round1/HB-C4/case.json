@@ -1,0 +1,38 @@
+{
+  "id": "HB-C4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "HO-HB-C4",
+    "ref": "PBC-HB-C4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Loan account statement, masked number",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "loan_stmt.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

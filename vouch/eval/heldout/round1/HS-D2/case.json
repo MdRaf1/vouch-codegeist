@@ -1,0 +1,42 @@
+{
+  "id": "HS-D2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-D2",
+    "ref": "PBC-HS-D2",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Freight bill, transposed amount",
+    "sampleLines": [
+      {
+        "id": "HD2-1",
+        "docNumber": "RL-B-0944",
+        "date": "2026-10-19",
+        "amountMinor": 1932000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RL-B-0944.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out"
+  ]
+}

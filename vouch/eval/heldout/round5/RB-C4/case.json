@@ -1,0 +1,38 @@
+{
+  "id": "RB-C4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H5-RB-C4",
+    "ref": "PBC-RB-C4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement, holder name in address block only",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "JCB_addr.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

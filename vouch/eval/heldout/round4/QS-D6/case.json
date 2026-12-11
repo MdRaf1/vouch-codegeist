@@ -1,0 +1,42 @@
+{
+  "id": "QS-D6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D6",
+    "ref": "PBC-QS-D6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Maintenance invoice, amount differs",
+    "sampleLines": [
+      {
+        "id": "QD6-1",
+        "docNumber": "INV-2026-0931",
+        "date": "2026-10-01",
+        "amountMinor": 4040000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "vertex_inv2.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v4"
+  ]
+}

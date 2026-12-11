@@ -1,0 +1,40 @@
+{
+  "id": "RS-C1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C1",
+    "ref": "PBC-RS-C1",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Chemical invoice with trade discount",
+    "sampleLines": [
+      {
+        "id": "R1-1",
+        "docNumber": "MCL/SI/2290",
+        "date": "2026-01-09",
+        "amountMinor": 17100000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "MCL-SI-2290.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "QS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C5",
+    "ref": "PBC-QS-C5",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Cross-matching amounts across two invoices",
+    "sampleLines": [
+      {
+        "id": "Q5-1",
+        "docNumber": "ORB/24/1201",
+        "date": "2026-04-02",
+        "amountMinor": 3622500,
+        "counterparty": "Party"
+      },
+      {
+        "id": "Q5-2",
+        "docNumber": "ORB/24/1222",
+        "date": "2026-04-20",
+        "amountMinor": 2300000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "ORB-24-1201.pdf",
+    "ORB-24-1222.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

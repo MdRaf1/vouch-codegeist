@@ -1,0 +1,40 @@
+{
+  "id": "VS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-C5",
+    "ref": "PBC-VS-C5",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Printing invoice, ordinal date",
+    "sampleLines": [
+      {
+        "id": "V5-1",
+        "docNumber": "KPH-2291",
+        "date": "2026-09-14",
+        "amountMinor": 6875000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "kingfisher_KPH-2291.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

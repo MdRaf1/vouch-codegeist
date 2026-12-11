@@ -1,0 +1,38 @@
+{
+  "id": "RK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-D5",
+    "ref": "PBC-RK-D5",
+    "area": "Other assets",
+    "kind": "schedule",
+    "title": "Ledger export only, schedule missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "GL_export_security_deposits.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_SCHEDULE"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v5"
+  ]
+}

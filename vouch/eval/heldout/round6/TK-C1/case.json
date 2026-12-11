@@ -1,0 +1,37 @@
+{
+  "id": "TK-C1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H6-TK-C1",
+    "ref": "PBC-TK-C1",
+    "area": "Liabilities",
+    "kind": "schedule",
+    "title": "Customer advances, grouped rows and check row",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Customer_advances.xlsx",
+    "Advances_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

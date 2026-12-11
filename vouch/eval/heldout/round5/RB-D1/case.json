@@ -1,0 +1,40 @@
+{
+  "id": "RB-D1",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H5-RB-D1",
+    "ref": "PBC-RB-D1",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement for account 8813",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "JCB_8813_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_ACCOUNT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v5"
+  ]
+}

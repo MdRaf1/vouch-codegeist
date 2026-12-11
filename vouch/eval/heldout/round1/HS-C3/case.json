@@ -1,0 +1,40 @@
+{
+  "id": "HS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C3",
+    "ref": "PBC-HS-C3",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Freight bills, landscape",
+    "sampleLines": [
+      {
+        "id": "H3-1",
+        "docNumber": "RL-B-0931",
+        "date": "2026-10-05",
+        "amountMinor": 2232000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RL-B-0931.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

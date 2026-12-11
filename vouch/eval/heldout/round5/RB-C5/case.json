@@ -1,0 +1,39 @@
+{
+  "id": "RB-C5",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H5-RB-C5",
+    "ref": "PBC-RB-C5",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Two-month series Nov-Dec",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-11-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "JCB_Nov.pdf",
+    "JCB_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

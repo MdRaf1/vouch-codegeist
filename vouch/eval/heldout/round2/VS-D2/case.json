@@ -1,0 +1,42 @@
+{
+  "id": "VS-D2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D2",
+    "ref": "PBC-VS-D2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "VAT invoice, payable differs from ledger",
+    "sampleLines": [
+      {
+        "id": "VD2-1",
+        "docNumber": "GAP-00498",
+        "date": "2026-08-07",
+        "amountMinor": 1830000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "GAP_6.3_00498.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v2"
+  ]
+}

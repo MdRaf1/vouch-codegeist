@@ -1,0 +1,38 @@
+{
+  "id": "QK-D1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-D1",
+    "ref": "PBC-QK-D1",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Lead schedule without report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 63950000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Other_payables_lead.xlsx"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "NO_REPORT"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v4"
+  ]
+}

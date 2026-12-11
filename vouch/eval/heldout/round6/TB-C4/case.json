@@ -1,0 +1,40 @@
+{
+  "id": "TB-C4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H6-TB-C4",
+    "ref": "PBC-TB-C4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Monthly series Oct-Dec, columnar",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-10-01",
+      "periodEnd": "2026-12-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RSB_Oct.pdf",
+    "RSB_Nov.pdf",
+    "RSB_Dec.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

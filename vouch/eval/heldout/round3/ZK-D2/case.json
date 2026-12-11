@@ -1,0 +1,38 @@
+{
+  "id": "ZK-D2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H3-ZK-D2",
+    "ref": "PBC-ZK-D2",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Creditors schedule disagrees with report (no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Creditors_31Dec2026.xlsx",
+    "Creditors_Summary.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_REPORT_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v3"
+  ]
+}

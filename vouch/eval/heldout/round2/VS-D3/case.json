@@ -1,0 +1,42 @@
+{
+  "id": "VS-D3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D3",
+    "ref": "PBC-VS-D3",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Import invoice, wrong date",
+    "sampleLines": [
+      {
+        "id": "VD3-1",
+        "docNumber": "SZM2026-0412",
+        "date": "2026-02-07",
+        "amountMinor": 215000000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "SZM_CI_2026_0412.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v2"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "QS-D8",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-D8",
+    "ref": "PBC-QS-D8",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Canteen bills, one missing",
+    "sampleLines": [
+      {
+        "id": "QD8-1",
+        "docNumber": "SC-380",
+        "date": "2026-11-11",
+        "amountMinor": 1800000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "QD8-2",
+        "docNumber": "SC-388",
+        "date": "2026-11-18",
+        "amountMinor": 1820000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sapphire_SC-380.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v4"
+  ]
+}

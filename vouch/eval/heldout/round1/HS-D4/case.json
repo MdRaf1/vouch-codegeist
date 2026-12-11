@@ -1,0 +1,56 @@
+{
+  "id": "HS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-D4",
+    "ref": "PBC-HS-D4",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Merged batch, one invoice missing",
+    "sampleLines": [
+      {
+        "id": "HD4-1",
+        "docNumber": "STM/1201",
+        "date": "2026-12-01",
+        "amountMinor": 1100000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "HD4-2",
+        "docNumber": "STM/1202",
+        "date": "2026-12-08",
+        "amountMinor": 870000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "HD4-3",
+        "docNumber": "STM/1203",
+        "date": "2026-12-15",
+        "amountMinor": 2400000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sunrise_batch_dec.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out"
+  ]
+}

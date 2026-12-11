@@ -1,0 +1,43 @@
+{
+  "id": "VS-D6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D6",
+    "ref": "PBC-VS-D6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Two different documents for one item",
+    "sampleLines": [
+      {
+        "id": "VD6-1",
+        "docNumber": "KPH-2340",
+        "date": "2026-10-03",
+        "amountMinor": 990000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "KPH-2340.pdf",
+    "KPH-2340_revised.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "TWO_DOCS_ONE_LINE"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v2"
+  ]
+}

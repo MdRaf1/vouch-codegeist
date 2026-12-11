@@ -1,0 +1,38 @@
+{
+  "id": "QK-D6",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-D6",
+    "ref": "PBC-QK-D6",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Lead schedule disagrees with extract (no TB)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Other_payables_lead.xlsx",
+    "TB_extract_other_payables.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_REPORT_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v4"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "TS-C8",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C8",
+    "ref": "PBC-TS-C8",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Advertising bill, second",
+    "sampleLines": [
+      {
+        "id": "T8-1",
+        "docNumber": "LMA-240",
+        "date": "2026-08-01",
+        "amountMinor": 15000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "lotus_LMA-240.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

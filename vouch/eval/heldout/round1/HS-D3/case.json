@@ -1,0 +1,42 @@
+{
+  "id": "HS-D3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-D3",
+    "ref": "PBC-HS-D3",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Tax invoice, wrong date",
+    "sampleLines": [
+      {
+        "id": "HD3-1",
+        "docNumber": "INV-2026-731",
+        "date": "2026-08-15",
+        "amountMinor": 3310000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "INV-2026-731.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "DATE_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "HS-C4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C4",
+    "ref": "PBC-HS-C4",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Merged batch with a two-page invoice",
+    "sampleLines": [
+      {
+        "id": "H4-1",
+        "docNumber": "STM/1101",
+        "date": "2026-11-02",
+        "amountMinor": 4500000,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "H4-2",
+        "docNumber": "STM/1102",
+        "date": "2026-11-09",
+        "amountMinor": 12875050,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "H4-3",
+        "docNumber": "STM/1103",
+        "date": "2026-11-16",
+        "amountMinor": 760000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "sunrise_batch_nov.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

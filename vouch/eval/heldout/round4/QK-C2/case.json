@@ -1,0 +1,37 @@
+{
+  "id": "QK-C2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-C2",
+    "ref": "PBC-QK-C2",
+    "area": "Borrowings",
+    "kind": "schedule",
+    "title": "Short-term loans shown as negatives",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 97500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "STL_31Dec.xlsx",
+    "Loan_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

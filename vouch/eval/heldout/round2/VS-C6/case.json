@@ -1,0 +1,54 @@
+{
+  "id": "VS-C6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-C6",
+    "ref": "PBC-VS-C6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Courier bills, merged without page markers",
+    "sampleLines": [
+      {
+        "id": "V6-1",
+        "docNumber": "DCS-30117",
+        "date": "2026-10-05",
+        "amountMinor": 1245000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "V6-2",
+        "docNumber": "DCS-30188",
+        "date": "2026-10-19",
+        "amountMinor": 2318050,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "V6-3",
+        "docNumber": "DCS-30251",
+        "date": "2026-11-02",
+        "amountMinor": 905000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "delta_bills_q4.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

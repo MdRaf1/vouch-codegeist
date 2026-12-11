@@ -1,0 +1,40 @@
+{
+  "id": "QS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C3",
+    "ref": "PBC-QS-C3",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Invoice number printed with spaces",
+    "sampleLines": [
+      {
+        "id": "Q3-1",
+        "docNumber": "INV-2026-0915",
+        "date": "2026-09-15",
+        "amountMinor": 4400000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "vertex_inv.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

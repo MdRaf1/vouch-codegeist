@@ -1,0 +1,48 @@
+{
+  "id": "HS-C6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C6",
+    "ref": "PBC-HS-C6",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Electricity bills",
+    "sampleLines": [
+      {
+        "id": "H6-1",
+        "docNumber": "EB-55120931",
+        "date": "2026-10-12",
+        "amountMinor": 8814200,
+        "counterparty": "Supplier"
+      },
+      {
+        "id": "H6-2",
+        "docNumber": "EB-55121877",
+        "date": "2026-11-11",
+        "amountMinor": 9030000,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "dmpsc_bill_oct.pdf",
+    "dmpsc_bill_nov.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

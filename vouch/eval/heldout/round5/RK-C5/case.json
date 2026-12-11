@@ -1,0 +1,36 @@
+{
+  "id": "RK-C5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-C5",
+    "ref": "PBC-RK-C5",
+    "area": "Inventory",
+    "kind": "schedule",
+    "title": "Inventory '000 schedule without TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31"
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Inventory_by_location.xlsx",
+    "Stock_summary_report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "TS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C2",
+    "ref": "PBC-TS-C2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Security services, total on next line",
+    "sampleLines": [
+      {
+        "id": "T2-1",
+        "docNumber": "ZS-0912",
+        "date": "2026-09-30",
+        "amountMinor": 9600000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "zenith_ZS-0912.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}

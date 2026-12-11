@@ -1,0 +1,42 @@
+{
+  "id": "ZS-D5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-D5",
+    "ref": "PBC-ZS-D5",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Debit note, amount differs",
+    "sampleLines": [
+      {
+        "id": "ZD5-1",
+        "docNumber": "DN-2026-024",
+        "date": "2026-10-14",
+        "amountMinor": 1620000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DN-2026-024.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v3"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "RS-D7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-D7",
+    "ref": "PBC-RS-D7",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Software invoices, both missing",
+    "sampleLines": [
+      {
+        "id": "RD7-1",
+        "docNumber": "NS-26-0640",
+        "date": "2026-12-14",
+        "amountMinor": 7700000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "RD7-2",
+        "docNumber": "NS-26-0655",
+        "date": "2026-12-21",
+        "amountMinor": 3300000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nordic_NS-26-0611.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MISSING_LINES"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v5"
+  ]
+}

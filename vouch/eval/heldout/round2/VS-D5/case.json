@@ -1,0 +1,42 @@
+{
+  "id": "VS-D5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-D5",
+    "ref": "PBC-VS-D5",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Receipt, amount differs",
+    "sampleLines": [
+      {
+        "id": "VD5-1",
+        "docNumber": "MR-5611",
+        "date": "2026-06-11",
+        "amountMinor": 5100000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "receipt_MR5611.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v2"
+  ]
+}

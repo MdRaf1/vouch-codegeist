@@ -1,0 +1,39 @@
+{
+  "id": "VK-D3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-D3",
+    "ref": "PBC-VK-D3",
+    "area": "Borrowings",
+    "kind": "schedule",
+    "title": "Borrowings report at wrong date",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6000000000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Borrowings_2026.xlsx",
+    "Loan_balance_confirmation_export.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v2"
+  ]
+}

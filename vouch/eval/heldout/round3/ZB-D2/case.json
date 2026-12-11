@@ -1,0 +1,40 @@
+{
+  "id": "ZB-D2",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H3-ZB-D2",
+    "ref": "PBC-ZB-D2",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement ends 29 December",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "EDB_8812_Dec_short.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v3"
+  ]
+}

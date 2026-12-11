@@ -1,0 +1,38 @@
+{
+  "id": "HB-C1",
+  "kind": "document",
+  "meta": {
+    "issueKey": "HO-HB-C1",
+    "ref": "PBC-HB-C1",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Current account statement, Dec 2026 (2 pages)",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CA_8812_Dec2026.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

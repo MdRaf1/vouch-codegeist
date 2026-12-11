@@ -1,0 +1,39 @@
+{
+  "id": "RK-D3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-D3",
+    "ref": "PBC-RK-D3",
+    "area": "Other assets",
+    "kind": "schedule",
+    "title": "Deposits schedule differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6900000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Security_deposits.xlsx",
+    "Deposit_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "SCHEDULE_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v5"
+  ]
+}

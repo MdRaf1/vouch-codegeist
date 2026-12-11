@@ -1,0 +1,40 @@
+{
+  "id": "RS-C4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C4",
+    "ref": "PBC-RS-C4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Software invoice, ISO date, BDT suffix",
+    "sampleLines": [
+      {
+        "id": "R4-1",
+        "docNumber": "NS-26-0441",
+        "date": "2026-10-03",
+        "amountMinor": 66250000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "nordic_NS-26-0441.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

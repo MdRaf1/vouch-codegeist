@@ -1,0 +1,40 @@
+{
+  "id": "QS-C7",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H4-QS-C7",
+    "ref": "PBC-QS-C7",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Maintenance invoice, lower-case number",
+    "sampleLines": [
+      {
+        "id": "Q7-1",
+        "docNumber": "INV-2026-0988",
+        "date": "2026-11-30",
+        "amountMinor": 4400000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "vertex_amc.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

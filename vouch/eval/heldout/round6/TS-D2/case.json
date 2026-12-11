@@ -1,0 +1,42 @@
+{
+  "id": "TS-D2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D2",
+    "ref": "PBC-TS-D2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Security invoice, stacked total differs",
+    "sampleLines": [
+      {
+        "id": "TD2-1",
+        "docNumber": "ZS-1212",
+        "date": "2026-12-31",
+        "amountMinor": 9290000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "zenith_ZS-1212.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v6"
+  ]
+}

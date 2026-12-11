@@ -1,0 +1,40 @@
+{
+  "id": "TB-D4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H6-TB-D4",
+    "ref": "PBC-TB-D4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Columnar statement, page 2 of 3 missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RSB_gap.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PAGES_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

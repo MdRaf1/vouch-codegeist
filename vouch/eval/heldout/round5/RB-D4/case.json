@@ -1,0 +1,40 @@
+{
+  "id": "RB-D4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H5-RB-D4",
+    "ref": "PBC-RB-D4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Statement, page 2/3 missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "JCB_gap.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PAGES_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v5"
+  ]
+}

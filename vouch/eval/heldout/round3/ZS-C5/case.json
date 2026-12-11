@@ -1,0 +1,40 @@
+{
+  "id": "ZS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C5",
+    "ref": "PBC-ZS-C5",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Supplier debit note",
+    "sampleLines": [
+      {
+        "id": "Z5-1",
+        "docNumber": "DN-2026-019",
+        "date": "2026-09-30",
+        "amountMinor": 845000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "DN-2026-019.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

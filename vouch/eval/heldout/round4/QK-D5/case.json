@@ -1,0 +1,39 @@
+{
+  "id": "QK-D5",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-D5",
+    "ref": "PBC-QK-D5",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "Plant report total differs from TB",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 792500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Plant_machinery.xlsx",
+    "Plant_register.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "REPORT_TB_MISMATCH"
+    ]
+  },
+  "defect": "source",
+  "tags": [
+    "held-out-v4"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "TS-D1",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D1",
+    "ref": "PBC-TS-D1",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Glassware invoice, amount differs",
+    "sampleLines": [
+      {
+        "id": "TD1-1",
+        "docNumber": "R-5650",
+        "date": "2026-07-07",
+        "amountMinor": 2570000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CGL_R-5650.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v6"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "RS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C3",
+    "ref": "PBC-RS-C3",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Credit memo shown with Cr",
+    "sampleLines": [
+      {
+        "id": "R3-1",
+        "docNumber": "PPI-CM-118",
+        "date": "2026-05-27",
+        "amountMinor": -150000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "PPI-CM-118.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

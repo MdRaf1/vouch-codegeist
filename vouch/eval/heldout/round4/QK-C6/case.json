@@ -1,0 +1,37 @@
+{
+  "id": "QK-C6",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-C6",
+    "ref": "PBC-QK-C6",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "Plant schedule, PDF report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 792500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Plant_machinery.xlsx",
+    "Plant_register.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "VS-C4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H2-VS-C4",
+    "ref": "PBC-VS-C4",
+    "area": "Fixed assets",
+    "kind": "sample",
+    "title": "Import invoice, yyyy/mm/dd",
+    "sampleLines": [
+      {
+        "id": "V4-1",
+        "docNumber": "SZM2026-0388",
+        "date": "2026-05-21",
+        "amountMinor": 487500000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "SZM_CI_2026_0388.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

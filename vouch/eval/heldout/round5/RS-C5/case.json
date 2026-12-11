@@ -1,0 +1,48 @@
+{
+  "id": "RS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C5",
+    "ref": "PBC-RS-C5",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Chemical invoices, two lines",
+    "sampleLines": [
+      {
+        "id": "R5-1",
+        "docNumber": "MCL/SI/2301",
+        "date": "2026-01-16",
+        "amountMinor": 8550000,
+        "counterparty": "Party"
+      },
+      {
+        "id": "R5-2",
+        "docNumber": "MCL/SI/2340",
+        "date": "2026-02-05",
+        "amountMinor": 12000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "MCL-SI-2301.pdf",
+    "MCL-SI-2340.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

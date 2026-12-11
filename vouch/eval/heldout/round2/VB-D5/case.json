@@ -1,0 +1,41 @@
+{
+  "id": "VB-D5",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H2-VB-D5",
+    "ref": "PBC-VB-D5",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Quarterly series, August missing",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2026-09-30",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "cmb_jul.pdf",
+    "cmb_sep.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "MONTHS_MISSING"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v2"
+  ]
+}

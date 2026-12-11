@@ -1,0 +1,39 @@
+{
+  "id": "RK-D4",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H5-RK-D4",
+    "ref": "PBC-RK-D4",
+    "area": "Other assets",
+    "kind": "schedule",
+    "title": "Deposits schedule with a blank amount",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 6850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Security_deposits.xlsx",
+    "Deposit_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "BLANK_AMOUNTS"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v5"
+  ]
+}

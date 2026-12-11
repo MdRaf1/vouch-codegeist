@@ -1,0 +1,40 @@
+{
+  "id": "RS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C2",
+    "ref": "PBC-RS-C2",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Two-page invoice with b/f and c/f",
+    "sampleLines": [
+      {
+        "id": "R2-1",
+        "docNumber": "AED-6610",
+        "date": "2026-03-12",
+        "amountMinor": 2000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "astra_inv_6610.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

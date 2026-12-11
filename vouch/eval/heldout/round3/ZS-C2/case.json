@@ -1,0 +1,48 @@
+{
+  "id": "ZS-C2",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-C2",
+    "ref": "PBC-ZS-C2",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Transport cash memos, '/=' amounts",
+    "sampleLines": [
+      {
+        "id": "Z2-1",
+        "docNumber": "RTA-2207",
+        "date": "2026-07-07",
+        "amountMinor": 12500000,
+        "counterparty": "Vendor"
+      },
+      {
+        "id": "Z2-2",
+        "docNumber": "RTA-2231",
+        "date": "2026-07-29",
+        "amountMinor": 6200000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RTA_bill_2207.pdf",
+    "RTA_bill_2231.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "ZK-D1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H3-ZK-D1",
+    "ref": "PBC-ZK-D1",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments, schedule dated wrong",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 49500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Prepayments_2026.xlsx",
+    "Prepaid_expenses_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "WRONG_AS_AT"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v3"
+  ]
+}

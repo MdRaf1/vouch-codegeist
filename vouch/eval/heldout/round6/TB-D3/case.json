@@ -1,0 +1,40 @@
+{
+  "id": "TB-D3",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H6-TB-D3",
+    "ref": "PBC-TB-D3",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Prose period ending 27th December",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RSB_prose_short.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v6"
+  ]
+}

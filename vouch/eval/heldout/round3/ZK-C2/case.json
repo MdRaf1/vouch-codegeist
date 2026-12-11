@@ -1,0 +1,37 @@
+{
+  "id": "ZK-C2",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H3-ZK-C2",
+    "ref": "PBC-ZK-C2",
+    "area": "Prepayments",
+    "kind": "schedule",
+    "title": "Prepayments, schedule on second sheet",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 49500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Prepayments_2026.xlsx",
+    "Prepaid_expenses_ledger.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v3"
+  ]
+}

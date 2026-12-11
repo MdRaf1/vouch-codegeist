@@ -1,0 +1,40 @@
+{
+  "id": "QB-D6",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H4-QB-D6",
+    "ref": "PBC-QB-D6",
+    "area": "Cash",
+    "kind": "document",
+    "title": "November statement uploaded for December",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-12-01",
+      "periodEnd": "2026-12-31",
+      "monthly": false
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "SPB_Nov.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "PERIOD_SHORT"
+    ]
+  },
+  "defect": "complete",
+  "tags": [
+    "held-out-v4"
+  ]
+}

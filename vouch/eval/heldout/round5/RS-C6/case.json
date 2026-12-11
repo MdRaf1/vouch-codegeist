@@ -1,0 +1,40 @@
+{
+  "id": "RS-C6",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H5-RS-C6",
+    "ref": "PBC-RS-C6",
+    "area": "Purchases",
+    "kind": "sample",
+    "title": "Two-page invoice, total only on page 2",
+    "sampleLines": [
+      {
+        "id": "R6-1",
+        "docNumber": "AED-6702",
+        "date": "2026-04-08",
+        "amountMinor": 2000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "astra_inv_6702.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v5"
+  ]
+}

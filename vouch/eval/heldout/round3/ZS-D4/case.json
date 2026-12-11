@@ -1,0 +1,42 @@
+{
+  "id": "ZS-D4",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H3-ZS-D4",
+    "ref": "PBC-ZS-D4",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Cash memo, '/=' amount differs",
+    "sampleLines": [
+      {
+        "id": "ZD4-1",
+        "docNumber": "RTA-2402",
+        "date": "2026-08-15",
+        "amountMinor": 4570000,
+        "counterparty": "Vendor"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "RTA_bill_2402.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v3"
+  ]
+}

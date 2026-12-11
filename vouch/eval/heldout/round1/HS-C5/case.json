@@ -1,0 +1,40 @@
+{
+  "id": "HS-C5",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "HO-HS-C5",
+    "ref": "PBC-HS-C5",
+    "area": "Revenue",
+    "kind": "sample",
+    "title": "Credit note",
+    "sampleLines": [
+      {
+        "id": "H5-1",
+        "docNumber": "CN-2026-044",
+        "date": "2026-07-22",
+        "amountMinor": -123450,
+        "counterparty": "Supplier"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "CN-2026-044.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out"
+  ]
+}

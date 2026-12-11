@@ -1,0 +1,37 @@
+{
+  "id": "VK-C1",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-C1",
+    "ref": "PBC-VK-C1",
+    "area": "Receivables",
+    "kind": "schedule",
+    "title": "Debtors ageing, two-row header",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 81225000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Debtors_ageing_31Dec.xlsx",
+    "Debtors_Outstanding_Report.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

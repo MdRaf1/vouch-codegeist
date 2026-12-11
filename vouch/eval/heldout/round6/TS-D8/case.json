@@ -1,0 +1,42 @@
+{
+  "id": "TS-D8",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-D8",
+    "ref": "PBC-TS-D8",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Advertising bill, amount differs",
+    "sampleLines": [
+      {
+        "id": "TD8-1",
+        "docNumber": "LMA-288",
+        "date": "2026-10-01",
+        "amountMinor": 15600000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "lotus_LMA-288.pdf"
+  ],
+  "expected": {
+    "overall": "fail",
+    "codes": [
+      "AMOUNT_MISMATCH"
+    ]
+  },
+  "defect": "linked",
+  "tags": [
+    "held-out-v6"
+  ]
+}

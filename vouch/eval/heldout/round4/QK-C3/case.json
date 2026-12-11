@@ -1,0 +1,37 @@
+{
+  "id": "QK-C3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H4-QK-C3",
+    "ref": "PBC-QK-C3",
+    "area": "Fixed assets",
+    "kind": "schedule",
+    "title": "Plant schedule with long title block, CSV system report",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 792500000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "Plant_machinery.xlsx",
+    "FA_summary_export.csv"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

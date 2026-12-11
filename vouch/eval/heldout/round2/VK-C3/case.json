@@ -1,0 +1,37 @@
+{
+  "id": "VK-C3",
+  "kind": "schedule",
+  "meta": {
+    "issueKey": "H2-VK-C3",
+    "ref": "PBC-VK-C3",
+    "area": "Payables",
+    "kind": "schedule",
+    "title": "Accruals schedule (CSV)",
+    "sampleLines": [],
+    "status": "submitted",
+    "schedule": {
+      "asAt": "2026-12-31",
+      "tbAmountMinor": 177850000
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "accruals_dec.csv",
+    "GL_accruals_listing.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v2"
+  ]
+}

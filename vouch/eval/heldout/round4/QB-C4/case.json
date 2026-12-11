@@ -1,0 +1,40 @@
+{
+  "id": "QB-C4",
+  "kind": "document",
+  "meta": {
+    "issueKey": "H4-QB-C4",
+    "ref": "PBC-QB-C4",
+    "area": "Cash",
+    "kind": "document",
+    "title": "Quarter Jan-Mar, statement-month labels",
+    "sampleLines": [],
+    "status": "submitted",
+    "document": {
+      "accountRef": "8812",
+      "periodStart": "2026-01-01",
+      "periodEnd": "2026-03-31",
+      "monthly": true
+    }
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "SPB_Jan.pdf",
+    "SPB_Feb.pdf",
+    "SPB_Mar.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v4"
+  ]
+}

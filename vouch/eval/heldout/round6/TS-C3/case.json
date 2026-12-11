@@ -1,0 +1,40 @@
+{
+  "id": "TS-C3",
+  "kind": "sample",
+  "meta": {
+    "issueKey": "H6-TS-C3",
+    "ref": "PBC-TS-C3",
+    "area": "Payables",
+    "kind": "sample",
+    "title": "Advertising bill with due date first",
+    "sampleLines": [
+      {
+        "id": "T3-1",
+        "docNumber": "LMA-221",
+        "date": "2026-07-01",
+        "amountMinor": 15000000,
+        "counterparty": "Party"
+      }
+    ],
+    "status": "submitted"
+  },
+  "settings": {
+    "entityName": "Acme Trading Ltd",
+    "periodStart": "2026-01-01",
+    "periodEnd": "2026-12-31",
+    "currency": "BDT",
+    "amountToleranceMinor": 100,
+    "dateOrder": "DMY"
+  },
+  "files": [
+    "lotus_LMA-221.pdf"
+  ],
+  "expected": {
+    "overall": "pass",
+    "codes": []
+  },
+  "defect": null,
+  "tags": [
+    "held-out-v6"
+  ]
+}
