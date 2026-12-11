@@ -1,4 +1,10 @@
 import { kvs } from '@forge/kvs';
+import {
+  buildRequestSummary,
+  extractFailedCodesFromRun,
+  projectFromIssueKey,
+  type RequestSummary,
+} from '../domain/engagement';
 import type { CheckRun, FileRecord, RequestMeta, Settings } from '../domain/types';
 import {
   REQUESTS_INDEX_KEY,
@@ -12,6 +18,7 @@ import {
   requestKey,
   runKey,
   runsIndexKey,
+  summaryKey,
 } from './keys';
 
 export const MAX_PAGE_BYTES = 200 * 1024;
@@ -35,6 +42,8 @@ export interface VouchRepo {
   getRequest(issueKey: string): Promise<RequestMeta | null>;
   saveRequest(meta: RequestMeta): Promise<void>;
   listRequests(): Promise<RequestMeta[]>;
+  listRequestSummaries(project: string): Promise<RequestSummary[]>;
+  listProjects(): Promise<string[]>;
   listFiles(issueKey: string): Promise<FileRecord[]>;
   saveFile(file: FileRecord): Promise<void>;
   savePages(attachmentId: string, pages: string[]): Promise<void>;
@@ -47,6 +56,28 @@ export interface VouchRepo {
 }
 
 export function createRepo(client: KvsLike): VouchRepo {
+  async function listRunsInternal(issueKey: string, limit = MAX_RUNS_HISTORY): Promise<CheckRun[]> {
+    if (limit <= 0) return [];
+    const seqs = await client.get<number[]>(runsIndexKey(issueKey));
+    if (Array.isArray(seqs) && seqs.length > 0) {
+      const uniqueSorted = Array.from(
+        new Set(seqs.filter((s): s is number => typeof s === 'number' && Number.isFinite(s)))
+      )
+        .sort((a, b) => b - a)
+        .slice(0, limit);
+      const runs: CheckRun[] = [];
+      for (const seq of uniqueSorted) {
+        const run = await client.get<CheckRun>(runKey(issueKey, seq));
+        if (run) {
+          runs.push(run);
+        }
+      }
+      return runs;
+    }
+    const latest = await client.get<CheckRun>(latestRunKey(issueKey));
+    return latest ? [latest] : [];
+  }
+
   return {
     async getSettings(): Promise<Settings | null> {
       const value = await client.get<Settings>(SETTINGS_KEY);
@@ -68,6 +99,28 @@ export function createRepo(client: KvsLike): VouchRepo {
       if (!index.includes(meta.issueKey)) {
         await client.set(REQUESTS_INDEX_KEY, [...index, meta.issueKey]);
       }
+
+      const existing = await client.get<RequestSummary>(summaryKey(meta.issueKey));
+      if (existing) {
+        const acceptedAt = meta.snapshot?.acceptedAt ?? null;
+        const updated: RequestSummary = {
+          ...existing,
+          project: projectFromIssueKey(meta.issueKey),
+          ref: meta.ref,
+          area: meta.area,
+          kind: meta.kind,
+          title: meta.title,
+          owner: meta.owner?.trim() ? meta.owner.trim() : null,
+          dueDate: meta.dueDate?.trim() ? meta.dueDate.trim() : null,
+          status: meta.status,
+          createdAt: meta.createdAt?.trim() || existing.createdAt || acceptedAt || '',
+          acceptedAt,
+        };
+        await client.set(summaryKey(meta.issueKey), updated);
+      } else {
+        const runs = await listRunsInternal(meta.issueKey);
+        await client.set(summaryKey(meta.issueKey), buildRequestSummary(meta, runs));
+      }
     },
 
     async listRequests(): Promise<RequestMeta[]> {
@@ -80,6 +133,47 @@ export function createRepo(client: KvsLike): VouchRepo {
         }
       }
       return results;
+    },
+
+    async listRequestSummaries(project: string): Promise<RequestSummary[]> {
+      const targetProject = project.trim().toUpperCase();
+      if (!targetProject) return [];
+      const keys = (await client.get<string[]>(REQUESTS_INDEX_KEY)) ?? [];
+      const summaries: RequestSummary[] = [];
+      for (const issueKey of keys) {
+        if (projectFromIssueKey(issueKey) !== targetProject) {
+          continue;
+        }
+        const stored = await client.get<RequestSummary>(summaryKey(issueKey));
+        if (stored) {
+          summaries.push(stored);
+          continue;
+        }
+        const meta = await client.get<RequestMeta>(requestKey(issueKey));
+        if (meta) {
+          const runs = await listRunsInternal(issueKey);
+          summaries.push(buildRequestSummary(meta, runs));
+        }
+      }
+      return summaries;
+    },
+
+    async listProjects(): Promise<string[]> {
+      const projects = new Set<string>();
+      const keys = (await client.get<string[]>(REQUESTS_INDEX_KEY)) ?? [];
+      for (const issueKey of keys) {
+        const meta = await client.get<RequestMeta>(requestKey(issueKey));
+        if (meta) {
+          const proj = projectFromIssueKey(meta.issueKey);
+          if (proj) projects.add(proj);
+        }
+      }
+      const settings = await client.get<Settings>(SETTINGS_KEY);
+      const settingsProj = settings?.projectKey?.trim().toUpperCase();
+      if (settingsProj) {
+        projects.add(settingsProj);
+      }
+      return Array.from(projects).sort((a, b) => a.localeCompare(b));
     },
 
     async listFiles(issueKey: string): Promise<FileRecord[]> {
@@ -145,27 +239,7 @@ export function createRepo(client: KvsLike): VouchRepo {
       return value ?? null;
     },
 
-    async listRuns(issueKey: string, limit = MAX_RUNS_HISTORY): Promise<CheckRun[]> {
-      if (limit <= 0) return [];
-      const seqs = await client.get<number[]>(runsIndexKey(issueKey));
-      if (Array.isArray(seqs) && seqs.length > 0) {
-        const uniqueSorted = Array.from(
-          new Set(seqs.filter((s): s is number => typeof s === 'number' && Number.isFinite(s)))
-        )
-          .sort((a, b) => b - a)
-          .slice(0, limit);
-        const runs: CheckRun[] = [];
-        for (const seq of uniqueSorted) {
-          const run = await client.get<CheckRun>(runKey(issueKey, seq));
-          if (run) {
-            runs.push(run);
-          }
-        }
-        return runs;
-      }
-      const latest = await client.get<CheckRun>(latestRunKey(issueKey));
-      return latest ? [latest] : [];
-    },
+    listRuns: listRunsInternal,
 
     async saveRun(run: CheckRun): Promise<'saved' | 'stale'> {
       const latest = await client.get<CheckRun>(latestRunKey(run.issueKey));
@@ -184,6 +258,33 @@ export function createRepo(client: KvsLike): VouchRepo {
         .sort((a, b) => b - a)
         .slice(0, MAX_RUNS_HISTORY);
       await client.set(runsIndexKey(run.issueKey), nextSeqs);
+
+      const meta = await client.get<RequestMeta>(requestKey(run.issueKey));
+      if (meta) {
+        const existingSummary = await client.get<RequestSummary>(summaryKey(run.issueKey));
+        if (!existingSummary || (latest && run.seq === latest.seq)) {
+          const runs = await listRunsInternal(run.issueKey);
+          await client.set(summaryKey(run.issueKey), buildRequestSummary(meta, runs));
+        } else {
+          const isSubmit = run.trigger === 'submit';
+          const isFailedSubmit = isSubmit && run.overall === 'fail';
+          const everFailedCodes = isFailedSubmit
+            ? Array.from(new Set([...existingSummary.everFailedCodes, ...extractFailedCodesFromRun(run)]))
+            : existingSummary.everFailedCodes;
+          const updated: RequestSummary = {
+            ...existingSummary,
+            createdAt: existingSummary.createdAt || run.at,
+            submitRuns: existingSummary.submitRuns + (isSubmit ? 1 : 0),
+            failedSubmitRuns: existingSummary.failedSubmitRuns + (isFailedSubmit ? 1 : 0),
+            firstSubmitOverall:
+              existingSummary.firstSubmitOverall ?? (isSubmit ? run.overall : null),
+            everFailedCodes,
+            lastCheckedAt: run.at,
+          };
+          await client.set(summaryKey(run.issueKey), updated);
+        }
+      }
+
       return 'saved';
     },
   };
@@ -196,6 +297,8 @@ export const saveSettings = defaultRepo.saveSettings;
 export const getRequest = defaultRepo.getRequest;
 export const saveRequest = defaultRepo.saveRequest;
 export const listRequests = defaultRepo.listRequests;
+export const listRequestSummaries = defaultRepo.listRequestSummaries;
+export const listProjects = defaultRepo.listProjects;
 export const listFiles = defaultRepo.listFiles;
 export const saveFile = defaultRepo.saveFile;
 export const savePages = defaultRepo.savePages;

@@ -56,6 +56,7 @@ export interface RequestMeta {
   changedAfterSubmit?: boolean;
   owner?: string;
   dueDate?: string;
+  createdAt?: string;
   schedule?: { asAt: string; tbAmountMinor?: number };
   document?: {
     entityName?: string;

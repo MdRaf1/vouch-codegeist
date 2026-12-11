@@ -1,4 +1,3 @@
-import api, { route } from '@forge/api';
 import { extractDocumentEvidence } from '../domain/documentChecks';
 import { extractScheduleEvidence } from '../domain/scheduleChecks';
 import type {
@@ -16,11 +15,11 @@ import {
   type DocumentEvidence,
   type ScheduleEvidence,
 } from '../frontend/auditorViewModel';
+import { canAudit } from '../lib/access';
 import {
   postCustomerComment,
   setStatus,
   type PostCommentOptions,
-  type RouteRequester,
 } from '../lib/jsm';
 import {
   getLatestRun,
@@ -72,33 +71,7 @@ export interface AuditorDeps {
   nowIso?: () => string;
 }
 
-export async function canAudit(
-  issueKey: string,
-  requestJiraAsUser: RouteRequester = (target, init) => api.asUser().requestJira(target, init)
-): Promise<boolean> {
-  const key = issueKey.trim();
-  if (!key) {
-    return false;
-  }
-  try {
-    const res = await requestJiraAsUser(
-      route`/rest/api/3/mypermissions?issueKey=${key}&permissions=TRANSITION_ISSUES`
-    );
-    if (!res.ok) {
-      return false;
-    }
-    const data = (await res.json()) as {
-      permissions?: {
-        TRANSITION_ISSUES?: {
-          havePermission?: unknown;
-        };
-      };
-    };
-    return Boolean(data?.permissions?.TRANSITION_ISSUES?.havePermission);
-  } catch {
-    return false;
-  }
-}
+export { canAudit } from '../lib/access';
 
 function readIssueKey(req: AuditorRequest): string | null {
   const key = req.context?.extension?.issue?.key;
