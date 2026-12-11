@@ -63,7 +63,7 @@ modules:
   action:
     - key: get-engagement-status
       name: Get engagement status
-      function: get-engagement-status-fn
+      function: engagement-status-fn
       actionVerb: GET
       description: >
         Return engagement-wide request counts by status, area, and owner, overdue count, first-time-right rate, and top rejection reasons.
@@ -184,7 +184,7 @@ modules:
     - key: check-worker
       handler: worker/handler.handler
       timeoutSeconds: 900
-    - key: get-engagement-status-fn
+    - key: engagement-status-fn
       handler: rovo/actions.getEngagementStatus
     - key: list-blockers-fn
       handler: rovo/actions.listBlockers
