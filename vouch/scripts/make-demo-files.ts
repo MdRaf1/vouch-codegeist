@@ -1,17 +1,39 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import * as XLSX from 'xlsx';
 import { DEMO_ENGAGEMENT, type DemoRequest } from '../src/demo/demoData.ts';
 import type { SampleLine } from '../src/domain/types.ts';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const rootDir = resolve(__dirname, '..');
-const outDir = resolve(rootDir, 'src/demo/demoFiles');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const vouchRoot = resolve(__dirname, '..');
+const repoRoot = resolve(vouchRoot, '..');
+const defaultDemoFilesDir = resolve(vouchRoot, 'src/demo/demoFiles');
+const defaultZipPath = resolve(repoRoot, 'demo-files/vouch-demo-files.zip');
 
 const FIXED_DATE = new Date('2026-01-01T00:00:00Z');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export interface GeneratedFile {
+  filename: string;
+  mime: string;
+  bytes: Uint8Array;
+}
+
+export interface GenerateDemoArtifactsOptions {
+  demoFilesDir?: string;
+  zipPath?: string;
+  writeIndex?: boolean;
+}
+
+export interface GenerateDemoArtifactsResult {
+  demoFileCount: number;
+  zipEntryCount: number;
+  zipSizeBytes: number;
+}
 
 function formatMoney(minor: number): string {
   const neg = minor < 0;
@@ -271,10 +293,12 @@ function splitTotalIntoRows(prefix: string, totalMinor: number): Array<{ name: s
   ];
 }
 
-async function generateFilesForRequest(
-  req: DemoRequest
-): Promise<Array<{ filename: string; mime: string; bytes: Uint8Array }>> {
-  const out: Array<{ filename: string; mime: string; bytes: Uint8Array }> = [];
+// =============================================================================
+// Seed files bundled into src/demo/demoFiles/ (unchanged contract for Task 3)
+// =============================================================================
+
+async function generateSeedFilesForRequest(req: DemoRequest): Promise<GeneratedFile[]> {
+  const out: GeneratedFile[] = [];
 
   if (req.ref === 'PBC-001') {
     out.push({
@@ -308,7 +332,6 @@ async function generateFilesForRequest(
   }
 
   if (req.ref === 'PBC-002') {
-    // Short period: covers 01 Dec 2026 to 20 Dec 2026 instead of 31 Dec 2026 -> PERIOD_SHORT
     out.push({
       filename: 'PBC-002-bank-stmt-8812-short.pdf',
       mime: 'application/pdf',
@@ -333,7 +356,6 @@ async function generateFilesForRequest(
   }
 
   if (req.ref === 'PBC-003') {
-    // Missing page 2 of 3 -> PAGES_MISSING
     out.push({
       filename: 'PBC-003-bank-stmt-3309-missing-page.pdf',
       mime: 'application/pdf',
@@ -388,9 +410,7 @@ async function generateFilesForRequest(
 
   if (req.kind === 'schedule' && req.seed.files.length > 0) {
     const tb = req.schedule?.tbAmountMinor ?? 10000000;
-    // PBC-014 has a 0.50 (50 minor units) rounding difference vs TB (6,420,050 vs 6,420,000)
     const fileTotalMinor = req.ref === 'PBC-014' ? tb - 50 : tb;
-    // PBC-028 has ambiguous date "06/05/2026" (expected 2026-06-05 under DMY -> parses as 2026-05-06 ambiguous -> AS_AT_UNREAD -> ready_manual)
     const asAtDisplay =
       req.ref === 'PBC-028'
         ? '06/05/2026'
@@ -403,7 +423,7 @@ async function generateFilesForRequest(
           filename,
           mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           bytes: buildScheduleXlsx({
-            title: req.ref === "PBC-028" ? "Staff bonus accrual schedule" : req.title,
+            title: req.ref === 'PBC-028' ? 'Staff bonus accrual schedule' : req.title,
             asAtDisplay,
             rows,
             totalMinor: fileTotalMinor,
@@ -485,34 +505,829 @@ async function generateFilesForRequest(
   return out;
 }
 
-async function main() {
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
+// =============================================================================
+// Judges' zip good/ and bad/ bundles for ALL 36 requests
+// =============================================================================
 
-  const entries: Array<{ filename: string; mime: string; base64: string }> = [];
+interface JudgesBundle {
+  ref: string;
+  title: string;
+  seedState: string;
+  good: GeneratedFile[];
+  bad: GeneratedFile[];
+  readmeNote: string;
+}
+
+async function generateJudgesBundleForRequest(req: DemoRequest): Promise<JudgesBundle> {
+  // ---- DOCUMENT REQUESTS ----
+  if (req.kind === 'document') {
+    if (req.ref === 'PBC-001') {
+      const good = await generateSeedFilesForRequest(req);
+      const bad: GeneratedFile[] = [
+        {
+          filename: 'PBC-001-bank-stmt-4471-short.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Harbour Commercial Bank',
+            accountNumber: '001-9820-4471',
+            periodDisplay: '01 Dec 2026 to 20 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  '01 Dec 2026 | Opening Balance | BDT 12,450,000.00',
+                  '20 Dec 2026 | Balance as at 20 Dec 2026 | BDT 14,550,000.00',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the statement period ends on 20 Dec 2026 instead of 31 Dec 2026; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-002') {
+      const bad = await generateSeedFilesForRequest(req);
+      const good: GeneratedFile[] = [
+        {
+          filename: 'PBC-002-bank-stmt-8812.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Crescent National Bank',
+            accountNumber: '004-7711-8812',
+            periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  '01 Dec 2026 | Opening Balance | BDT 8,500,000.00',
+                  '12 Dec 2026 | Customer Receipt — Meridian Retail | BDT 1,750,000.00',
+                  '31 Dec 2026 | Closing Balance | BDT 10,250,000.00',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the statement period ends on 20 Dec 2026 instead of 31 Dec 2026; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-003') {
+      const bad = await generateSeedFilesForRequest(req);
+      const good: GeneratedFile[] = [
+        {
+          filename: 'PBC-003-bank-stmt-3309.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Metro Trust Bank',
+            accountNumber: '009-5501-3309',
+            periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 3',
+                rows: [
+                  '01 Dec 2026 | Opening Balance | BDT 5,200,000.00',
+                  '06 Dec 2026 | Supplier Payment — Apex Packaging | (BDT 850,000.00)',
+                ],
+              },
+              {
+                pageLabel: 'Page 2 of 3',
+                rows: [
+                  '18 Dec 2026 | Customer Receipt — Keystone Beverages | BDT 600,000.00',
+                  '21 Dec 2026 | Utility Settlement — Global Utilities | (BDT 600,000.00)',
+                ],
+              },
+              {
+                pageLabel: 'Page 3 of 3',
+                rows: [
+                  '29 Dec 2026 | Bank Charges | (BDT 2,500.00)',
+                  '31 Dec 2026 | Closing Balance | BDT 4,347,500.00',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because page 2 of 3 is missing; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-005') {
+      const good: GeneratedFile[] = [
+        {
+          filename: 'PBC-005-bank-conf-4471.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Harbour Commercial Bank',
+            accountNumber: '001-9820-4471',
+            periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  'Audit Confirmation Certificate — Year Ended 31 Dec 2026',
+                  '31 Dec 2026 | Confirmed Balance | BDT 11,240,000.00',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      const bad: GeneratedFile[] = [
+        {
+          filename: 'PBC-005-bank-conf-wrong-account.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Harbour Commercial Bank',
+            accountNumber: '001-9820-9999',
+            periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  'Audit Confirmation Certificate — Year Ended 31 Dec 2026',
+                  '31 Dec 2026 | Confirmed Balance | BDT 11,240,000.00',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the account number (9999) does not match account 4471; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-006') {
+      const good: GeneratedFile[] = [
+        {
+          filename: 'PBC-006-petty-cash-1010.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Acme Treasury — Petty Cash Custodian',
+            accountNumber: 'GL-1010',
+            periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  '31 Dec 2026 | Physical Cash Count Verified | BDT 185,000.00',
+                  'Counted by: Sumi (Cash) | Witnessed by: Internal Audit',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      const bad: GeneratedFile[] = [
+        {
+          filename: 'PBC-006-petty-cash-1010-short.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Acme Treasury — Petty Cash Custodian',
+            accountNumber: 'GL-1010',
+            periodDisplay: '01 Dec 2026 to 15 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  '15 Dec 2026 | Interim Cash Count | BDT 185,000.00',
+                  'Counted by: Sumi (Cash)',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the certificate period ends on 15 Dec 2026 instead of 31 Dec 2026; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-027') {
+      const good = await generateSeedFilesForRequest(req);
+      const bad: GeneratedFile[] = [
+        {
+          filename: 'PBC-027-wht-statement-7710-short.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'National Revenue Portal — Tax Filing',
+            accountNumber: 'TIN-8890-7710',
+            periodDisplay: '01 Dec 2026 to 18 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: ['15 Dec 2026 | Interim Withholding Tax Filing | BDT 1,420,000.00'],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the statement period ends on 18 Dec 2026 instead of 31 Dec 2026; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-029') {
+      const oct: GeneratedFile = {
+        filename: 'PBC-029-pf-oct-2026.pdf',
+        mime: 'application/pdf',
+        bytes: await buildBankStatementPdf({
+          bankName: 'Acme Employees Provident Fund Trust',
+          accountNumber: 'PF-6620',
+          periodDisplay: '01 Oct 2026 to 31 Oct 2026',
+          entityName: 'Acme Trading Ltd',
+          pages: [
+            {
+              pageLabel: 'Page 1 of 1',
+              rows: ['31 Oct 2026 | Monthly PF Contribution Remitted | BDT 1,850,000.00'],
+            },
+          ],
+        }),
+      };
+      const nov: GeneratedFile = {
+        filename: 'PBC-029-pf-nov-2026.pdf',
+        mime: 'application/pdf',
+        bytes: await buildBankStatementPdf({
+          bankName: 'Acme Employees Provident Fund Trust',
+          accountNumber: 'PF-6620',
+          periodDisplay: '01 Nov 2026 to 30 Nov 2026',
+          entityName: 'Acme Trading Ltd',
+          pages: [
+            {
+              pageLabel: 'Page 1 of 1',
+              rows: ['30 Nov 2026 | Monthly PF Contribution Remitted | BDT 1,875,000.00'],
+            },
+          ],
+        }),
+      };
+      const dec: GeneratedFile = {
+        filename: 'PBC-029-pf-dec-2026.pdf',
+        mime: 'application/pdf',
+        bytes: await buildBankStatementPdf({
+          bankName: 'Acme Employees Provident Fund Trust',
+          accountNumber: 'PF-6620',
+          periodDisplay: '01 Dec 2026 to 31 Dec 2026',
+          entityName: 'Acme Trading Ltd',
+          pages: [
+            {
+              pageLabel: 'Page 1 of 1',
+              rows: ['31 Dec 2026 | Monthly PF Contribution Remitted | BDT 1,910,000.00'],
+            },
+          ],
+        }),
+      };
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good: [oct, nov, dec],
+        bad: [oct, nov],
+        readmeNote:
+          'Upload the bad files -> bounced because December 2026 monthly statement is missing; replace with the good files (Oct, Nov, Dec) -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-030') {
+      const good: GeneratedFile[] = [
+        {
+          filename: 'PBC-030-headcount-6600.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Acme Human Resources Directorate',
+            accountNumber: 'HR-6600',
+            periodDisplay: '01 Jan 2026 to 31 Dec 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: [
+                  'Opening Headcount (01 Jan 2026): 142 | Joiners: 19 | Leavers: 11',
+                  'Closing Headcount (31 Dec 2026): 150 | Certified by: Karim (HR)',
+                ],
+              },
+            ],
+          }),
+        },
+      ];
+      const bad: GeneratedFile[] = [
+        {
+          filename: 'PBC-030-headcount-6600-short.pdf',
+          mime: 'application/pdf',
+          bytes: await buildBankStatementPdf({
+            bankName: 'Acme Human Resources Directorate',
+            accountNumber: 'HR-6600',
+            periodDisplay: '01 Jan 2026 to 30 Sep 2026',
+            entityName: 'Acme Trading Ltd',
+            pages: [
+              {
+                pageLabel: 'Page 1 of 1',
+                rows: ['Interim Headcount (30 Sep 2026): 148 | Certified by: Karim (HR)'],
+              },
+            ],
+          }),
+        },
+      ];
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the period ends on 30 Sep 2026 instead of 31 Dec 2026; replace with the good files -> passes.',
+      };
+    }
+
+    // PBC-034 (and fallback for any future document request)
+    const acc = req.document?.accountRef ?? '9100';
+    const good: GeneratedFile[] = [
+      {
+        filename: `${req.ref}-capex-lease-${acc}.pdf`,
+        mime: 'application/pdf',
+        bytes: await buildBankStatementPdf({
+          bankName: 'Acme Asset & Lease Registry',
+          accountNumber: `FA-${acc}`,
+          periodDisplay: `${formatDisplayDate(req.document?.periodStart ?? '2026-01-01')} to ${formatDisplayDate(req.document?.periodEnd ?? '2026-12-31')}`,
+          entityName: 'Acme Trading Ltd',
+          pages: [
+            {
+              pageLabel: 'Page 1 of 2',
+              rows: ['Capital Commitments as at 31 Dec 2026: BDT 14,500,000.00'],
+            },
+            {
+              pageLabel: 'Page 2 of 2',
+              rows: ['Active Warehouse Lease Obligations: BDT 8,200,000.00 | Signed: Rahim (FA)'],
+            },
+          ],
+        }),
+      },
+    ];
+    const bad: GeneratedFile[] = [
+      {
+        filename: `${req.ref}-capex-lease-${acc}-missing-page.pdf`,
+        mime: 'application/pdf',
+        bytes: await buildBankStatementPdf({
+          bankName: 'Acme Asset & Lease Registry',
+          accountNumber: `FA-${acc}`,
+          periodDisplay: `${formatDisplayDate(req.document?.periodStart ?? '2026-01-01')} to ${formatDisplayDate(req.document?.periodEnd ?? '2026-12-31')}`,
+          entityName: 'Acme Trading Ltd',
+          pages: [
+            {
+              pageLabel: 'Page 1 of 2',
+              rows: ['Capital Commitments as at 31 Dec 2026: BDT 14,500,000.00'],
+            },
+          ],
+        }),
+      },
+    ];
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> bounced because page 2 of 2 is missing; replace with the good files -> passes.',
+    };
+  }
+
+  // ---- SCHEDULE REQUESTS ----
+  if (req.kind === 'schedule') {
+    const tb = req.schedule?.tbAmountMinor ?? 10000000;
+    const asAtGood = formatDisplayDate(req.schedule?.asAt ?? '2026-12-31');
+    const prefix = req.title.split(' at ')[0].split(' as at ')[0];
+    const slug = req.ref.toLowerCase();
+    const xlsxName =
+      req.seed.files.find((f) => f.endsWith('.xlsx')) ?? `${req.ref}-${slug}-schedule.xlsx`;
+    const pdfName =
+      req.seed.files.find((f) => f.endsWith('.pdf')) ??
+      xlsxName.replace(/-schedule\.xlsx$/, '-report.pdf').replace(/\.xlsx$/, '-report.pdf');
+
+    const goodRows = splitTotalIntoRows(prefix, tb);
+    const good: GeneratedFile[] = [
+      {
+        filename: xlsxName,
+        mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        bytes: buildScheduleXlsx({
+          title: req.ref === 'PBC-028' ? 'Staff bonus accrual schedule' : req.title,
+          asAtDisplay: asAtGood,
+          rows: goodRows,
+          totalMinor: tb,
+        }),
+      },
+      {
+        filename: pdfName,
+        mime: 'application/pdf',
+        bytes: await buildSystemReportPdf({
+          reportName: `${req.area} System Report`,
+          asAtDisplay: asAtGood,
+          runDateDisplay: '05 Jan 2027',
+          rows: goodRows,
+          totalMinor: tb,
+        }),
+      },
+    ];
+
+    if (req.ref === 'PBC-014') {
+      const bad = await generateSeedFilesForRequest(req);
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> bounced because the schedule total is off by 0.50 vs the trial balance; replace with the good files -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-028') {
+      const bad = await generateSeedFilesForRequest(req);
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad,
+        readmeNote:
+          'Upload the bad files -> held for manual check because the as-at date "06/05/2026" is ambiguous; replace with the good files ("5 Jun 2026") -> passes.',
+      };
+    }
+
+    if (req.ref === 'PBC-015' || req.ref === 'PBC-004' || req.ref === 'PBC-022' || req.ref === 'PBC-031') {
+      // Missing system report PDF
+      return {
+        ref: req.ref,
+        title: req.title,
+        seedState: req.seed.target,
+        good,
+        bad: [good[0]],
+        readmeNote:
+          'Upload the bad files -> bounced because the supporting system report PDF is missing; replace with the good files (schedule + report) -> passes.',
+      };
+    }
+
+    // PBC-013, PBC-025, PBC-033: wrong total vs trial balance
+    const badTotal = tb - 500000;
+    const badRows = splitTotalIntoRows(prefix, badTotal);
+    const bad: GeneratedFile[] = [
+      {
+        filename: xlsxName.replace(/\.xlsx$/, '-wrong-total.xlsx'),
+        mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        bytes: buildScheduleXlsx({
+          title: req.title,
+          asAtDisplay: asAtGood,
+          rows: badRows,
+          totalMinor: badTotal,
+        }),
+      },
+      {
+        filename: pdfName.replace(/\.pdf$/, '-wrong-total.pdf'),
+        mime: 'application/pdf',
+        bytes: await buildSystemReportPdf({
+          reportName: `${req.area} System Report`,
+          asAtDisplay: asAtGood,
+          runDateDisplay: '05 Jan 2027',
+          rows: badRows,
+          totalMinor: badTotal,
+        }),
+      },
+    ];
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> bounced because the schedule total is off by BDT 5,000.00 vs the trial balance; replace with the good files -> passes.',
+    };
+  }
+
+  // ---- SAMPLE REQUESTS ----
+  const good: GeneratedFile[] = [];
+  for (const line of req.sampleLines) {
+    good.push({
+      filename: `${req.ref}-${line.id}.pdf`,
+      mime: 'application/pdf',
+      bytes: await buildSampleInvoicePdf(line, {
+        area: req.area,
+        isCreditNote: line.id.startsWith('CN-'),
+      }),
+    });
+  }
+
+  if (req.ref === 'PBC-010') {
+    const bad = await generateSeedFilesForRequest(req);
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> bounced because sample item S-12 is missing; replace with the good files (S-10, S-11, S-12) -> passes.',
+    };
+  }
+
+  if (req.ref === 'PBC-020') {
+    const bad = await generateSeedFilesForRequest(req);
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> bounced because item P-05 has the wrong invoice amount; replace with the good files -> passes.',
+    };
+  }
+
+  if (req.ref === 'PBC-021') {
+    const bad = await generateSeedFilesForRequest(req);
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'ROVO RESCUE FLOW: Seeded with the bad files where P-22 prints its amount in words only ("One Hundred Twenty-Five Thousand Taka Only"), so Vouch holds it for manual check. Open PBC-021, ask the Vouch assistant "Read the unread file on this request and propose its fields", then Confirm in the Vouch evidence panel. Or replace with the good files -> passes automatically.',
+    };
+  }
+
+  if (req.ref === 'PBC-026') {
+    const bad = await generateSeedFilesForRequest(req);
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> held for manual check because PR-02 is a scanned image-only PDF with no readable text; replace with the good files -> passes.',
+    };
+  }
+
+  if (req.ref === 'PBC-032') {
+    const bad = await generateSeedFilesForRequest(req);
+    return {
+      ref: req.ref,
+      title: req.title,
+      seedState: req.seed.target,
+      good,
+      bad,
+      readmeNote:
+        'Upload the bad files -> bounced because sample items FA-02 and FA-03 are missing; replace with the good files (FA-01, FA-02, FA-03) -> passes.',
+    };
+  }
+
+  // All other sample requests: bad/ has the last sample item with a wrong amount (off by BDT 5,000.00)
+  const lastLine = req.sampleLines[req.sampleLines.length - 1];
+  const bad: GeneratedFile[] = [];
+  for (let i = 0; i < req.sampleLines.length; i += 1) {
+    const line = req.sampleLines[i];
+    if (i === req.sampleLines.length - 1) {
+      bad.push({
+        filename: `${req.ref}-${line.id}-wrong-amount.pdf`,
+        mime: 'application/pdf',
+        bytes: await buildSampleInvoicePdf(line, {
+          area: req.area,
+          overrideAmountMinor: Math.max(10000, line.amountMinor - 500000),
+          isCreditNote: line.id.startsWith('CN-'),
+        }),
+      });
+    } else {
+      bad.push(good[i]);
+    }
+  }
+
+  return {
+    ref: req.ref,
+    title: req.title,
+    seedState: req.seed.target,
+    good,
+    bad,
+    readmeNote: `Upload the bad files -> bounced because item ${lastLine.id} has the wrong amount; replace with the good files -> passes.`,
+  };
+}
+
+// =============================================================================
+// Deterministic pure Node.js ZIP writer (no external dependencies)
+// =============================================================================
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let c = i;
+    for (let k = 0; k < 8; k += 1) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+export function buildDeterministicZip(entries: Array<{ name: string; data: Uint8Array }>): Buffer {
+  const sorted = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  // Fixed DOS timestamp: 1980-01-01 00:00:00
+  const DOS_TIME = 0x0000;
+  const DOS_DATE = 0x0021;
+  const UTF8_FLAG = 0x0800;
+
+  const localChunks: Buffer[] = [];
+  const centralChunks: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of sorted) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const uncompressed = Buffer.from(entry.data);
+    const compressed = deflateRawSync(uncompressed, { level: 9 });
+    const crc = crc32(uncompressed);
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0); // local file header signature
+    localHeader.writeUInt16LE(20, 4); // version needed to extract (2.0)
+    localHeader.writeUInt16LE(UTF8_FLAG, 6); // general purpose bit flag
+    localHeader.writeUInt16LE(8, 8); // compression method: deflate
+    localHeader.writeUInt16LE(DOS_TIME, 10);
+    localHeader.writeUInt16LE(DOS_DATE, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(compressed.length, 18);
+    localHeader.writeUInt32LE(uncompressed.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28); // extra field length
+
+    localChunks.push(localHeader, nameBuf, compressed);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0); // central file header signature
+    centralHeader.writeUInt16LE(20, 4); // version made by
+    centralHeader.writeUInt16LE(20, 6); // version needed to extract
+    centralHeader.writeUInt16LE(UTF8_FLAG, 8); // general purpose bit flag
+    centralHeader.writeUInt16LE(8, 10); // compression method: deflate
+    centralHeader.writeUInt16LE(DOS_TIME, 12);
+    centralHeader.writeUInt16LE(DOS_DATE, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(compressed.length, 20);
+    centralHeader.writeUInt32LE(uncompressed.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30); // extra field length
+    centralHeader.writeUInt16LE(0, 32); // file comment length
+    centralHeader.writeUInt16LE(0, 34); // disk number start
+    centralHeader.writeUInt16LE(0, 36); // internal file attributes
+    centralHeader.writeUInt32LE(0, 38); // external file attributes
+    centralHeader.writeUInt32LE(offset, 42); // relative offset of local header
+
+    centralChunks.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + compressed.length;
+  }
+
+  const centralDir = Buffer.concat(centralChunks);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // end of central dir signature
+  eocd.writeUInt16LE(0, 4); // disk number
+  eocd.writeUInt16LE(0, 6); // disk with start of central dir
+  eocd.writeUInt16LE(sorted.length, 8); // entries on this disk
+  eocd.writeUInt16LE(sorted.length, 10); // total entries
+  eocd.writeUInt32LE(centralDir.length, 12); // size of central dir
+  eocd.writeUInt32LE(offset, 16); // offset of start of central dir
+  eocd.writeUInt16LE(0, 20); // comment length
+
+  return Buffer.concat([...localChunks, centralDir, eocd]);
+}
+
+function buildReadmeTxt(bundles: JudgesBundle[]): string {
+  const lines: string[] = [
+    'Vouch Demo Evidence Files — FY2026 Audit (Acme Trading Ltd)',
+    '===========================================================',
+    '',
+    'This archive contains sample evidence files for all 36 audit requests',
+    '(PBC-001 through PBC-036) in the Vouch demo engagement.',
+    '',
+    'How to use in the JSM Customer Portal:',
+    '1. Open any request in "Requested" (for example PBC-006, PBC-012, or PBC-030).',
+    '2. Reply with the files from <REF>/bad/ and press "Submit for review".',
+    '   Vouch checks the upload automatically and bounces it with the exact reason.',
+    '3. Withdraw the bad file(s), upload the files from <REF>/good/, and press',
+    '   "Submit for review" again. Vouch passes the upload and marks it ready for review.',
+    '',
+    'Highlight — Rovo Rescue Flow (PBC-021):',
+    '  PBC-021 is pre-loaded with PBC-021/bad/ where bill P-22 prints its amount in words',
+    '  only ("One Hundred Twenty-Five Thousand Taka Only"). Open PBC-021 in Jira, ask the',
+    '  Vouch assistant "Read the unread file on this request and propose its fields", then',
+    '  Confirm in the Vouch evidence panel.',
+    '',
+    'Folder guide (all 36 requests):',
+    '-------------------------------',
+  ];
+
+  for (const b of bundles) {
+    lines.push(`${b.ref}/  [${b.title}] (demo seed: ${b.seedState})`);
+    lines.push(`  ${b.readmeNote}`);
+  }
+
+  lines.push('');
+  return lines.join('\n');
+}
+
+export async function generateDemoArtifacts(
+  options: GenerateDemoArtifactsOptions = {}
+): Promise<GenerateDemoArtifactsResult> {
+  const demoFilesDir = options.demoFilesDir ?? defaultDemoFilesDir;
+  const zipPath = options.zipPath ?? defaultZipPath;
+  const writeIndex = options.writeIndex ?? true;
+
+  rmSync(demoFilesDir, { recursive: true, force: true });
+  mkdirSync(demoFilesDir, { recursive: true });
+
+  const seedEntries: Array<{ filename: string; mime: string; base64: string }> = [];
+  const judgesBundles: JudgesBundle[] = [];
 
   for (const req of DEMO_ENGAGEMENT.requests) {
-    const files = await generateFilesForRequest(req);
-    for (const f of files) {
-      writeFileSync(resolve(outDir, f.filename), f.bytes);
-      entries.push({
+    const seedFiles = await generateSeedFilesForRequest(req);
+    for (const f of seedFiles) {
+      writeFileSync(resolve(demoFilesDir, f.filename), f.bytes);
+      seedEntries.push({
         filename: f.filename,
         mime: f.mime,
         base64: Buffer.from(f.bytes).toString('base64'),
       });
     }
+
+    judgesBundles.push(await generateJudgesBundleForRequest(req));
   }
 
-  entries.sort((a, b) => a.filename.localeCompare(b.filename));
+  seedEntries.sort((a, b) => a.filename.localeCompare(b.filename));
 
-  const mapBody = entries
-    .map(
-      (e) =>
-        `  ${JSON.stringify(e.filename)}: { mime: ${JSON.stringify(e.mime)}, base64: ${JSON.stringify(e.base64)} },`
-    )
-    .join('\n');
+  if (writeIndex) {
+    const mapBody = seedEntries
+      .map(
+        (e) =>
+          `  ${JSON.stringify(e.filename)}: { mime: ${JSON.stringify(e.mime)}, base64: ${JSON.stringify(e.base64)} },`
+      )
+      .join('\n');
 
-  const indexSource = `// Auto-generated by scripts/make-demo-files.ts — do not edit by hand.
+    const indexSource = `// Auto-generated by scripts/make-demo-files.ts — do not edit by hand.
 export interface BundledDemoFile {
   mime: string;
   base64: string;
@@ -533,12 +1348,54 @@ export function getDemoFile(filename: string): { bytes: Uint8Array; mime: string
   };
 }
 `;
+    writeFileSync(resolve(demoFilesDir, 'index.ts'), indexSource, 'utf8');
+  }
 
-  writeFileSync(resolve(outDir, 'index.ts'), indexSource, 'utf8');
-  console.log(`Generated ${entries.length} demo files in src/demo/demoFiles/ and src/demo/demoFiles/index.ts`);
+  const zipEntries: Array<{ name: string; data: Uint8Array }> = [
+    {
+      name: 'README.txt',
+      data: Buffer.from(buildReadmeTxt(judgesBundles), 'utf8'),
+    },
+  ];
+
+  for (const bundle of judgesBundles) {
+    for (const f of bundle.good) {
+      zipEntries.push({
+        name: `${bundle.ref}/good/${f.filename}`,
+        data: f.bytes,
+      });
+    }
+    for (const f of bundle.bad) {
+      zipEntries.push({
+        name: `${bundle.ref}/bad/${f.filename}`,
+        data: f.bytes,
+      });
+    }
+  }
+
+  const zipBuffer = buildDeterministicZip(zipEntries);
+  mkdirSync(dirname(zipPath), { recursive: true });
+  writeFileSync(zipPath, zipBuffer);
+
+  return {
+    demoFileCount: seedEntries.length,
+    zipEntryCount: zipEntries.length,
+    zipSizeBytes: zipBuffer.byteLength,
+  };
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isMainModule =
+  process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(__filename);
+
+if (isMainModule) {
+  generateDemoArtifacts()
+    .then((res) => {
+      console.log(
+        `Generated ${res.demoFileCount} demo files in src/demo/demoFiles/ and ${res.zipEntryCount} zip entries in demo-files/vouch-demo-files.zip (${res.zipSizeBytes} bytes)`
+      );
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}
