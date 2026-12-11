@@ -9,6 +9,7 @@ import {
   pageKey,
   runKey,
   latestRunKey,
+  runsIndexKey,
 } from '../../src/store/keys';
 import { MAX_PAGE_BYTES, createRepo, type KvsLike } from '../../src/store/repo';
 
@@ -188,4 +189,33 @@ test('loadPages and savePagesByHash/loadPagesByHash round-trip and cap below 240
   expect(Buffer.byteLength(loaded![1], 'utf8')).toBeLessThanOrEqual(MAX_PAGE_BYTES);
   expect(Buffer.byteLength(loaded![1], 'utf8')).toBeLessThan(240 * 1024);
   expect(await repo.loadPagesByHash('sha-missing')).toBeNull();
+});
+
+test('listRuns returns up to 10 latest runs newest-first and falls back to latestRun when index is absent', async () => {
+  const mem = makeMemoryKvs();
+  const repo = createRepo(mem);
+
+  expect(await repo.listRuns('VCH-1')).toEqual([]);
+
+  for (let seq = 1; seq <= 12; seq += 1) {
+    await repo.saveRun(
+      makeRun(seq, {
+        at: `2026-12-10T00:${String(seq).padStart(2, '0')}:00.000Z`,
+        overall: seq % 2 === 0 ? 'pass' : 'fail',
+      })
+    );
+  }
+
+  expect(mem.data.get(runsIndexKey('VCH-1'))).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+  const runs = await repo.listRuns('VCH-1');
+  expect(runs).toHaveLength(10);
+  expect(runs.map((r) => r.seq)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+
+  const top3 = await repo.listRuns('VCH-1', 3);
+  expect(top3.map((r) => r.seq)).toEqual([12, 11, 10]);
+
+  // Fallback for older issues without a runs index
+  const legacyRun = makeRun(7, { issueKey: 'VCH-OLD' });
+  mem.data.set(latestRunKey('VCH-OLD'), legacyRun);
+  expect(await repo.listRuns('VCH-OLD')).toEqual([legacyRun]);
 });

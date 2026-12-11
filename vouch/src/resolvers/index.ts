@@ -167,6 +167,7 @@ resolver.define('loadDemoEngagement', async (req) => {
 
 resolver.define('getAuditorView', (req) => defaultAuditorHandlers.getAuditorView(req));
 resolver.define('acceptEvidence', (req) => defaultAuditorHandlers.acceptEvidence(req));
+resolver.define('overrideAndAccept', (req) => defaultAuditorHandlers.overrideAndAccept(req));
 resolver.define('sendBack', (req) => defaultAuditorHandlers.sendBack(req));
 resolver.define('recheck', (req) => defaultAuditorHandlers.recheck(req));
 

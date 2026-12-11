@@ -123,6 +123,8 @@ function makeDeps(opts: {
   requests?: Record<string, RequestMeta>;
   files?: Record<string, FileRecord[]>;
   runs?: Record<string, CheckRun | null>;
+  runHistory?: Record<string, CheckRun[]>;
+  pagesByFile?: Record<string, string[]>;
   settings?: Settings | null;
 } = {}) {
   const requests = new Map<string, RequestMeta>(Object.entries(opts.requests ?? {}));
@@ -139,6 +141,22 @@ function makeDeps(opts: {
   });
   const listFiles = vi.fn(async (issueKey: string) => files.get(issueKey) ?? []);
   const getLatestRun = vi.fn(async (issueKey: string) => runs.get(issueKey) ?? null);
+  const runHistory = new Map<string, CheckRun[]>(
+    Object.entries(opts.runHistory ?? {}).map(([k, v]) => [k, [...v]])
+  );
+  const pagesByFile = new Map<string, string[]>(
+    Object.entries(opts.pagesByFile ?? {}).map(([k, v]) => [k, [...v]])
+  );
+  const listRuns = vi.fn(async (issueKey: string, limit = 10) => {
+    const hist = runHistory.get(issueKey);
+    if (hist) return hist.slice(0, limit);
+    const latest = runs.get(issueKey);
+    return latest ? [latest] : [];
+  });
+  const loadPages = vi.fn(async (attachmentId: string, _pageCount: number) => {
+    return pagesByFile.get(attachmentId) ?? null;
+  });
+  const loadPagesByHash = vi.fn(async (_sha256: string) => null);
   const getSettings = vi.fn(async () => settings);
   const enqueue = vi.fn(async () => ({ issueKey: '', seq: 1, trigger: 'recheck' as const }));
   const setStatus = vi.fn(async () => 'done' as const);
@@ -151,6 +169,9 @@ function makeDeps(opts: {
     saveRequest,
     listFiles,
     getLatestRun,
+    listRuns,
+    loadPages,
+    loadPagesByHash,
     getSettings,
     enqueue,
     setStatus,
@@ -166,6 +187,9 @@ function makeDeps(opts: {
     saveRequest,
     listFiles,
     getLatestRun,
+    listRuns,
+    loadPages,
+    loadPagesByHash,
     getSettings,
     enqueue,
     setStatus,
@@ -255,6 +279,12 @@ describe('auditor resolvers', () => {
     expect(await handlers.acceptEvidence(req)).toEqual({ error: 'not allowed' });
     expect(await handlers.sendBack(req)).toEqual({ error: 'not allowed' });
     expect(await handlers.recheck(req)).toEqual({ error: 'not allowed' });
+    expect(
+      await handlers.overrideAndAccept({
+        ...req,
+        payload: { reason: 'Auditor reviewed original invoice in person' },
+      })
+    ).toEqual({ error: 'not allowed' });
 
     expect(getRequest).not.toHaveBeenCalled();
     expect(saveRequest).not.toHaveBeenCalled();
@@ -575,5 +605,332 @@ describe('auditor resolvers', () => {
     expect(formatLocalTime("not-a-date")).toBe("not-a-date");
     expect(formatLocalTime("")).toBe("");
     expect(formatLocalTime("   ")).toBe("");
+  });
+
+  test('overrideAndAccept with reason under 10 characters returns exact error and saves nothing', async () => {
+    const { deps, saveRequest, setStatus } = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1', 'needs_changes') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      runs: { 'VCH-1': makeRun('VCH-1', 'fail') },
+    });
+    const handlers = createAuditorHandlers(deps);
+    const ctx = { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } };
+
+    for (const reason of ['', '   ', 'too short', '   short   ']) {
+      expect(
+        await handlers.overrideAndAccept({ context: ctx, payload: { reason } })
+      ).toEqual({ error: 'Write a reason of at least 10 characters' });
+    }
+    expect(saveRequest).not.toHaveBeenCalled();
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  test('overrideAndAccept with overall pass or review returns exact error and saves nothing', async () => {
+    for (const overall of ['pass', 'review'] as const) {
+      const { deps, saveRequest, setStatus } = makeDeps({
+        requests: { 'VCH-1': makeMeta('VCH-1', 'ready_review') },
+        files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+        runs: { 'VCH-1': makeRun('VCH-1', overall) },
+      });
+      const handlers = createAuditorHandlers(deps);
+
+      const res = await handlers.overrideAndAccept({
+        context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+        payload: { reason: 'Verified offline with client controller' },
+      });
+
+      expect(res).toEqual({ error: 'Nothing to override. Use Accept' });
+      expect(saveRequest).not.toHaveBeenCalled();
+      expect(setStatus).not.toHaveBeenCalled();
+    }
+  });
+
+  test('overrideAndAccept with no check run returns error and saves nothing', async () => {
+    const { deps, saveRequest } = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1', 'requested') },
+      runs: { 'VCH-1': null },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.overrideAndAccept({
+      context: { accountId: 'auditor-1', extension: { issue: { key: 'VCH-1' } } },
+      payload: { reason: 'Verified offline with client controller' },
+    });
+
+    expect(res).toEqual({ error: 'No check run yet.' });
+    expect(saveRequest).not.toHaveBeenCalled();
+  });
+
+  test('overrideAndAccept with overall fail and valid reason saves snapshot, records override with failed checks, and sets status accepted', async () => {
+    const failedRun = makeRun('VCH-1', 'fail');
+    failedRun.results = [
+      { check: 'source', verdict: 'fail', reasons: [{ code: 'NO_REPORT', message: 'Missing report', audience: 'both' }] },
+      { check: 'complete', verdict: 'pass', reasons: [] },
+      { check: 'linked', verdict: 'fail', reasons: [{ code: 'WRONG_AS_AT', message: 'Wrong as-at', audience: 'both' }] },
+    ];
+    const { deps, requests, saveRequest, setStatus } = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1', 'needs_changes') },
+      files: {
+        'VCH-1': [
+          makeFile('VCH-1', 'att-active', 'active'),
+          makeFile('VCH-1', 'att-withdrawn', 'withdrawn'),
+        ],
+      },
+      runs: { 'VCH-1': failedRun },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.overrideAndAccept({
+      context: { accountId: 'auditor-7', extension: { issue: { key: 'VCH-1' } } },
+      payload: {
+        issueKey: 'VCH-EVIL',
+        reason: '  Rounding difference confirmed immaterial with partner.  ',
+      },
+    });
+
+    expect('error' in res).toBe(false);
+    expect(saveRequest).toHaveBeenCalledTimes(1);
+    const saved = requests.get('VCH-1');
+    expect(saved?.status).toBe('accepted');
+    expect(saved?.changedAfterSubmit).toBe(false);
+    expect(saved?.snapshot).toEqual({
+      runId: 'run-VCH-1-3',
+      seq: 3,
+      acceptedBy: 'auditor-7',
+      acceptedAt: '2026-12-11T00:00:00.000Z',
+      fileHashes: { 'att-active': 'sha-att-active' },
+    });
+    expect(saved?.overrides).toEqual([
+      {
+        runId: 'run-VCH-1-3',
+        by: 'auditor-7',
+        at: '2026-12-11T00:00:00.000Z',
+        reason: 'Rounding difference confirmed immaterial with partner.',
+        checks: ['source', 'linked'],
+      },
+    ]);
+    expect(setStatus).toHaveBeenCalledWith('VCH-1', 'Done');
+
+    const normalized = normalizeAuditorView({ body: res });
+    expect(normalized.acceptedOverride).toEqual({
+      runId: 'run-VCH-1-3',
+      by: 'auditor-7',
+      at: '2026-12-11T00:00:00.000Z',
+      reason: 'Rounding difference confirmed immaterial with partner.',
+      checks: ['source', 'linked'],
+    });
+    expect(normalized.canOverride).toBe(false);
+    expect(normalized.results.map((r) => r.check)).toEqual(['source', 'complete', 'linked']);
+  });
+
+  test('getAuditorView returns runs (latest 10, newest first) with seq, trigger, at, overall', async () => {
+    const history: CheckRun[] = [];
+    for (let seq = 12; seq >= 1; seq -= 1) {
+      history.push({
+        ...makeRun('VCH-1', seq % 2 === 0 ? 'pass' : 'fail'),
+        id: `run-VCH-1-${seq}`,
+        seq,
+        trigger: seq === 12 ? 'recheck' : 'upload',
+        at: `2026-12-10T00:${String(seq).padStart(2, '0')}:00.000Z`,
+      });
+    }
+
+    const { deps } = makeDeps({
+      requests: { 'VCH-1': makeMeta('VCH-1', 'ready_review') },
+      files: { 'VCH-1': [makeFile('VCH-1', 'att-1')] },
+      runs: { 'VCH-1': history[0] },
+      runHistory: { 'VCH-1': history },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.getAuditorView({
+      context: { extension: { issue: { key: 'VCH-1' } } },
+    });
+
+    const view = normalizeAuditorView({ body: res });
+    expect(view.runs).toHaveLength(10);
+    expect(view.runs[0]).toEqual({
+      seq: 12,
+      trigger: 'recheck',
+      at: '2026-12-10T00:12:00.000Z',
+      overall: 'pass',
+    });
+    expect(view.runs[9].seq).toBe(3);
+  });
+
+  test('getAuditorView returns scheduleEvidence for schedule requests', async () => {
+    const scheduleMeta: RequestMeta = {
+      issueKey: 'VCH-SCH',
+      ref: 'AR-01',
+      area: 'Receivables',
+      kind: 'schedule',
+      title: 'AR Aging Schedule',
+      sampleLines: [],
+      status: 'ready_review',
+      schedule: { asAt: '2026-12-31', tbAmountMinor: 500000 },
+    };
+    const schedFile: FileRecord = {
+      attachmentId: 'att-sched',
+      issueKey: 'VCH-SCH',
+      displayName: 'ar-aging.xlsx',
+      sha256: 'sha-sched',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      size: 2048,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:00:00.000Z',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        sheets: [
+          {
+            name: 'Aging',
+            headerRow: 4,
+            amountColumn: 'Balance',
+            dataRows: 5,
+            blankAmountRows: [],
+            sumMinor: 500000,
+            labelledTotalMinor: 500000,
+            metaDates: [{ label: 'As at', iso: '2026-12-31', ambiguous: false }],
+            reportName: null,
+          },
+        ],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    };
+    const reportFile: FileRecord = {
+      attachmentId: 'att-rep',
+      issueKey: 'VCH-SCH',
+      displayName: 'ar-report.pdf',
+      sha256: 'sha-rep',
+      mime: 'application/pdf',
+      size: 1500,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:01:00.000Z',
+      parse: {
+        pageCount: 1,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T01:01:05.000Z',
+      },
+    };
+    const { deps } = makeDeps({
+      requests: { 'VCH-SCH': scheduleMeta },
+      files: { 'VCH-SCH': [schedFile, reportFile] },
+      pagesByFile: {
+        'att-sched': ['As at: 2026-12-31\nCustomer,Balance\nAcme,5000.00\nTotal,5000.00'],
+        'att-rep': ['AR Aging Report\nRun date: 2027-01-05\nAs at: 2026-12-31\nGrand Total: 5,000.00'],
+      },
+      runs: { 'VCH-SCH': makeRun('VCH-SCH', 'pass') },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.getAuditorView({
+      context: { extension: { issue: { key: 'VCH-SCH' } } },
+    });
+    const view = normalizeAuditorView({ body: res });
+    expect(view.kind).toBe('schedule');
+    expect(view.scheduleEvidence).toEqual({
+      scheduleFile: 'ar-aging.xlsx',
+      reportFile: 'ar-report.pdf',
+      scheduleTotalMinor: 500000,
+      reportTotalMinor: 500000,
+      tbAmountMinor: 500000,
+      asAtExpected: '2026-12-31',
+      asAtFound: '2026-12-31',
+    });
+  });
+
+  test('getAuditorView returns documentEvidence for document requests', async () => {
+    const docMeta: RequestMeta = {
+      issueKey: 'VCH-DOC',
+      ref: 'CASH-01',
+      area: 'Cash',
+      kind: 'document',
+      title: 'Bank statements',
+      sampleLines: [],
+      status: 'ready_review',
+      document: {
+        entityName: 'Acme Ltd',
+        accountRef: '9876',
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        monthly: false,
+      },
+    };
+    const stmtFile: FileRecord = {
+      attachmentId: 'att-stmt',
+      issueKey: 'VCH-DOC',
+      displayName: 'jan-bank.pdf',
+      sha256: 'sha-stmt',
+      mime: 'application/pdf',
+      size: 2000,
+      state: 'active',
+      uploadedAt: '2026-12-10T01:00:00.000Z',
+      parse: {
+        pageCount: 3,
+        scannedPages: [],
+        docs: [],
+        parsedAt: '2026-12-10T01:00:05.000Z',
+      },
+    };
+    const { deps } = makeDeps({
+      requests: { 'VCH-DOC': docMeta },
+      files: { 'VCH-DOC': [stmtFile] },
+      pagesByFile: {
+        'att-stmt': [
+          'Account Holder: Acme Ltd\nAccount Number: ****9876\nStatement Period: 2026-01-01 to 2026-01-31\nPage 1 of 3',
+          'Transactions\nPage 2 of 3',
+          'Closing Balance\nPage 3 of 3',
+        ],
+      },
+      runs: { 'VCH-DOC': makeRun('VCH-DOC', 'pass') },
+    });
+    const handlers = createAuditorHandlers(deps);
+
+    const res = await handlers.getAuditorView({
+      context: { extension: { issue: { key: 'VCH-DOC' } } },
+    });
+    const view = normalizeAuditorView({ body: res });
+    expect(view.kind).toBe('document');
+    expect(view.documentEvidence).toEqual({
+      entityExpected: 'Acme Ltd',
+      entityFound: 'Acme Ltd',
+      accountExpected: '9876',
+      accountFound: '9876',
+      periodExpected: '2026-01-01 to 2026-01-31',
+      periodFound: '2026-01-01 to 2026-01-31',
+      pages: 3,
+    });
+  });
+
+  test('auditorViewModel includes source check results and sets canOverride only when latest run failed and not accepted', () => {
+    const meta = makeMeta('VCH-1', 'needs_changes');
+    const failRun = makeRun('VCH-1', 'fail');
+    failRun.results = [
+      { check: 'source', verdict: 'fail', reasons: [{ code: 'NO_REPORT', message: 'No report', audience: 'both' }] },
+      { check: 'complete', verdict: 'pass', reasons: [] },
+      { check: 'linked', verdict: 'review', reasons: [] },
+    ];
+
+    const viewFail = toAuditorView(meta, [], failRun);
+    expect(viewFail.canOverride).toBe(true);
+    expect(viewFail.results.map((r) => r.check)).toEqual(['source', 'complete', 'linked']);
+
+    const viewPass = toAuditorView(meta, [], makeRun('VCH-1', 'pass'));
+    expect(viewPass.canOverride).toBe(false);
+
+    const viewAccepted = toAuditorView(makeMeta('VCH-1', 'accepted'), [], failRun);
+    expect(viewAccepted.canOverride).toBe(false);
+
+    const normalized = normalizeAuditorView({
+      isVouchRequest: true,
+      overall: 'fail',
+      status: 'needs_changes',
+      results: [{ check: 'source', verdict: 'fail', reasons: [{ code: 'X', message: 'Bad', audience: 'both' }] }],
+    });
+    expect(normalized.canOverride).toBe(true);
+    expect(normalized.results).toHaveLength(1);
+    expect(normalized.results[0].check).toBe('source');
   });
 });

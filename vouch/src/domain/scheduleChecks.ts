@@ -625,3 +625,120 @@ export function runScheduleChecks(
 
   return { lines: [], results, warnings, overall };
 }
+
+export interface ScheduleEvidenceSummary {
+  scheduleFile: string | null;
+  reportFile: string | null;
+  scheduleTotalMinor: number | null;
+  reportTotalMinor: number | null;
+  tbAmountMinor: number | null;
+  asAtExpected: string | null;
+  asAtFound: string | null;
+}
+
+export function extractScheduleEvidence(
+  meta: RequestMeta,
+  files: FileRecord[],
+  pagesByFile: Record<string, string[]>,
+  settings?: Settings | null
+): ScheduleEvidenceSummary {
+  const dateOrder: DateOrder = settings?.dateOrder ?? 'DMY';
+  const toleranceMinor = settings?.amountToleranceMinor ?? 0;
+  const refYear = settings
+    ? referenceYearFromSettings(settings)
+    : Number(/^(\d{4})/.exec(meta.schedule?.asAt ?? '')?.[1] ?? new Date().getUTCFullYear());
+
+  const effectiveFiles = deduplicateActiveFiles(files, []);
+  const schedules: ClassifiedEntry[] = [];
+  const reports: ClassifiedEntry[] = [];
+
+  for (const file of effectiveFiles) {
+    const pages = pagesByFile[file.attachmentId];
+    if (isFileUnreadable(file, pages)) {
+      continue;
+    }
+    const textPages = pages ?? [];
+    const text = textPages.join('\n');
+    const sheet = getPrimarySheet(file, text, dateOrder);
+    const entry: ClassifiedEntry = { file, pages: textPages, text, sheet };
+    const kind = classifyFile(file, textPages);
+
+    if (kind === 'report') {
+      reports.push(entry);
+    } else if (kind === 'schedule') {
+      schedules.push(entry);
+    } else if (!isXlsxFile(file) && hasReportNameHeader(file, text)) {
+      reports.push(entry);
+    }
+  }
+
+  if (reports.length === 0 && schedules.length > 1) {
+    const csvReportIdx = schedules.findIndex(
+      (s) => !isXlsxFile(s.file) && s.sheet?.reportName !== null
+    );
+    if (csvReportIdx !== -1) {
+      reports.push(schedules.splice(csvReportIdx, 1)[0]);
+    }
+  }
+
+  const primarySchedule = schedules[0] ?? null;
+  const primaryReport = reports[0] ?? null;
+
+  const scheduleTotalMinor = primarySchedule?.sheet
+    ? primarySchedule.sheet.labelledTotalMinor ?? primarySchedule.sheet.sumMinor
+    : null;
+  const tbAmountMinor =
+    typeof meta.schedule?.tbAmountMinor === 'number' ? meta.schedule.tbAmountMinor : null;
+
+  let reportTotalMinor: number | null = null;
+  if (primaryReport) {
+    const targetMinor = tbAmountMinor ?? scheduleTotalMinor;
+    if (targetMinor !== null) {
+      reportTotalMinor = verifyReportTotal(
+        primaryReport.text,
+        primaryReport.sheet,
+        targetMinor,
+        toleranceMinor
+      ).foundMinor;
+    } else {
+      reportTotalMinor =
+        extractLabeledTotal(primaryReport.text) ??
+        primaryReport.sheet?.labelledTotalMinor ??
+        primaryReport.sheet?.sumMinor ??
+        null;
+    }
+  }
+
+  const asAtExpected = meta.schedule?.asAt?.trim() || null;
+  let asAtFound: string | null = null;
+  if (asAtExpected) {
+    const foundInScheduleMeta = Boolean(
+      primarySchedule?.sheet?.metaDates.some((m) => m.iso === asAtExpected)
+    );
+    const foundInReportMeta = Boolean(
+      primaryReport?.sheet?.metaDates.some((m) => m.iso === asAtExpected)
+    );
+    const foundInReportText = Boolean(
+      primaryReport && textContainsDate(primaryReport.text, asAtExpected, dateOrder, refYear)
+    );
+    if (foundInScheduleMeta || foundInReportMeta || foundInReportText) {
+      asAtFound = asAtExpected;
+    }
+  }
+  if (!asAtFound) {
+    const labeled =
+      (primaryReport ? findLabeledAsAtDate(primaryReport, dateOrder, refYear) : null) ??
+      (primarySchedule ? findLabeledAsAtDate(primarySchedule, dateOrder, refYear) : null);
+    asAtFound = labeled?.iso ?? null;
+  }
+
+  return {
+    scheduleFile: primarySchedule?.file.displayName ?? null,
+    reportFile: primaryReport?.file.displayName ?? null,
+    scheduleTotalMinor,
+    reportTotalMinor,
+    tbAmountMinor,
+    asAtExpected,
+    asAtFound,
+  };
+}

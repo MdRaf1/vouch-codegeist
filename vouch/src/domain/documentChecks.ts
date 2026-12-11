@@ -723,3 +723,113 @@ export function runDocumentChecks(
 
   return { lines: [], results, warnings, overall };
 }
+
+export interface DocumentEvidenceSummary {
+  entityExpected: string | null;
+  entityFound: string | null;
+  accountExpected: string | null;
+  accountFound: string | null;
+  periodExpected: string | null;
+  periodFound: string | null;
+  pages: number;
+}
+
+export function extractDocumentEvidence(
+  meta: RequestMeta,
+  files: FileRecord[],
+  pagesByFile: Record<string, string[]>,
+  settings?: Settings | null
+): DocumentEvidenceSummary {
+  const effectiveFiles = deduplicateActiveFiles(files, []);
+  let pages = 0;
+  const readableFiles: ReadableFile[] = [];
+
+  for (const file of effectiveFiles) {
+    const filePages = pagesByFile[file.attachmentId];
+    pages += file.parse?.pageCount ?? filePages?.length ?? 0;
+    if (isFileUnreadable(file, filePages)) {
+      continue;
+    }
+    const textPages = filePages ?? [];
+    readableFiles.push({
+      file,
+      pages: textPages,
+      text: textPages.join('\n'),
+    });
+  }
+
+  const dateOrder: DateOrder = settings?.dateOrder ?? 'DMY';
+  const refYear = settings
+    ? referenceYearForDocument(meta, settings)
+    : Number(
+        /^(\d{4})/.exec(
+          meta.document?.periodEnd ?? meta.document?.periodStart ?? ''
+        )?.[1] ?? new Date().getUTCFullYear()
+      );
+
+  const entityExpected =
+    (meta.document?.entityName ?? settings?.entityName ?? '').trim() || null;
+  let entityFound: string | null = null;
+  if (entityExpected) {
+    const normExpected = normalizeEntityName(entityExpected);
+    if (readableFiles.some((entry) => entityFoundInText(entry.text, normExpected))) {
+      entityFound = entityExpected;
+    }
+  }
+  if (!entityFound) {
+    for (const entry of readableFiles) {
+      const labeled = extractLabeledAccountHolder(entry.text);
+      if (labeled) {
+        entityFound = labeled;
+        break;
+      }
+    }
+  }
+
+  const accountExpected = meta.document?.accountRef?.trim() || null;
+  let accountFound: string | null = null;
+  const refDigits = (accountExpected ?? '').replace(/\D/g, '');
+  if (refDigits.length > 0) {
+    if (readableFiles.some((entry) => accountRefFoundInText(entry.text, refDigits))) {
+      accountFound = accountExpected;
+    }
+  }
+  if (!accountFound) {
+    const minDigits = refDigits.length > 0 ? Math.min(4, refDigits.length) : 4;
+    for (const entry of readableFiles) {
+      const digits = extractLabeledAccountDigits(entry.text, minDigits);
+      if (digits.length > 0) {
+        accountFound = digits[0].length > 4 ? digits[0].slice(-4) : digits[0];
+        break;
+      }
+    }
+  }
+
+  const periodExpected =
+    meta.document?.periodStart && meta.document?.periodEnd
+      ? `${meta.document.periodStart} to ${meta.document.periodEnd}`
+      : null;
+
+  const intervals: { from: string; to: string }[] = [];
+  for (const entry of readableFiles) {
+    const period = extractStatementPeriod(entry.text, dateOrder, refYear);
+    if (period) {
+      intervals.push(period);
+    }
+  }
+  let periodFound: string | null = null;
+  if (intervals.length > 0) {
+    const merged = mergeIntervals(intervals);
+    periodFound = `${merged[0].from} to ${merged[merged.length - 1].to}`;
+  }
+
+  return {
+    entityExpected,
+    entityFound,
+    accountExpected,
+    accountFound,
+    periodExpected,
+    periodFound,
+    pages,
+  };
+}
