@@ -55,7 +55,12 @@ export interface VouchRepo {
   saveRun(run: CheckRun): Promise<'saved' | 'stale'>;
 }
 
-export function createRepo(client: KvsLike): VouchRepo {
+export interface RepoOptions {
+  now?: () => string;
+}
+
+export function createRepo(client: KvsLike, opts?: RepoOptions): VouchRepo {
+  const nowIso = opts?.now ?? (() => new Date().toISOString());
   async function listRunsInternal(issueKey: string, limit = MAX_RUNS_HISTORY): Promise<CheckRun[]> {
     if (limit <= 0) return [];
     const seqs = await client.get<number[]>(runsIndexKey(issueKey));
@@ -119,7 +124,9 @@ export function createRepo(client: KvsLike): VouchRepo {
         await client.set(summaryKey(meta.issueKey), updated);
       } else {
         const runs = await listRunsInternal(meta.issueKey);
-        await client.set(summaryKey(meta.issueKey), buildRequestSummary(meta, runs));
+        const built = buildRequestSummary(meta, runs);
+        const summary: RequestSummary = built.createdAt ? built : { ...built, createdAt: nowIso() };
+        await client.set(summaryKey(meta.issueKey), summary);
       }
     },
 
@@ -162,11 +169,8 @@ export function createRepo(client: KvsLike): VouchRepo {
       const projects = new Set<string>();
       const keys = (await client.get<string[]>(REQUESTS_INDEX_KEY)) ?? [];
       for (const issueKey of keys) {
-        const meta = await client.get<RequestMeta>(requestKey(issueKey));
-        if (meta) {
-          const proj = projectFromIssueKey(meta.issueKey);
-          if (proj) projects.add(proj);
-        }
+        const proj = projectFromIssueKey(issueKey);
+        if (proj) projects.add(proj);
       }
       const settings = await client.get<Settings>(SETTINGS_KEY);
       const settingsProj = settings?.projectKey?.trim().toUpperCase();

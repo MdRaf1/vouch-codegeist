@@ -125,3 +125,29 @@ describe('access helpers', () => {
     expect(await canAudit('VCH-1', denied)).toBe(false);
   });
 });
+
+describe('resolveRequest project visibility filtering', () => {
+  test('filters refMatches by canBrowseProject so unbrowsable projects are not leaked in choices', async () => {
+    const deps = makeDeps({
+      listRequests: vi.fn(async () => [
+        { issueKey: 'VCH-10', ref: 'PBC-010' },
+        { issueKey: 'SEC-10', ref: 'PBC-010' },
+      ]),
+      canBrowseProject: vi.fn(async (proj) => proj === 'VCH'),
+    });
+
+    // Only VCH is visible, so it resolves directly to VCH-10 without leaking SEC-10
+    expect(await resolveRequest('pbc 10', {}, deps)).toEqual({ issueKey: 'VCH-10' });
+  });
+
+  test('returns not found or no access when ref only matches in unbrowsable projects', async () => {
+    const deps = makeDeps({
+      listRequests: vi.fn(async () => [{ issueKey: 'SEC-10', ref: 'PBC-010' }]),
+      canBrowseProject: vi.fn(async () => false),
+    });
+
+    expect(await resolveRequest('pbc 10', {}, deps)).toEqual({
+      error: 'not found or no access',
+    });
+  });
+});

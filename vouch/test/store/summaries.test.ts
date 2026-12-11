@@ -219,3 +219,40 @@ describe('request summaries in repo', () => {
     });
   });
 });
+
+describe('review round 1 fixes in repo', () => {
+  test('saveRequest populates createdAt via injectable now() when meta.createdAt and runs are absent', async () => {
+    const mem = makeMemoryKvs();
+    const repo = createRepo(mem, { now: () => '2026-12-11T08:30:00.000Z' });
+
+    const { createdAt: _omit, ...withoutCreatedAt } = makeRequest({ issueKey: 'VCH-20', ref: 'PBC-020' });
+    await repo.saveRequest(withoutCreatedAt);
+
+    const summaries = await repo.listRequestSummaries('VCH');
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].createdAt).toBe('2026-12-11T08:30:00.000Z');
+  });
+
+  test('listProjects derives projects from REQUESTS_INDEX_KEY without N+1 req:* KVS reads', async () => {
+    const mem = makeMemoryKvs();
+    const getCalls: string[] = [];
+    const trackedKvs: KvsLike = {
+      async get<T>(key: string): Promise<T | undefined> {
+        getCalls.push(key);
+        return mem.get<T>(key);
+      },
+      async set(key: string, value: unknown): Promise<void> {
+        return mem.set(key, value);
+      },
+    };
+    const repo = createRepo(trackedKvs);
+
+    await repo.saveRequest(makeRequest({ issueKey: 'VCH-1', ref: 'PBC-001' }));
+    await repo.saveRequest(makeRequest({ issueKey: 'AUD-2', ref: 'PBC-002' }));
+
+    getCalls.length = 0;
+    const projects = await repo.listProjects();
+    expect(projects).toEqual(['AUD', 'VCH']);
+    expect(getCalls.filter((k) => k.startsWith('req:'))).toEqual([]);
+  });
+});

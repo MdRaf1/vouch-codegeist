@@ -85,11 +85,29 @@ export async function resolveRequest(
     refMatches = refMatches.filter((r) => projectFromIssueKey(r.issueKey) === ctxProject);
   }
 
-  if (refMatches.length === 1) {
-    return { issueKey: refMatches[0].issueKey };
-  }
-  if (refMatches.length > 1) {
-    const keys = refMatches.map((m) => m.issueKey);
+  if (refMatches.length > 0) {
+    const canBrowseProject = deps?.canBrowseProject ?? defaultCanBrowseProject;
+    const projectVisibility = new Map<string, boolean>();
+    const visibleMatches: Pick<RequestMeta, 'issueKey' | 'ref'>[] = [];
+    for (const match of refMatches) {
+      const proj = projectFromIssueKey(match.issueKey);
+      let visible = projectVisibility.get(proj);
+      if (visible === undefined) {
+        visible = await canBrowseProject(proj);
+        projectVisibility.set(proj, visible);
+      }
+      if (visible) {
+        visibleMatches.push(match);
+      }
+    }
+
+    if (visibleMatches.length === 0) {
+      return { error: 'not found or no access' };
+    }
+    if (visibleMatches.length === 1) {
+      return { issueKey: visibleMatches[0].issueKey };
+    }
+    const keys = visibleMatches.map((m) => m.issueKey);
     return {
       error: `Several requests match ${raw}: ${keys.join(', ')}. Say which one.`,
       choices: keys,
