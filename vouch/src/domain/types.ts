@@ -1,3 +1,6 @@
+import type { SheetSummary } from './sheet';
+export type { SheetSummary, SheetMetaDate } from './sheet';
+
 export type RequestKind = 'sample' | 'schedule' | 'document';
 export type VouchStatus =
   | 'requested'
@@ -87,6 +90,7 @@ export interface FileRecord {
     pageCount: number;
     scannedPages: number[];
     docs: ExtractedDoc[];
+    sheets?: SheetSummary[];
     error?: string;
     parsedAt: string;
   };

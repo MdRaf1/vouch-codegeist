@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -618,6 +619,99 @@ describe('worker pipeline v2', () => {
     expect(comment).toContain("1. BILL-2026-101 shows 5,750.00, but the ledger records 9,999.99 for P-01.");
     expect(comment).toContain("2. scan.pdf is a scan. Upload the original export or a text-searchable PDF.");
     expect(comment).not.toContain("Not found yet");
+  });
+  test('18. pipeline parses XLSX, CSV, and TXT attachments, stores text pages and sheet summaries without error', async () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['As at', 46387],
+      ['Customer', 'Total'],
+      ['Acme Corp', '54,200.00'],
+      ['Grand Total', '54,200.00'],
+    ]);
+    ws['B3'] = { t: 's', v: '54,200.00' };
+    ws['B4'] = { t: 's', v: '54,200.00' };
+    XLSX.utils.book_append_sheet(wb, ws, 'Ageing');
+    const xlsxBytes = new Uint8Array(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+
+    const csvText = [
+      'Report: AR Ageing Summary',
+      'Run date: 05/01/2027',
+      'As at: 31/12/2026',
+      '',
+      'Customer,Total',
+      'Acme Corp,54200.00',
+      'Total,54200.00',
+    ].join('\n');
+    const csvBytes = new TextEncoder().encode(csvText);
+
+    const txtBytes = new TextEncoder().encode('Bank reconciliation notes for December 2026.');
+
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        kind: 'schedule',
+        sampleLines: [],
+        schedule: { asAt: '2026-12-31', tbAmountMinor: 5420000 },
+      }),
+      attachments: [
+        {
+          id: 'att-xlsx',
+          filename: 'ageing.xlsx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          size: xlsxBytes.length,
+        },
+        {
+          id: 'att-csv',
+          filename: 'ar-report.csv',
+          mimeType: 'text/csv',
+          size: csvBytes.length,
+        },
+        {
+          id: 'att-txt',
+          filename: 'notes.txt',
+          mimeType: 'text/plain',
+          size: txtBytes.length,
+        },
+      ],
+      bytesById: {
+        'att-xlsx': xlsxBytes,
+        'att-csv': csvBytes,
+        'att-txt': txtBytes,
+      },
+    });
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+    expect(outcome).toBe('saved');
+    expect(h.downloads).toEqual(['att-xlsx', 'att-csv', 'att-txt']);
+
+    const files = await h.repo.listFiles('VCH-1');
+    const xlsxFile = files.find((f) => f.attachmentId === 'att-xlsx')!;
+    const csvFile = files.find((f) => f.attachmentId === 'att-csv')!;
+    const txtFile = files.find((f) => f.attachmentId === 'att-txt')!;
+
+    expect(xlsxFile.parse?.error).toBeUndefined();
+    expect(xlsxFile.parse?.sheets).toHaveLength(1);
+    expect(xlsxFile.parse?.sheets?.[0].sumMinor).toBe(5420000);
+    expect(xlsxFile.parse?.sheets?.[0].labelledTotalMinor).toBe(5420000);
+    expect(xlsxFile.parse?.sheets?.[0].metaDates).toEqual([
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+    const xlsxPages = await h.repo.loadPages('att-xlsx', xlsxFile.parse!.pageCount);
+    expect(xlsxPages?.join('\n')).toContain('54,200.00');
+
+    expect(csvFile.parse?.error).toBeUndefined();
+    expect(csvFile.parse?.sheets).toHaveLength(1);
+    expect(csvFile.parse?.sheets?.[0].reportName).toBe('AR Ageing Summary');
+    expect(csvFile.parse?.sheets?.[0].metaDates).toEqual([
+      { label: 'Run date', iso: '2027-01-05', ambiguous: true },
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+    const csvPages = await h.repo.loadPagesByHash(csvFile.sha256);
+    expect(csvPages?.join('\n')).toContain('Report: AR Ageing Summary');
+
+    expect(txtFile.parse?.error).toBeUndefined();
+    expect(txtFile.parse?.pageCount).toBe(1);
+    const txtPages = await h.repo.loadPages('att-txt', txtFile.parse!.pageCount);
+    expect(txtPages).toEqual(['Bank reconciliation notes for December 2026.']);
   });
 });
 

@@ -26,6 +26,7 @@
     "@forge/react": "12.6.1-next.2",
     "@forge/resolver": "2.0.2",
     "react": "^18.2.0",
-    "unpdf": "^3.0.0"
+    "unpdf": "^3.0.0",
+    "xlsx": "^0.18.5"
   }
 }

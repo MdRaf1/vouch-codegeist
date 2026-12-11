@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { RULE_VERSION, runChecks } from '../domain/checks';
 import { extractDocs } from '../domain/extract';
 import { stripJiraDuplicateSuffix } from '../domain/parse';
+import { chunkTextPages, parseSpreadsheetBuffer } from '../domain/sheet';
 import type {
   CheckRun,
   FileRecord,
@@ -66,11 +67,30 @@ function sha256Hex(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
-function isPdfAttachment(filename: string, mimeType: string): boolean {
-  return (
-    mimeType.toLowerCase() === 'application/pdf' ||
-    filename.toLowerCase().endsWith('.pdf')
-  );
+type AttachmentFormat = 'pdf' | 'spreadsheet' | 'txt' | 'unsupported';
+
+function detectAttachmentFormat(filename: string, mimeType: string): AttachmentFormat {
+  const lowerName = filename.toLowerCase();
+  const lowerMime = mimeType.toLowerCase();
+  if (lowerMime === 'application/pdf' || lowerName.endsWith('.pdf')) {
+    return 'pdf';
+  }
+  if (
+    lowerName.endsWith('.xlsx') ||
+    lowerName.endsWith('.xls') ||
+    lowerName.endsWith('.ods') ||
+    lowerName.endsWith('.csv') ||
+    lowerMime === 'text/csv' ||
+    lowerMime === 'application/csv' ||
+    lowerMime.includes('spreadsheet') ||
+    lowerMime.includes('excel')
+  ) {
+    return 'spreadsheet';
+  }
+  if (lowerName.endsWith('.txt') || lowerMime === 'text/plain') {
+    return 'txt';
+  }
+  return 'unsupported';
 }
 
 export function fingerprint(run: CheckRun): string {
@@ -232,59 +252,93 @@ export async function processJob(
           },
         };
         dirty = true;
-      } else if (!isPdfAttachment(att.filename, att.mimeType)) {
-        record = {
-          ...record,
-          parse: {
-            pageCount: 0,
-            scannedPages: [],
-            docs: [],
-            error: 'unsupported type',
-            parsedAt: now(),
-          },
-        };
-        dirty = true;
       } else {
-        const bytes = await deps.downloadAttachment(att.id);
-        const hash = sha256Hex(bytes);
-        const cachedParse = parseCacheByHash.get(hash);
-
-        if (cachedParse) {
+        const format = detectAttachmentFormat(att.filename, att.mimeType);
+        if (format === 'unsupported') {
           record = {
             ...record,
-            sha256: hash,
             parse: {
-              ...cachedParse,
+              pageCount: 0,
+              scannedPages: [],
+              docs: [],
+              error: 'unsupported type',
               parsedAt: now(),
             },
           };
           dirty = true;
         } else {
-          try {
-            const pages = await extractPages(bytes);
-            const scannedPages: number[] = [];
-            for (let i = 0; i < pages.length; i += 1) {
-              if (looksScanned(pages[i])) {
-                scannedPages.push(i + 1);
-              }
-            }
-            const docs = extractDocs(pages, scannedPages, settings.dateOrder);
-            await deps.repo.savePages(att.id, pages);
-            await deps.repo.savePagesByHash(hash, pages);
-            inMemoryPagesByHash.set(hash, pages);
-            const parsed: NonNullable<FileRecord['parse']> = {
-              pageCount: pages.length,
-              scannedPages,
-              docs,
-              parsedAt: now(),
-            };
-            parseCacheByHash.set(hash, parsed);
+          const bytes = await deps.downloadAttachment(att.id);
+          const hash = sha256Hex(bytes);
+          const cachedParse = parseCacheByHash.get(hash);
+
+          if (cachedParse) {
             record = {
               ...record,
               sha256: hash,
-              parse: parsed,
+              parse: {
+                ...cachedParse,
+                parsedAt: now(),
+              },
             };
-          } catch (err) {
+            dirty = true;
+          } else {
+            try {
+              let parsed: NonNullable<FileRecord['parse']>;
+              if (format === 'pdf') {
+                const pages = await extractPages(bytes);
+                const scannedPages: number[] = [];
+                for (let i = 0; i < pages.length; i += 1) {
+                  if (looksScanned(pages[i])) {
+                    scannedPages.push(i + 1);
+                  }
+                }
+                const docs = extractDocs(pages, scannedPages, settings.dateOrder);
+                await deps.repo.savePages(att.id, pages);
+                await deps.repo.savePagesByHash(hash, pages);
+                inMemoryPagesByHash.set(hash, pages);
+                parsed = {
+                  pageCount: pages.length,
+                  scannedPages,
+                  docs,
+                  parsedAt: now(),
+                };
+              } else if (format === 'spreadsheet') {
+                const { sheets, textPages } = parseSpreadsheetBuffer(
+                  bytes,
+                  att.filename || att.mimeType,
+                  settings.dateOrder
+                );
+                await deps.repo.savePages(att.id, textPages);
+                await deps.repo.savePagesByHash(hash, textPages);
+                inMemoryPagesByHash.set(hash, textPages);
+                parsed = {
+                  pageCount: textPages.length,
+                  scannedPages: [],
+                  docs: [],
+                  sheets,
+                  parsedAt: now(),
+                };
+              } else {
+                const rawText = new TextDecoder('utf-8').decode(bytes);
+                const textPages = chunkTextPages(rawText);
+                const docs = extractDocs(textPages, [], settings.dateOrder);
+                await deps.repo.savePages(att.id, textPages);
+                await deps.repo.savePagesByHash(hash, textPages);
+                inMemoryPagesByHash.set(hash, textPages);
+                parsed = {
+                  pageCount: textPages.length,
+                  scannedPages: [],
+                  docs,
+                  parsedAt: now(),
+                };
+              }
+              parseCacheByHash.set(hash, parsed);
+              record = {
+                ...record,
+                sha256: hash,
+                parse: parsed,
+              };
+            } catch (err) {
             record = {
               ...record,
               sha256: hash,
@@ -296,8 +350,9 @@ export async function processJob(
                 parsedAt: now(),
               },
             };
+            }
+            dirty = true;
           }
-          dirty = true;
         }
       }
     }

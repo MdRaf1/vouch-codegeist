@@ -1,0 +1,160 @@
+import { describe, expect, test } from 'vitest';
+import * as XLSX from 'xlsx';
+import {
+  excelSerialToIso,
+  parseSpreadsheetBuffer,
+  summarizeSheet,
+} from '../../src/domain/sheet';
+
+describe('spreadsheet summary and parsing', () => {
+  test('ageing sheet with 2 title rows, 3 customers with subtotals, and Grand Total', () => {
+    const rows: string[][] = [
+      ['Acme Corp — AR Ageing Schedule'],
+      ['As at: 31/12/2026'],
+      ['Customer', '0-30', '31-60', '61-90', '>90', 'Total'],
+      ['Alpha Ltd', '10,000.00', '2,500.00', '0.00', '0.00', '12,500.00'],
+      ['Subtotal', '10,000.00', '2,500.00', '0.00', '0.00', '12,500.00'],
+      ['Beta Trading', '5,000.00', '0.00', '1,500.00', '0.00', '6,500.00'],
+      ['Beta Trading Total', '5,000.00', '0.00', '1,500.00', '0.00', '6,500.00'],
+      ['Gamma Industries', '20,000.00', '10,000.00', '5,200.00', '0.00', '35,200.00'],
+      ['', 'Sub-total', '', '', '', '35,200.00'],
+      ['Grand Total', '35,000.00', '12,500.00', '6,700.00', '0.00', '54,200.00'],
+      ['Prepared by: Finance Team'],
+    ];
+
+    const summary = summarizeSheet(rows, 'DMY', 'Ageing');
+
+    expect(summary.name).toBe('Ageing');
+    expect(summary.headerRow).toBe(3);
+    expect(summary.amountColumn).toBe('Total');
+    expect(summary.dataRows).toBe(3);
+    expect(summary.sumMinor).toBe(5420000);
+    expect(summary.labelledTotalMinor).toBe(5420000);
+    expect(summary.blankAmountRows).toEqual([]);
+    expect(summary.metaDates).toEqual([
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+  });
+
+  test('XLSX cell holding string "54,200.00" and Excel serial date 46387', () => {
+    expect(excelSerialToIso(46387)).toBe('2026-12-31');
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['As at', 46387],
+      ['Customer', 'Amount'],
+      ['Acme Corp', '54,200.00'],
+      ['Total', '54,200.00'],
+    ]);
+    // Ensure C/B cells preserve string type for "54,200.00"
+    ws['B3'] = { t: 's', v: '54,200.00' };
+    ws['B4'] = { t: 's', v: '54,200.00' };
+    XLSX.utils.book_append_sheet(wb, ws, 'AR');
+
+    const buf = new Uint8Array(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const { sheets, textPages } = parseSpreadsheetBuffer(buf, 'ar.xlsx', 'DMY');
+
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].name).toBe('AR');
+    expect(sheets[0].headerRow).toBe(2);
+    expect(sheets[0].amountColumn).toBe('Amount');
+    expect(sheets[0].dataRows).toBe(1);
+    expect(sheets[0].sumMinor).toBe(5420000);
+    expect(sheets[0].labelledTotalMinor).toBe(5420000);
+    expect(sheets[0].metaDates).toEqual([
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+    expect(textPages.length).toBeGreaterThanOrEqual(1);
+    expect(textPages.join('\n')).toContain('54,200.00');
+  });
+
+  test('blank amount on sheet row 14 records blankAmountRows: [14]', () => {
+    const rows: string[][] = [
+      ['Customer', 'Balance'], // row 1
+    ];
+    for (let sheetRow = 2; sheetRow <= 15; sheetRow += 1) {
+      rows.push([
+        `Customer ${sheetRow}`,
+        sheetRow === 14 ? '' : '1,000.00',
+      ]);
+    }
+    rows.push(['Total', '13,000.00']); // row 16
+
+    const summary = summarizeSheet(rows, 'DMY');
+
+    expect(summary.headerRow).toBe(1);
+    expect(summary.amountColumn).toBe('Balance');
+    expect(summary.blankAmountRows).toEqual([14]);
+    expect(summary.dataRows).toBe(14);
+    expect(summary.sumMinor).toBe(1300000);
+    expect(summary.labelledTotalMinor).toBe(1300000);
+  });
+
+  test('CSV report metadata lines populate reportName and metaDates', () => {
+    const csv = [
+      'Report: AR Ageing Summary',
+      'Run date: 05/01/2027',
+      'As at: 31/12/2026',
+      '',
+      'Customer,0-30,31-60,Total',
+      'Alpha Ltd,10000.00,2500.00,12500.00',
+      'Total,10000.00,2500.00,12500.00',
+    ].join('\n');
+
+    const { sheets, textPages } = parseSpreadsheetBuffer(
+      new TextEncoder().encode(csv),
+      'ar-ageing.csv',
+      'DMY'
+    );
+
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].reportName).toBe('AR Ageing Summary');
+    expect(sheets[0].headerRow).toBe(5);
+    expect(sheets[0].amountColumn).toBe('Total');
+    expect(sheets[0].sumMinor).toBe(1250000);
+    expect(sheets[0].labelledTotalMinor).toBe(1250000);
+    expect(sheets[0].metaDates).toEqual([
+      { label: 'Run date', iso: '2027-01-05', ambiguous: true },
+      { label: 'As at', iso: '2026-12-31', ambiguous: false },
+    ]);
+    expect(textPages.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('does not exclude customer name starting with "Total" and chunks large sheets to <= 6000 chars per page', () => {
+    const rows: string[][] = [['Customer', 'Outstanding']];
+    for (let i = 1; i <= 250; i += 1) {
+      const name = i === 1 ? 'Total Logistics Ltd' : `Customer Number ${String(i).padStart(4, '0')} Holdings International`;
+      rows.push([name, '100.00']);
+    }
+    rows.push(['Grand Total', '"25,000.00"']);
+
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const { sheets, textPages } = parseSpreadsheetBuffer(
+      new TextEncoder().encode(csv),
+      'large.csv',
+      'DMY'
+    );
+
+    expect(sheets[0].dataRows).toBe(250);
+    expect(sheets[0].sumMinor).toBe(2500000);
+    expect(sheets[0].labelledTotalMinor).toBe(2500000);
+    expect(textPages.length).toBeGreaterThan(1);
+    for (const page of textPages) {
+      expect(page.length).toBeLessThanOrEqual(6000);
+    }
+  });
+
+  test('sheet without amount-like header returns nulls', () => {
+    const rows: string[][] = [
+      ['Notes', 'Owner'],
+      ['Check bank rec', 'Alice'],
+    ];
+    const summary = summarizeSheet(rows, 'DMY');
+    expect(summary.headerRow).toBeNull();
+    expect(summary.amountColumn).toBeNull();
+    expect(summary.dataRows).toBe(0);
+    expect(summary.sumMinor).toBeNull();
+    expect(summary.labelledTotalMinor).toBeNull();
+    expect(summary.blankAmountRows).toEqual([]);
+  });
+});
