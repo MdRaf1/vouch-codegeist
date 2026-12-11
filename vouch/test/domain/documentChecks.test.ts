@@ -735,12 +735,11 @@ describe('runDocumentChecks', () => {
   });
 
 
-  test("detects missing pages from compact slash markers (1/3, 3/3 and Page 1 / 3, Page 3 / 3) and ignores dates", () => {
+  test("detects missing pages from Page n/m, Page n / m, and Pg n/m markers", () => {
     const header = [
       "Account Holder: Acme Trading Ltd",
       "Account No: 1234564471",
       "Statement Period: 01/12/2026 to 31/12/2026",
-      "Transaction 02/03/2026 Opening",
     ].join("\n");
     const meta = makeMeta({
       entityName: "Acme Trading Ltd",
@@ -749,21 +748,10 @@ describe('runDocumentChecks', () => {
       periodEnd: "2026-12-31",
     });
 
-    const bareMissing = runDocumentChecks(
-      meta,
-      [makeFile("f-1", "stmt.pdf")],
-      { "f-1": [header + "\n1/3", header + "\n3/3"] },
-      baseSettings
-    );
-    expect(bareMissing.overall).toBe("fail");
-    expect(
-      bareMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
-    ).toBe(true);
-
     const pageSlashMissing = runDocumentChecks(
       meta,
-      [makeFile("f-2", "stmt2.pdf")],
-      { "f-2": [header + "\nPage 1 / 3", header + "\nPage 3 / 3"] },
+      [makeFile("f-1", "stmt1.pdf")],
+      { "f-1": [header + "\nPage 1/3", header + "\nPage 3/3"] },
       baseSettings
     );
     expect(pageSlashMissing.overall).toBe("fail");
@@ -771,12 +759,79 @@ describe('runDocumentChecks', () => {
       pageSlashMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
     ).toBe(true);
 
-    const completeBare = runDocumentChecks(
+    const pgSlashMissing = runDocumentChecks(
       meta,
-      [makeFile("f-3", "stmt3.pdf")],
-      { "f-3": [header + "\n1/3", header + "\n2/3", header + "\n3/3"] },
+      [makeFile("f-2", "stmt2.pdf")],
+      { "f-2": [header + "\nPg 1/3", header + "\nPg 3/3"] },
       baseSettings
     );
-    expect(completeBare.overall).toBe("pass");
+    expect(pgSlashMissing.overall).toBe("fail");
+    expect(
+      pgSlashMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(true);
+
+    const spacedSlashMissing = runDocumentChecks(
+      meta,
+      [makeFile("f-3", "stmt3.pdf")],
+      { "f-3": [header + "\nPage 1 / 3", header + "\nPage 3 / 3"] },
+      baseSettings
+    );
+    expect(spacedSlashMissing.overall).toBe("fail");
+    expect(
+      spacedSlashMissing.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(true);
+  });
+
+  test("transaction rows starting with dd/mm (04/12, 10/12, 17/12) and no page markers -> no PAGES_MISSING", () => {
+    const stmt = [
+      "Harbour Commercial Bank",
+      "Account Holder: Acme Trading Ltd",
+      "Account No: 1234564471",
+      "Statement Period: 01/12/2026 to 31/12/2026",
+      "04/12  transfer ref 103  50,000.00",
+      "10/12  supplier payment  25,000.00",
+      "17/12  customer receipt  80,000.00",
+      "Closing Balance: 105,000.00",
+    ].join("\n");
+    const meta = makeMeta({
+      entityName: "Acme Trading Ltd",
+      accountRef: "4471",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+    const out = runDocumentChecks(
+      meta,
+      [makeFile("f-ddmm", "stmt-ddmm.pdf")],
+      { "f-ddmm": [stmt] },
+      baseSettings
+    );
+    expect(out.overall).toBe("pass");
+    expect(
+      out.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(false);
+  });
+
+  test("page markers with conflicting totals (Page 1/3 and Page 2/4) are ignored", () => {
+    const header = [
+      "Account Holder: Acme Trading Ltd",
+      "Account No: 1234564471",
+      "Statement Period: 01/12/2026 to 31/12/2026",
+    ].join("\n");
+    const meta = makeMeta({
+      entityName: "Acme Trading Ltd",
+      accountRef: "4471",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+    });
+    const out = runDocumentChecks(
+      meta,
+      [makeFile("f-conflict", "stmt-conflict.pdf")],
+      { "f-conflict": [header + "\nPage 1/3", header + "\nPage 2/4"] },
+      baseSettings
+    );
+    expect(out.overall).toBe("pass");
+    expect(
+      out.results.find((r) => r.check === "complete")!.reasons.some((r) => r.code === "PAGES_MISSING")
+    ).toBe(false);
   });
 });

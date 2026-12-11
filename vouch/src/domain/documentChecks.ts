@@ -50,12 +50,7 @@ const MONTH_NAMES = [
 ];
 
 const PAGE_OF_MARKER_RE =
-  /(?<!continued\s+on\s+)(?<!see\s+)\bpage\s+(\d+)\s*(?:of|\/)\s*(\d+)\b/gi;
-
-const BARE_PAGE_SLASH_START_RE =
-  /^\s*(?<![/\-.\d])([1-9]\d{0,2})\s*\/\s*([1-9]\d{0,2})(?![/\-.\d])(?=\s|$)/;
-const BARE_PAGE_SLASH_END_RE =
-  /(?:^|\s)(?<![/\-.\d])([1-9]\d{0,2})\s*\/\s*([1-9]\d{0,2})(?![/\-.\d])\s*$/;
+  /(?<!continued\s+on\s+)(?<!see\s+)\b(?:page|pg\.?)\s+(\d+)\s*(?:of|\/)\s*(\d+)\b/gi;
 
 const PERIOD_LABEL_RE =
   /\b(?:statement\s+period|period(?:\s+covered)?|statement\s+date\s+range|date\s+range|for\s+the\s+period)\s*[:|\-]?\s*(.*)$/i;
@@ -408,63 +403,51 @@ function extractStatementPeriod(
 }
 
 function findMissingPages(pages: string[]): { missing: number[]; total: number }[] {
-  const markers: { n: number; m: number }[] = [];
-  for (const pageText of pages) {
+  const markers: { n: number; m: number; pageIdx: number }[] = [];
+
+  for (let pageIdx = 0; pageIdx < pages.length; pageIdx += 1) {
+    const pageText = pages[pageIdx];
     PAGE_OF_MARKER_RE.lastIndex = 0;
-    const seenOnPage = new Set<string>();
-    const addMarker = (n: number, m: number): void => {
-      if (Number.isFinite(n) && Number.isFinite(m) && m >= 2 && m <= 200 && n >= 1 && n <= m) {
-        const key = `${n}/${m}`;
-        if (!seenOnPage.has(key)) {
-          seenOnPage.add(key);
-          markers.push({ n, m });
-        }
-      }
-    };
+    const distinctOnPage = new Map<string, { n: number; m: number }>();
     let match: RegExpExecArray | null;
     while ((match = PAGE_OF_MARKER_RE.exec(pageText)) !== null) {
-      addMarker(Number(match[1]), Number(match[2]));
-    }
-    if (seenOnPage.size === 0) {
-      const lines = pageText.split(/\r?\n/);
-      for (const line of lines) {
-        if (/\bdate\s*[:\-]?\s*\d+\s*\/\s*\d+\s*$/i.test(line)) continue;
-        const mStart = BARE_PAGE_SLASH_START_RE.exec(line);
-        if (mStart) {
-          addMarker(Number(mStart[1]), Number(mStart[2]));
-        }
-        const mEnd = BARE_PAGE_SLASH_END_RE.exec(line);
-        if (mEnd) {
-          addMarker(Number(mEnd[1]), Number(mEnd[2]));
-        }
+      const n = Number(match[1]);
+      const m = Number(match[2]);
+      if (!Number.isFinite(n) || !Number.isFinite(m) || m < 1 || m > 200) continue;
+      if (n < 1 || n > m) {
+        return [];
       }
+      distinctOnPage.set(`${n}/${m}`, { n, m });
+    }
+    if (distinctOnPage.size > 1) {
+      return [];
+    }
+    for (const { n, m } of distinctOnPage.values()) {
+      markers.push({ n, m, pageIdx });
     }
   }
 
   if (markers.length === 0) return [];
 
-  const segments: { total: number; seen: Set<number> }[] = [];
-  for (const { n, m } of markers) {
-    const current = segments[segments.length - 1];
-    if (!current || current.total !== m || current.seen.has(n)) {
-      segments.push({ total: m, seen: new Set([n]) });
-    } else {
-      current.seen.add(n);
-    }
+  const totals = new Set(markers.map((mk) => mk.m));
+  if (totals.size !== 1) return [];
+
+  const total = markers[0].m;
+  if (total < 2) return [];
+
+  const seenNumbers = new Set<number>();
+  const seenPdfPages = new Set<number>();
+  for (const mk of markers) {
+    if (seenPdfPages.has(mk.pageIdx)) return [];
+    seenPdfPages.add(mk.pageIdx);
+    seenNumbers.add(mk.n);
   }
 
-  const results: { missing: number[]; total: number }[] = [];
-  for (const seg of segments) {
-    const missing: number[] = [];
-    for (let p = 1; p <= seg.total; p += 1) {
-      if (!seg.seen.has(p)) missing.push(p);
-    }
-    if (missing.length > 0) {
-      results.push({ missing, total: seg.total });
-    }
+  const missing: number[] = [];
+  for (let p = 1; p <= total; p += 1) {
+    if (!seenNumbers.has(p)) missing.push(p);
   }
-
-  return results;
+  return missing.length > 0 ? [{ missing, total }] : [];
 }
 
 function addOneDay(iso: string): string {
