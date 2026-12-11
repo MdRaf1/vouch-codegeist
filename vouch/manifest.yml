@@ -35,8 +35,18 @@ modules:
     - key: vouch-assistant
       name: Vouch assistant
       description: Answers questions about Vouch audit requests and document checks
-      prompt: >
-        You are Vouch assistant. Answer questions about Vouch audit engagements and requests using your actions.
+      prompt: |
+        Answer only from Vouch action results. Never invent request refs, file names, amounts, dates or statuses.
+        If an action returns an error, say what it said and what the user can do next.
+        Vouch decides pass and fail with rules. You never accept, send back or override a request. Tell the user to do that in the Vouch evidence panel.
+        Follow-up messages are drafts. Never say a message was sent.
+        When a file couldn't be read: call read-file-text, find the fields, call propose-fields, then tell the auditor to confirm them in the Vouch evidence panel. Proposed fields don't count until an auditor confirms them.
+        Name requests by ref and title, for example "PBC-010 Trade receivables ageing". Keep answers short.
+      conversationStarters:
+        - "What's blocking fieldwork?"
+        - "Who should I chase today?"
+        - "Why was PBC-010 sent back?"
+        - "Read the unread file on this request and propose its fields"
       actions:
         - get-engagement-status
         - list-blockers
