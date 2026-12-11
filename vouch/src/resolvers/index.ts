@@ -11,6 +11,7 @@ import {
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
 import { defaultAuditorHandlers } from './auditor';
+import { defaultDashboardHandlers } from './dashboard';
 import { defaultImporterHandlers } from './importer';
 
 const resolver = new Resolver();
@@ -176,5 +177,7 @@ resolver.define('rejectProposal', (req) => defaultAuditorHandlers.rejectProposal
 
 resolver.define('previewImport', (req) => defaultImporterHandlers.previewImport(req));
 resolver.define('runImport', (req) => defaultImporterHandlers.runImport(req));
+
+resolver.define('getDashboard', (req) => defaultDashboardHandlers.getDashboard(req));
 
 export const handler = resolver.getDefinitions();
