@@ -335,3 +335,63 @@ test('setStatus returns already without posting even if a self-transition to tar
   expect(result).toBe('already');
   expect(calls.some((c) => c.method === 'POST')).toBe(false);
 });
+
+test('setStatus transitions Done directly to Pending on a team-managed all-to-all workflow without Reopened', async () => {
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VAD-9?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-9/transitions' && (!init?.method || init.method === 'GET')) {
+      return makeResponse(200, {
+        transitions: [
+          { id: '11', name: 'To Do', to: { name: 'To Do', statusCategory: { key: 'new' } } },
+          { id: '21', name: 'In Progress', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+          { id: '31', name: 'Pending', to: { name: 'Pending', statusCategory: { key: 'indeterminate' } } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-9/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VAD-9', 'Pending')).resolves.toBe('done');
+  expect(postedIds).toEqual(['31']);
+});
+
+test('setStatus degrades safely to no-match and does not transition Done -> Canceled when only done-category transitions exist', async () => {
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VAD-10?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-10/transitions' && (!init?.method || init.method === 'GET')) {
+      return makeResponse(200, {
+        transitions: [
+          { id: '99', name: 'Cancel', to: { name: 'Canceled', statusCategory: { key: 'done', name: 'Done' } } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-10/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VAD-10', 'Pending')).resolves.toBe('no-match');
+  expect(postedIds).toEqual([]);
+});

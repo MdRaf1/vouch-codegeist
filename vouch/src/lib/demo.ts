@@ -5,6 +5,7 @@ import { DEMO_ENGAGEMENT, resolveDemoDueDate, type DemoRequest } from '../demo/d
 import { getDemoFile } from '../demo/demoFiles';
 import { projectFromIssueKey } from '../domain/engagement';
 import { formatDisplayDate } from '../domain/messages';
+import { pickDefaultRequestType, type ServiceDeskRequestType } from '../domain/requestTypes';
 import type {
   DateOrder,
   FileRecord,
@@ -42,8 +43,7 @@ import {
   setStatus,
 } from './jsm';
 
-export const DEFAULT_PROJECT_KEY = 'VCH';
-export const DEFAULT_REQUEST_TYPE_NAME = 'Questions for finance';
+export { pickDefaultRequestType, type ServiceDeskRequestType };
 export const DEFAULT_CURRENCY = 'BDT';
 export const DEFAULT_AMOUNT_TOLERANCE_MINOR = 100;
 export const DEFAULT_DATE_ORDER: DateOrder = 'DMY';
@@ -176,6 +176,7 @@ type RequestTypeList = {
 };
 
 type RequestTypeFieldList = {
+  canRaiseOnBehalfOf?: boolean;
   requestTypeFields?: Array<{ fieldId?: string; name?: string; required?: boolean }>;
 };
 
@@ -230,6 +231,15 @@ function createRouteRequestJira(
         init
       );
     }
+    const typeLimitMatch =
+      /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype\?limit=50$/.exec(path);
+    if (typeLimitMatch) {
+      const serviceDeskId = typeLimitMatch[1];
+      return caller().requestJira(
+        route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype?limit=50`,
+        init
+      );
+    }
     const typeMatch = /^\/rest\/servicedeskapi\/servicedesk\/([^/]+)\/requesttype$/.exec(path);
     if (typeMatch) {
       const serviceDeskId = typeMatch[1];
@@ -246,7 +256,12 @@ async function resolveServiceDeskAndRequestType(
   projectKey: string,
   requestTypeName: string,
   requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>
-): Promise<{ serviceDeskId: string; requestTypeId: string }> {
+): Promise<{
+  serviceDeskId: string;
+  requestTypeId: string;
+  availableFieldIds: Set<string>;
+  canRaiseOnBehalfOf: boolean;
+}> {
   const desksRes = await requestJira('/rest/servicedeskapi/servicedesk');
   if (!desksRes.ok) {
     throw new Error(`Failed to list service desks (${desksRes.status}): ${await desksRes.text()}`);
@@ -266,7 +281,11 @@ async function resolveServiceDeskAndRequestType(
     );
   }
   const typesData = (await typesRes.json()) as RequestTypeList;
-  const reqType = (typesData.values ?? []).find((t) => t.name === requestTypeName);
+  const values = typesData.values ?? [];
+  const trimmedTypeName = requestTypeName.trim();
+  const reqType =
+    values.find((t) => t.name === trimmedTypeName) ??
+    values.find((t) => t.name?.trim().toLowerCase() === trimmedTypeName.toLowerCase());
   if (!reqType?.id) {
     throw new Error(`Request type "${requestTypeName}" not found in service desk ${desk.id}`);
   }
@@ -280,7 +299,8 @@ async function resolveServiceDeskAndRequestType(
     );
   }
   const fieldsData = (await fieldsRes.json()) as RequestTypeFieldList;
-  const unsupportedRequired = (fieldsData.requestTypeFields ?? [])
+  const requestTypeFields = fieldsData.requestTypeFields ?? [];
+  const unsupportedRequired = requestTypeFields
     .filter((f) => f.required === true && !ALLOWED_REQUIRED_FIELDS.has(f.fieldId ?? ''))
     .map((f) => (f.name && f.name.trim() ? f.name.trim() : f.fieldId ?? 'unknown'));
 
@@ -290,9 +310,17 @@ async function resolveServiceDeskAndRequestType(
     );
   }
 
+  const availableFieldIds = new Set(
+    requestTypeFields
+      .map((f) => f.fieldId?.trim() ?? '')
+      .filter((id) => id.length > 0)
+  );
+
   return {
     serviceDeskId: String(desk.id),
     requestTypeId: String(reqType.id),
+    availableFieldIds,
+    canRaiseOnBehalfOf: fieldsData.canRaiseOnBehalfOf !== false,
   };
 }
 
@@ -303,29 +331,62 @@ async function postServiceDeskRequest(
   description: string,
   dueDate: string,
   accountId: string,
-  requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>
+  requestJira: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>,
+  options?: {
+    availableFieldIds?: ReadonlySet<string>;
+    canRaiseOnBehalfOf?: boolean;
+  }
 ): Promise<DemoRequestResult> {
-  const createRes = await requestJira('/rest/servicedeskapi/request', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+  const fieldIds = options?.availableFieldIds;
+  const hasFieldSchema = Boolean(fieldIds && fieldIds.size > 0);
+  const requestFieldValues: Record<string, string> = { summary };
+  if (!hasFieldSchema || fieldIds!.has('description')) {
+    requestFieldValues.description = description;
+  }
+  if (dueDate && (!hasFieldSchema || fieldIds!.has('duedate'))) {
+    requestFieldValues.duedate = dueDate;
+  }
+
+  const sendCreate = async (includeBehalf: boolean): Promise<DemoJiraResponse> => {
+    const payload: Record<string, unknown> = {
       serviceDeskId,
       requestTypeId,
-      requestFieldValues: {
-        summary,
-        description,
-        duedate: dueDate,
+      requestFieldValues,
+    };
+    if (includeBehalf && accountId) {
+      payload.raiseOnBehalfOf = accountId;
+    }
+    return requestJira('/rest/servicedeskapi/request', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
       },
-      raiseOnBehalfOf: accountId,
-    }),
-  });
+      body: JSON.stringify(payload),
+    });
+  };
+
+  const tryBehalf = options?.canRaiseOnBehalfOf !== false && Boolean(accountId);
+  let createRes = await sendCreate(tryBehalf);
   if (!createRes.ok) {
-    throw new Error(
-      `Failed to create demo request (${createRes.status}): ${await createRes.text()}`
-    );
+    const errText = await createRes.text();
+    if (
+      tryBehalf &&
+      (createRes.status === 400 || createRes.status === 403) &&
+      /raiseOnBehalfOf|behalf/i.test(errText)
+    ) {
+      console.warn(
+        `[demo] raiseOnBehalfOf rejected (${createRes.status}); retrying without raiseOnBehalfOf`
+      );
+      createRes = await sendCreate(false);
+      if (!createRes.ok) {
+        throw new Error(
+          `Failed to create demo request (${createRes.status}): ${await createRes.text()}`
+        );
+      }
+    } else {
+      throw new Error(`Failed to create demo request (${createRes.status}): ${errText}`);
+    }
   }
 
   const created = (await createRes.json()) as CreatedRequestResponse;
@@ -348,15 +409,18 @@ export async function createDemoRequestWithDeps(
     throw new Error('Missing calling user accountId for raiseOnBehalfOf');
   }
 
-  const projectKey = deps.projectKey ?? DEFAULT_PROJECT_KEY;
-  const requestTypeName = deps.requestTypeName ?? DEFAULT_REQUEST_TYPE_NAME;
+  const projectKey = nonEmpty(deps.projectKey);
+  if (!projectKey) {
+    throw new Error('Choose a JSM project first.');
+  }
+  const requestTypeName = nonEmpty(deps.requestTypeName);
+  if (!requestTypeName) {
+    throw new Error('Choose a request type first.');
+  }
   const now = deps.now ?? (() => new Date());
 
-  const { serviceDeskId, requestTypeId } = await resolveServiceDeskAndRequestType(
-    projectKey,
-    requestTypeName,
-    deps.requestJira
-  );
+  const { serviceDeskId, requestTypeId, availableFieldIds, canRaiseOnBehalfOf } =
+    await resolveServiceDeskAndRequestType(projectKey, requestTypeName, deps.requestJira);
 
   return postServiceDeskRequest(
     serviceDeskId,
@@ -365,7 +429,8 @@ export async function createDemoRequestWithDeps(
     description,
     formatDatePlusDays(now(), DUE_DATE_OFFSET_DAYS),
     deps.accountId,
-    deps.requestJira
+    deps.requestJira,
+    { availableFieldIds, canRaiseOnBehalfOf }
   );
 }
 
@@ -374,8 +439,8 @@ export async function getSetupWithDeps(
 ): Promise<SetupData> {
   const saved = await repo.getSettings();
   return {
-    projectKey: nonEmpty(saved?.projectKey) ?? DEFAULT_PROJECT_KEY,
-    requestTypeName: DEFAULT_REQUEST_TYPE_NAME,
+    projectKey: nonEmpty(saved?.projectKey) ?? '',
+    requestTypeName: nonEmpty(saved?.requestTypeName) ?? '',
     serviceDeskId: saved?.serviceDeskId ?? '',
     requestTypeId: saved?.requestTypeId ?? '',
     entityName: nonEmpty(saved?.entityName) ?? DEMO_ENGAGEMENT.entityName,
@@ -399,10 +464,32 @@ export async function saveSetupWithDeps(
   repo: Pick<VouchRepo, 'getSettings' | 'saveSettings'>
 ): Promise<SetupData> {
   const current = await getSetupWithDeps(repo);
+  const nextProjectKey = (nonEmpty(input.projectKey) ?? current.projectKey).toUpperCase();
+  if (!nextProjectKey) {
+    throw new Error('Choose a JSM project first.');
+  }
+  const projectChanged =
+    Boolean(current.projectKey) && nextProjectKey !== current.projectKey.toUpperCase();
+  const nextRequestTypeName =
+    nonEmpty(input.requestTypeName) ?? (projectChanged ? '' : current.requestTypeName);
+  const nextServiceDeskId =
+    input.serviceDeskId !== undefined
+      ? input.serviceDeskId.trim()
+      : projectChanged
+        ? ''
+        : current.serviceDeskId;
+  const nextRequestTypeId =
+    input.requestTypeId !== undefined
+      ? input.requestTypeId.trim()
+      : projectChanged
+        ? ''
+        : current.requestTypeId;
+
   const nextSettings: Settings = {
-    projectKey: nonEmpty(input.projectKey) ?? current.projectKey,
-    serviceDeskId: input.serviceDeskId ?? current.serviceDeskId,
-    requestTypeId: input.requestTypeId ?? current.requestTypeId,
+    projectKey: nextProjectKey,
+    serviceDeskId: nextServiceDeskId,
+    requestTypeId: nextRequestTypeId,
+    ...(nextRequestTypeName ? { requestTypeName: nextRequestTypeName } : {}),
     entityName: nonEmpty(input.entityName) ?? current.entityName,
     periodStart: nonEmpty(input.periodStart) ?? current.periodStart,
     periodEnd: nonEmpty(input.periodEnd) ?? current.periodEnd,
@@ -422,7 +509,7 @@ export async function saveSetupWithDeps(
   await repo.saveSettings(nextSettings);
   return {
     ...nextSettings,
-    requestTypeName: nonEmpty(input.requestTypeName) ?? current.requestTypeName,
+    requestTypeName: nextRequestTypeName,
   };
 }
 
@@ -464,6 +551,48 @@ export async function listAdminServiceProjectsWithDeps(
 
   projects.sort((a, b) => a.projectKey.localeCompare(b.projectKey));
   return { projects };
+}
+
+export async function listProjectRequestTypesWithDeps(
+  input: { serviceDeskId?: string; projectKey?: string },
+  requestJiraAsUser: (path: string, init?: DemoRequestInit) => Promise<DemoJiraResponse>
+): Promise<{ requestTypes: ServiceDeskRequestType[] }> {
+  let deskId = nonEmpty(input.serviceDeskId);
+  if (!deskId) {
+    const projectKey = nonEmpty(input.projectKey);
+    if (!projectKey) {
+      throw new Error('Missing projectKey or serviceDeskId');
+    }
+    const desksRes = await requestJiraAsUser('/rest/servicedeskapi/servicedesk?limit=50');
+    if (!desksRes.ok) {
+      throw new Error(
+        `Failed to list service desks (${desksRes.status}): ${await desksRes.text()}`
+      );
+    }
+    const desksData = (await desksRes.json()) as ServiceDeskList;
+    const desk = (desksData.values ?? []).find(
+      (d) => d.projectKey?.toUpperCase() === projectKey.toUpperCase()
+    );
+    if (!desk?.id) {
+      throw new Error(`Service desk not found for project ${projectKey}`);
+    }
+    deskId = String(desk.id);
+  }
+
+  const typesRes = await requestJiraAsUser(
+    `/rest/servicedeskapi/servicedesk/${deskId}/requesttype?limit=50`
+  );
+  if (!typesRes.ok) {
+    throw new Error(
+      `Failed to list request types for service desk ${deskId} (${typesRes.status}): ${await typesRes.text()}`
+    );
+  }
+  const typesData = (await typesRes.json()) as RequestTypeList;
+  const requestTypes: ServiceDeskRequestType[] = (typesData.values ?? [])
+    .filter((t): t is { id: string; name: string } => Boolean(t.id && t.name && t.name.trim()))
+    .map((t) => ({ id: String(t.id), name: t.name.trim() }));
+
+  return { requestTypes };
 }
 
 export async function getDemoProgressWithDeps(
@@ -508,9 +637,16 @@ export async function startDemoLoadWithDeps(deps: StartDemoLoadDeps): Promise<De
   const projectKey = (
     nonEmpty(deps.projectKey) ??
     nonEmpty(savedSettings?.projectKey) ??
-    DEFAULT_PROJECT_KEY
+    ''
   ).toUpperCase();
-  const requestTypeName = nonEmpty(deps.requestTypeName) ?? DEFAULT_REQUEST_TYPE_NAME;
+  if (!projectKey) {
+    throw new Error('Choose a JSM project first.');
+  }
+  const requestTypeName =
+    nonEmpty(deps.requestTypeName) ?? nonEmpty(savedSettings?.requestTypeName) ?? '';
+  if (!requestTypeName) {
+    throw new Error('Choose a request type first.');
+  }
   const entityName =
     nonEmpty(deps.entityName) ?? nonEmpty(savedSettings?.entityName) ?? DEMO_ENGAGEMENT.entityName;
   const periodStart =
@@ -634,10 +770,17 @@ export async function runDemoLoadJob(
   };
 
   try {
+    if (!projectKey) {
+      throw new Error('Choose a JSM project first.');
+    }
+    const requestTypeName = nonEmpty(job.requestTypeName);
+    if (!requestTypeName) {
+      throw new Error('Choose a request type first.');
+    }
     const savedSettings = await deps.repo.getSettings();
     const resolved = await resolveServiceDeskAndRequestType(
       projectKey,
-      job.requestTypeName,
+      requestTypeName,
       deps.requestJira
     );
 
@@ -645,6 +788,7 @@ export async function runDemoLoadJob(
       projectKey,
       serviceDeskId: resolved.serviceDeskId,
       requestTypeId: resolved.requestTypeId,
+      requestTypeName,
       entityName: job.entityName,
       periodStart: job.periodStart,
       periodEnd: job.periodEnd,
@@ -692,7 +836,11 @@ export async function runDemoLoadJob(
         description,
         dueDate,
         job.accountId,
-        deps.requestJira
+        deps.requestJira,
+        {
+          availableFieldIds: resolved.availableFieldIds,
+          canRaiseOnBehalfOf: resolved.canRaiseOnBehalfOf,
+        }
       );
 
       const initialMeta: RequestMeta = {
@@ -856,6 +1004,13 @@ export async function saveSetup(input: SetupInput): Promise<SetupData> {
 
 export async function listAdminServiceProjects(): Promise<{ projects: AdminServiceProject[] }> {
   return listAdminServiceProjectsWithDeps(createRouteRequestJira('asUser'));
+}
+
+export async function listProjectRequestTypes(input: {
+  serviceDeskId?: string;
+  projectKey?: string;
+}): Promise<{ requestTypes: ServiceDeskRequestType[] }> {
+  return listProjectRequestTypesWithDeps(input, createRouteRequestJira('asUser'));
 }
 
 export async function getDemoProgress(projectKey: string): Promise<DemoProgress> {

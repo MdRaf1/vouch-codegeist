@@ -151,3 +151,18 @@ describe('resolveRequest project visibility filtering', () => {
     });
   });
 });
+
+describe('resolveProject on unsaved fresh site', () => {
+  test('returns safe error without querying Jira when no setup or requests exist', async () => {
+    const canBrowseProject = vi.fn(async () => true);
+    const deps = makeDeps({
+      listProjects: vi.fn(async () => []),
+      canBrowseProject,
+    });
+
+    expect(await resolveProject(undefined, {}, deps)).toEqual({
+      error: "You can't see any Vouch engagement.",
+    });
+    expect(canBrowseProject).not.toHaveBeenCalled();
+  });
+});

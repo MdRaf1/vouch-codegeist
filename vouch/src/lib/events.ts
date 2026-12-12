@@ -9,11 +9,12 @@ export function shouldHandle(event: JiraIssueEvent, projectKey: string): boolean
   if (event.selfGenerated) {
     return false;
   }
-  const issueKey = event.issue?.key;
-  if (!issueKey || !projectKey) {
+  const issueKey = event.issue?.key?.trim();
+  const normalizedProject = projectKey.trim().toUpperCase();
+  if (!issueKey || !normalizedProject) {
     return false;
   }
-  return issueKey.startsWith(`${projectKey}-`);
+  return issueKey.toUpperCase().startsWith(`${normalizedProject}-`);
 }
 
 export function jobKey(issueKey: string, sequence: number): string {

@@ -14,13 +14,13 @@ Before you start, download and unzip **`demo-files/vouch-demo-files.zip`** from 
 
 ---
 
-## 2. Create a Jira Service Management project (or use an existing one)
+## 2. Create a Jira Service Management space (or use an existing one)
 
-If you already have a JSM project you want to test in, you can reuse it and skip to Step 3.
+If you already have a JSM space (project) you want to test in, you can reuse it and skip to Step 3.
 
-1. In Jira, click **Projects** in the top navigation bar → **Create project**.
-2. In the left sidebar under **Templates**, select **Service management** (for example, **General service management** or **Finance**).
-3. Click **Use template**, choose **Company-managed** or **Team-managed**, give the project a name (for example, `Vouch Audit Demo`), and click **Create project**.
+1. In Jira, click **Spaces** → **+** / **Create space**.
+2. Select **Service management** → **General service management** → **Use template**.
+3. Choose **Team-managed** or **Company-managed**, give the space a name (for example, `Vouch Audit Demo`), and click **Create space**.
 
 ---
 
@@ -28,7 +28,7 @@ If you already have a JSM project you want to test in, you can reuse it and skip
 
 1. Click the **Settings** gear icon (top right of Jira) → **Apps**.
 2. In the left sidebar under **Apps**, open **Vouch setup**.
-3. Choose your JSM project from the project selector (or enter its project key if prompted) and choose a request type (any standard request type such as *Questions for finance* or *Ask a question* works).
+3. Choose your JSM space from the **JSM project** dropdown and pick a request type from the **Request type** dropdown (Vouch loads the space's request types automatically and preselects a matching question type such as *Ask a question* or *Questions for finance*).
 4. Click **Load demo engagement**.
 5. Wait until the status displays **Demo loaded**.
    - This creates a realistic 36-request FY2026 audit engagement for **Acme Trading Ltd** across 6 areas (Cash, Revenue, Receivables, Payables, Payroll, Fixed assets) with real PDFs and Excel schedules already seeded in every lifecycle state (Requested, Overdue, Needs changes, Ready for review, Needs manual check, Accepted, and Reopened after acceptance).

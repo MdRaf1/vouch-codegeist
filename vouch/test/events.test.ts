@@ -22,3 +22,8 @@ test('job key is stable per issue and sequence', () => {
   expect(jobKey('VCH-3', 7)).not.toBe(jobKey('VCH-3', 8));
   expect(jobKey('VCH-3', 7)).not.toBe(jobKey('VCH-4', 7));
 });
+
+test('ignores all events when setup projectKey is empty or whitespace (fresh site)', () => {
+  expect(shouldHandle({ issue: { key: 'VCH-1' } }, '')).toBe(false);
+  expect(shouldHandle({ issue: { key: 'VAD-1' } }, '   ')).toBe(false);
+});

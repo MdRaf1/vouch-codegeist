@@ -1036,4 +1036,32 @@ describe('onEvent trigger handler', () => {
 
     expect(enqueued).toEqual([{ issueKey: 'VCH-9', trigger: 'upload' }]);
   });
+
+  test('does nothing and makes no Jira lookup when setup was never saved (empty projectKey)', async () => {
+    const enqueued: { issueKey: string; trigger: string }[] = [];
+    let lookedUpIssueId = false;
+    const deps = {
+      getProjectKey: async () => '',
+      getIssueKeyById: async () => {
+        lookedUpIssueId = true;
+        return 'VCH-1';
+      },
+      enqueue: async (issueKey: string, trigger: Trigger) => {
+        enqueued.push({ issueKey, trigger });
+        return { issueKey, seq: 3, trigger };
+      },
+    };
+
+    await handleJiraEvent(
+      { eventType: 'avi:jira:commented:issue', issue: { key: 'VCH-1' } },
+      deps
+    );
+    await handleJiraEvent(
+      { eventType: 'avi:jira:created:attachment', attachment: { id: '99', issueId: '10001' } },
+      deps
+    );
+
+    expect(lookedUpIssueId).toBe(false);
+    expect(enqueued).toEqual([]);
+  });
 });

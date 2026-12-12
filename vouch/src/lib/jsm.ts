@@ -235,16 +235,21 @@ function createClientFromRequester(
         return 'done';
       }
 
+      const isDoneCategory = (
+        cat?: { key?: string; name?: string }
+      ): boolean => {
+        const key = cat?.key?.toLowerCase();
+        const name = cat?.name?.toLowerCase();
+        return key === 'done' || name === 'done';
+      };
+
       if (transitions.length > 0 && statusData) {
-        const catKey = statusData.fields?.status?.statusCategory?.key?.toLowerCase();
-        const catName = statusData.fields?.status?.statusCategory?.name?.toLowerCase();
-        if (catKey === 'done' || catName === 'done') {
+        if (isDoneCategory(statusData.fields?.status?.statusCategory)) {
           const reopenTransition =
-            transitions.find((t) => /reopen/i.test(t.name)) ??
             transitions.find(
-              (t) => t.to?.statusCategory?.key?.toLowerCase() !== 'done'
+              (t) => /reopen/i.test(t.name) && !isDoneCategory(t.to?.statusCategory)
             ) ??
-            transitions[0];
+            transitions.find((t) => !isDoneCategory(t.to?.statusCategory));
           if (reopenTransition) {
             await postTransition(reopenTransition.id);
             const nextTransitions = await listTransitions();

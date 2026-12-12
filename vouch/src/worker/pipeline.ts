@@ -19,7 +19,7 @@ import type { VouchRepo } from '../store/repo';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const DEFAULT_SETTINGS: Settings = {
-  projectKey: 'VCH',
+  projectKey: '',
   serviceDeskId: '',
   requestTypeId: '',
   entityName: '',
