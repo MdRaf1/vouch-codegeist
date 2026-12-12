@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
+  createRegisterExportDownload,
   REGISTER_CSV_HEADER,
   REGISTER_HTML_FOOTER,
   registerFileName,
@@ -300,5 +303,31 @@ describe('registerExport size and filenames', () => {
     expect(registerFileName('VCH', '2026-12-20T09:30:00.000Z', 'html')).toBe(
       'vouch-register-VCH-2026-12-20.html'
     );
+  });
+});
+
+describe('registerExport FileCard download handler', () => {
+  test('returns a Promise<Blob> with the expected MIME type and content', async () => {
+    const csvDownload = createRegisterExportDownload('a,b\n1,2', 'text/csv;charset=utf-8');
+    const csvPromise = csvDownload();
+    expect(csvPromise).toBeInstanceOf(Promise);
+    const csvBlob = await csvPromise;
+    expect(csvBlob).toBeInstanceOf(Blob);
+    expect(csvBlob.type).toBe('text/csv;charset=utf-8');
+    expect(await csvBlob.text()).toBe('a,b\n1,2');
+
+    const htmlDownload = createRegisterExportDownload('<h1>Register</h1>', 'text/html;charset=utf-8');
+    const htmlPromise = htmlDownload();
+    expect(htmlPromise).toBeInstanceOf(Promise);
+    const htmlBlob = await htmlPromise;
+    expect(htmlBlob).toBeInstanceOf(Blob);
+    expect(htmlBlob.type).toBe('text/html;charset=utf-8');
+    expect(await htmlBlob.text()).toBe('<h1>Register</h1>');
+  });
+
+  test('register.tsx does not return a synchronous Blob from FileCard onDownload', () => {
+    const source = readFileSync(resolve(__dirname, '../../src/frontend/register.tsx'), 'utf8');
+    expect(source).not.toMatch(/onDownload=\{\(\)\s*=>\s*new Blob/);
+    expect(source).toContain('createRegisterExportDownload');
   });
 });

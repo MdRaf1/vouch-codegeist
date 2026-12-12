@@ -17,6 +17,7 @@ import {
 import { invoke } from '@forge/bridge';
 import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
 import {
+  createRegisterExportDownload,
   registerFileName,
   toCsv,
   toPrintableHtml,
@@ -279,17 +280,19 @@ export const RegisterTab = () => {
                 fileName={exportsMemo.csvFileName}
                 fileType="text/csv"
                 fileSize={exportsMemo.csvSize}
-                onDownload={() =>
-                  new Blob([exportsMemo.csvText], { type: 'text/csv;charset=utf-8' })
-                }
+                onDownload={createRegisterExportDownload(
+                  exportsMemo.csvText,
+                  'text/csv;charset=utf-8'
+                )}
               />
               <FileCard
                 fileName={exportsMemo.htmlFileName}
                 fileType="text/html"
                 fileSize={exportsMemo.htmlSize}
-                onDownload={() =>
-                  new Blob([exportsMemo.htmlText], { type: 'text/html;charset=utf-8' })
-                }
+                onDownload={createRegisterExportDownload(
+                  exportsMemo.htmlText,
+                  'text/html;charset=utf-8'
+                )}
               />
             </Inline>
           </Stack>
