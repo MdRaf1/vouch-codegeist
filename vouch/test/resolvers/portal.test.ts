@@ -406,3 +406,54 @@ describe('portal resolvers', () => {
   });
 
 });
+
+describe('getPortalView self-heals stuck submitted requests', () => {
+  test('re-enqueues submit when status is submitted without submittedAt (pre-fix stuck item like VAD-12)', async () => {
+    const { deps, requests, enqueue } = makeDeps({
+      requests: { 'VAD-12': makeMeta('VAD-12', 'submitted') },
+    });
+    const handlers = createPortalHandlers({
+      ...deps,
+      now: () => '2026-12-12T07:40:00.000Z',
+    });
+
+    const view = await handlers.getPortalView({
+      context: { extension: { request: { key: 'VAD-12' } } },
+    });
+
+    expect(view.status).toBe('submitted');
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue).toHaveBeenCalledWith('VAD-12', 'submit');
+    expect(requests.get('VAD-12')?.submittedAt).toBe('2026-12-12T07:40:00.000Z');
+  });
+
+  test('does not re-enqueue while submittedAt is fresh (< 45s), but re-enqueues once stale (>= 45s)', async () => {
+    const { deps, enqueue } = makeDeps({
+      requests: {
+        'VAD-12': {
+          ...makeMeta('VAD-12', 'submitted'),
+          submittedAt: '2026-12-12T07:40:00.000Z',
+        },
+      },
+    });
+
+    const freshHandlers = createPortalHandlers({
+      ...deps,
+      now: () => '2026-12-12T07:40:20.000Z',
+    });
+    await freshHandlers.getPortalView({
+      context: { extension: { request: { key: 'VAD-12' } } },
+    });
+    expect(enqueue).not.toHaveBeenCalled();
+
+    const staleHandlers = createPortalHandlers({
+      ...deps,
+      now: () => '2026-12-12T07:41:00.000Z',
+    });
+    await staleHandlers.getPortalView({
+      context: { extension: { request: { key: 'VAD-12' } } },
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue).toHaveBeenCalledWith('VAD-12', 'submit');
+  });
+});

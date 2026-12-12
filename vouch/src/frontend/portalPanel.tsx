@@ -61,8 +61,12 @@ const PortalPanel = () => {
       if (errMsg) {
         setError(errMsg);
       } else {
-        setView(normalizePortalView(res));
+        const normalized = normalizePortalView(res);
+        setView(normalized);
         setError(null);
+        if (!normalized.isSubmitting && pollTimerRef.current !== null) {
+          stopPolling();
+        }
       }
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -95,6 +99,12 @@ const PortalPanel = () => {
       stopPolling();
     };
   }, [fetchPortalView, stopPolling]);
+
+  useEffect(() => {
+    if (view?.isSubmitting && pollTimerRef.current === null) {
+      startPolling();
+    }
+  }, [view?.isSubmitting, startPolling]);
 
   const handleSubmit = async () => {
     setBusyAction('submit');
