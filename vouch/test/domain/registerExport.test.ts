@@ -117,7 +117,7 @@ function makeData(requests: RegisterRequest[], overrides: Partial<RegisterData> 
 
 describe('registerExport toCsv', () => {
   const EXPECTED_HEADER =
-    'ref,issue_key,title,area,kind,owner,due_date,status,file_name,file_state,sha256,pages,fields_confirmed_by_auditor,last_run_id,last_run_at,last_overall,checks,accepted_by,accepted_at,accepted_run_id,override_reason,demo_data';
+    'ref,issue_key,title,area,kind,owner,due_date,status,file_name,file_state,sha256,pages,fields_confirmed_by_auditor,last_run_id,last_run_at,last_overall,checks,accepted_by,accepted_at,accepted_run_id,override_reason,accepted_by_demo';
 
   test('outputs the exact CSV header', () => {
     const csv = toCsv(makeData([]));
@@ -217,6 +217,29 @@ describe('registerExport toCsv', () => {
     expect(row[14]).toBe('2026-12-14T10:00:00.000Z');
     expect(row[16]).toBe('linked:pass; complete:fail; source:n/a');
     expect(row[18]).toBe('2026-12-15T11:30:00.000Z');
+    expect(row[21]).toBe('no');
+  });
+
+  test('populates accepted_by_demo with yes, no, or empty string', () => {
+    const data = makeData([
+      makeRequest({
+        ref: 'PBC-001',
+        accepted: {
+          byName: 'Bob Auditor',
+          at: '2026-12-15T11:30:00.000Z',
+          runId: 'run-1',
+          overrideReason: null,
+          demo: true,
+        },
+      }),
+      makeRequest({ ref: 'PBC-002' }),
+      makeRequest({ ref: 'PBC-003', accepted: null }),
+    ]);
+    const parsed = parseCsv(toCsv(data));
+    expect(parsed[0][21]).toBe('accepted_by_demo');
+    expect(parsed[1][21]).toBe('yes');
+    expect(parsed[2][21]).toBe('no');
+    expect(parsed[3][21]).toBe('');
   });
 });
 
@@ -254,6 +277,7 @@ describe('registerExport toPrintableHtml', () => {
     expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
     expect(html).toContain('Evidence register: Acme &amp; &lt;Co&gt;');
     expect(html).toContain('abcdef123456');
+    expect(html).toContain('(demo data)');
   });
 
   test('contains no http substring at all for normal data and has exact footer text', () => {

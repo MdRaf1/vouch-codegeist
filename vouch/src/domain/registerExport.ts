@@ -53,7 +53,7 @@ export interface RegisterData {
 }
 
 export const REGISTER_CSV_HEADER =
-  'ref,issue_key,title,area,kind,owner,due_date,status,file_name,file_state,sha256,pages,fields_confirmed_by_auditor,last_run_id,last_run_at,last_overall,checks,accepted_by,accepted_at,accepted_run_id,override_reason,demo_data';
+  'ref,issue_key,title,area,kind,owner,due_date,status,file_name,file_state,sha256,pages,fields_confirmed_by_auditor,last_run_id,last_run_at,last_overall,checks,accepted_by,accepted_at,accepted_run_id,override_reason,accepted_by_demo';
 
 export const REGISTER_HTML_FOOTER =
   "Vouch checks presence, linkage and reconciliation. Authenticity and sufficiency remain the auditor's judgement.";

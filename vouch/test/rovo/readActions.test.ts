@@ -476,7 +476,7 @@ describe('draft-follow-up', () => {
                 {
                   code: 'WRONG_AS_AT',
                   message:
-                    'This report is as at 2026-11-30; the request asks for 2026-12-31. Export it again as at 2026-12-31.',
+                    'This report is as at 2026-11-30; the request asks for 2026-12-31. Share it again as at 2026-12-31.',
                   audience: 'client',
                 },
               ],
@@ -510,7 +510,7 @@ describe('draft-follow-up', () => {
         '',
         '1. PBC-001 Revenue sample: overdue. Due 5 Dec 2026.',
         '2. PBC-002 AR ageing schedule: sent back, needs a fix. Due 18 Dec 2026.',
-        '   To fix: This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Export it again as at 31 Dec 2026.',
+        '   To fix: This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Share it again as at 31 Dec 2026.',
         '',
         'Please reply on each request in the portal. If anything is unclear, tell us.',
         '',

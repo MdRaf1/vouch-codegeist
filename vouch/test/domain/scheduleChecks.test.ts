@@ -409,7 +409,7 @@ describe('runScheduleChecks', () => {
         code: 'WRONG_AS_AT',
         audience: 'both',
         message:
-          'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Export it again as at 31 Dec 2026.',
+          'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Share it again as at 31 Dec 2026.',
       })
     );
     expect(out.overall).toBe('fail');
@@ -457,7 +457,7 @@ describe('runScheduleChecks', () => {
       expect.objectContaining({
         code: 'BLANK_AMOUNTS',
         audience: 'both',
-        message: 'Rows 14, 22 have no amount. Fill them in or remove them.',
+        message: 'Rows 14, 22 have no amount. Check whether these rows should have an amount, and share the schedule again.',
       })
     );
     expect(out.overall).toBe('fail');
@@ -744,7 +744,7 @@ describe('formatDisplayDate and client-facing date messages', () => {
       'INV-1 shows 1 Dec 2026, but the ledger records 15 Dec 2026 for S-1. Upload the correct invoice or explain the difference in a reply.'
     );
     expect(wrongAsAtMessage('2026-11-30', '2026-12-31')).toBe(
-      'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Export it again as at 31 Dec 2026.'
+      'This report is as at 30 Nov 2026; the request asks for 31 Dec 2026. Share it again as at 31 Dec 2026.'
     );
     expect(periodShortMessage('2026-12-01', '2026-12-30', '2026-12-01', '2026-12-31')).toBe(
       'Statement covers 1 Dec 2026 to 30 Dec 2026; the request asks for 1 Dec 2026 to 31 Dec 2026. Upload the statement for the full period.'
