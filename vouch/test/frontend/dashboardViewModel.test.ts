@@ -9,6 +9,7 @@ import { formatDisplayDateTime } from '../../src/domain/messages';
 import {
   AREA_COLOR_PALETTE,
   dashboardViewModel,
+  resolveInitialProjectTab,
   EMPTY_DASHBOARD_MESSAGE,
   STATUS_COLOR_PALETTE,
   type DashboardData,
@@ -298,5 +299,15 @@ describe('dashboardViewModel', () => {
       { key: 'With auditor', value: '#357DE8' },
       { key: 'Accepted', value: '#22A06B' },
     ]);
+  });
+});
+
+describe('resolveInitialProjectTab', () => {
+  test('opens Dashboard (1) when project already has Vouch requests, Import (0) otherwise', () => {
+    expect(resolveInitialProjectTab({ status: { total: 36 } })).toBe(1);
+    expect(resolveInitialProjectTab({ body: { status: { total: 1 } } })).toBe(1);
+    expect(resolveInitialProjectTab({ status: { total: 0 } })).toBe(0);
+    expect(resolveInitialProjectTab({ error: 'not found or no access' })).toBe(0);
+    expect(resolveInitialProjectTab(null)).toBe(0);
   });
 });

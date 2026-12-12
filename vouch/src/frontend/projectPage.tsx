@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
@@ -9,6 +9,7 @@ import ForgeReconciler, {
   Label,
   Lozenge,
   SectionMessage,
+  Spinner,
   Stack,
   Tab,
   TabList,
@@ -20,6 +21,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { DashboardTab } from './dashboard';
+import { resolveInitialProjectTab } from './dashboardViewModel';
 import { RegisterTab } from './register';
 
 interface NormalizedPreviewRow {
@@ -344,9 +346,40 @@ const ImportTab = () => {
 };
 
 const ProjectPage = () => {
+  const [selectedTab, setSelectedTab] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    invoke<unknown>('getDashboard')
+      .then((res) => {
+        if (!active) return;
+        setSelectedTab(resolveInitialProjectTab(res));
+      })
+      .catch(() => {
+        if (active) {
+          setSelectedTab(0);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (selectedTab === null) {
+    return (
+      <Box xcss={fullWidthBox}>
+        <Spinner label="Loading Vouch" />
+      </Box>
+    );
+  }
+
   return (
     <Box xcss={fullWidthBox}>
-      <Tabs id="vouch-project-tabs">
+      <Tabs
+        id="vouch-project-tabs"
+        selected={selectedTab}
+        onChange={(index) => setSelectedTab(index)}
+      >
         <TabList>
           <Tab>Import</Tab>
           <Tab>Dashboard</Tab>

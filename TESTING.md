@@ -42,7 +42,7 @@ If you already have a JSM space (project) you want to test in, you can reuse it 
    - Review the summary metrics, the **Status** donut chart, and the **By audit area** horizontal stacked bar chart.
    - Check the **Who to chase**, **Top reasons for sending back**, and **Overdue** tables to see which client owners have overdue or repeatedly bounced items.
 3. **Register tab**:
-   - Browse the 36 PBC requests table and click any request key to open the Jira issue and inspect the **Vouch evidence** panel on the right.
+   - Browse the 36 PBC requests table and click any request key to open the Jira issue and inspect the **Vouch evidence** panel (on team-managed issues the panel starts collapsed — click the **Vouch evidence** button under the issue title to open it).
    - Scroll to the **Exports** section below the table to download the two audit evidence register file cards (`vouch-register-{project}-{date}.csv` and `vouch-register-{project}-{date}.html`).
 
 ---
@@ -65,6 +65,9 @@ If you already have a JSM space (project) you want to test in, you can reuse it 
 ---
 
 ## 6. Test the Rovo rescue flow (PBC-021)
+
+> **Note:** Rovo Chat requires a site with Rovo available (Standard, Premium, Enterprise, or a trial); Free sites may not show Chat.
+> Everything else in Vouch — including the portal checks, auditor panel, dashboard, register, and MCP — works on Free sites.
 
 **PBC-021** (*Purchase invoices, sample P-21 to P-23*) is pre-seeded in **Needs manual check**: invoice `P-22` writes its payable total in words only (*"One Hundred Twenty-Five Thousand Taka Only"*), so Vouch's deterministic parser intentionally refuses to guess and flags the amount as unread.
 

@@ -395,3 +395,113 @@ test('setStatus degrades safely to no-match and does not transition Done -> Canc
   await expect(client.setStatus('VAD-10', 'Pending')).resolves.toBe('no-match');
   expect(postedIds).toEqual([]);
 });
+
+test('setStatus hops To Do -> In progress -> Pending in 2 hops on a team-managed workflow', async () => {
+  let current = 'To Do';
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VAD-21?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: current, statusCategory: { key: 'new', name: 'To Do' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-21/transitions' && (!init?.method || init.method === 'GET')) {
+      if (current === 'To Do') {
+        return makeResponse(200, {
+          transitions: [
+            { id: '21', name: 'In progress', to: { name: 'In progress', statusCategory: { key: 'indeterminate' } } },
+          ],
+        });
+      }
+      return makeResponse(200, {
+        transitions: [
+          { id: '31', name: 'Pending', to: { name: 'Pending', statusCategory: { key: 'indeterminate' } } },
+          { id: '41', name: 'Done', to: { name: 'Done', statusCategory: { key: 'done' } } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-21/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      if (parsed.transition?.id === '21') current = 'In progress';
+      if (parsed.transition?.id === '31') current = 'Pending';
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VAD-21', 'Pending')).resolves.toBe('done');
+  expect(postedIds).toEqual(['21', '31']);
+});
+
+test('setStatus hops To Do -> In progress -> Done in 2 hops on a team-managed workflow', async () => {
+  let current = 'To Do';
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VAD-1?fields=status') {
+      return makeResponse(200, {
+        fields: { status: { name: current, statusCategory: { key: 'new', name: 'To Do' } } },
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-1/transitions' && (!init?.method || init.method === 'GET')) {
+      if (current === 'To Do') {
+        return makeResponse(200, {
+          transitions: [
+            { id: '21', name: 'In progress', to: { name: 'In progress', statusCategory: { key: 'indeterminate' } } },
+          ],
+        });
+      }
+      return makeResponse(200, {
+        transitions: [
+          { id: '41', name: 'Done', to: { name: 'Done', statusCategory: { key: 'done' } } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-1/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      if (parsed.transition?.id === '21') current = 'In progress';
+      if (parsed.transition?.id === '41') current = 'Done';
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VAD-1', 'Done')).resolves.toBe('done');
+  expect(postedIds).toEqual(['21', '41']);
+});
+
+test('setStatus returns no-match with no stray transition when only a done-category transition exists from In progress', async () => {
+  const postedIds: string[] = [];
+
+  const fetchJira: JiraFetch = async (path, init) => {
+    if (path === '/rest/api/3/issue/VAD-12?fields=status') {
+      return makeResponse(200, {
+        fields: {
+          status: { name: 'In progress', statusCategory: { key: 'indeterminate', name: 'In Progress' } },
+        },
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-12/transitions' && (!init?.method || init.method === 'GET')) {
+      return makeResponse(200, {
+        transitions: [
+          { id: '41', name: 'Done', to: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } },
+        ],
+      });
+    }
+    if (path === '/rest/api/3/issue/VAD-12/transitions' && init?.method === 'POST') {
+      const parsed = JSON.parse(init.body ?? '{}') as { transition?: { id?: string } };
+      if (parsed.transition?.id) postedIds.push(parsed.transition.id);
+      return makeResponse(204, '');
+    }
+    return makeResponse(404, 'not found');
+  };
+
+  const client = createJsmClient(fetchJira);
+  await expect(client.setStatus('VAD-12', 'Pending')).resolves.toBe('no-match');
+  expect(postedIds).toEqual([]);
+});
