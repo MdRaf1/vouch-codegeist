@@ -243,27 +243,40 @@ function createClientFromRequester(
         return key === 'done' || name === 'done';
       };
 
-      if (transitions.length > 0 && statusData) {
-        if (isDoneCategory(statusData.fields?.status?.statusCategory)) {
-          const reopenTransition =
-            transitions.find(
-              (t) => /reopen/i.test(t.name) && !isDoneCategory(t.to?.statusCategory)
-            ) ??
-            transitions.find((t) => !isDoneCategory(t.to?.statusCategory));
-          if (reopenTransition) {
-            await postTransition(reopenTransition.id);
-            const nextTransitions = await listTransitions();
-            const secondMatch = findTarget(nextTransitions);
-            if (secondMatch) {
-              await postTransition(secondMatch.id);
-              return 'done';
-            }
-            console.warn(
-              `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match after reopen. Available target statuses:`,
-              nextTransitions.map((t) => t.to?.name ?? t.name)
-            );
-            return 'no-match';
+      const currentStatusName = statusData?.fields?.status?.name?.trim().toLowerCase();
+      const currentIsDone = isDoneCategory(statusData?.fields?.status?.statusCategory);
+
+      if (transitions.length > 0 && statusData?.fields?.status) {
+        const isValidIntermediate = (t: TransitionItem): boolean => {
+          if (isDoneCategory(t.to?.statusCategory)) {
+            return false;
           }
+          const toName = t.to?.name?.trim().toLowerCase();
+          if (currentStatusName && toName === currentStatusName) {
+            return false;
+          }
+          return true;
+        };
+
+        const hopTransition =
+          (currentIsDone
+            ? transitions.find((t) => /reopen/i.test(t.name) && isValidIntermediate(t))
+            : undefined) ??
+          transitions.find(isValidIntermediate);
+
+        if (hopTransition) {
+          await postTransition(hopTransition.id);
+          const nextTransitions = await listTransitions();
+          const secondMatch = findTarget(nextTransitions);
+          if (secondMatch) {
+            await postTransition(secondMatch.id);
+            return 'done';
+          }
+          console.warn(
+            `[jsm] setStatus(${issueKey}, "${targetStatusName}"): no-match after hop via "${hopTransition.to?.name ?? hopTransition.name}". Available target statuses:`,
+            nextTransitions.map((t) => t.to?.name ?? t.name)
+          );
+          return 'no-match';
         }
       }
 

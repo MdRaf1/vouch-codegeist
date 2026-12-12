@@ -244,3 +244,27 @@ export function dashboardViewModel(
     overdue: overdueRows,
   };
 }
+
+/**
+ * Choose initial ProjectPage tab index:
+ * 1 = Dashboard when the project already has Vouch requests, 0 = Import when it has none.
+ */
+export function resolveInitialProjectTab(rawDashboard: unknown): 0 | 1 {
+  const unwrapped =
+    rawDashboard && typeof rawDashboard === 'object' && 'body' in rawDashboard
+      ? (rawDashboard as { body?: unknown }).body
+      : rawDashboard;
+  if (!unwrapped || typeof unwrapped !== 'object') {
+    return 0;
+  }
+  const rec = unwrapped as Record<string, unknown>;
+  if (typeof rec.error === 'string' && rec.error.trim()) {
+    return 0;
+  }
+  const status = rec.status;
+  if (!status || typeof status !== 'object') {
+    return 0;
+  }
+  const total = (status as Record<string, unknown>).total;
+  return typeof total === 'number' && Number.isFinite(total) && total > 0 ? 1 : 0;
+}
