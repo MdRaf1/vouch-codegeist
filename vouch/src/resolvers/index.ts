@@ -87,6 +87,22 @@ function readContextKey(req: PortalRequest): string | null {
   return typeof key === 'string' && key.trim() ? key.trim() : null;
 }
 
+const STUCK_SUBMIT_RETRY_MS = 45_000;
+
+function isStuckSubmitted(meta: RequestMeta, nowMs: number): boolean {
+  if (meta.status !== 'submitted') {
+    return false;
+  }
+  if (!meta.submittedAt) {
+    return true;
+  }
+  const submittedMs = Date.parse(meta.submittedAt);
+  if (!Number.isFinite(submittedMs)) {
+    return true;
+  }
+  return nowMs - submittedMs >= STUCK_SUBMIT_RETRY_MS;
+}
+
 export function createPortalHandlers(deps: PortalDeps) {
   return {
     async getPortalView(req: PortalRequest): Promise<PortalView> {
@@ -99,6 +115,20 @@ export function createPortalHandlers(deps: PortalDeps) {
         deps.listFiles(contextKey),
         deps.getLatestRun(contextKey),
       ]);
+      if (meta && meta.status === 'submitted') {
+        const nowIso = deps.now ? deps.now() : new Date().toISOString();
+        const nowMs = Date.parse(nowIso);
+        if (isStuckSubmitted(meta, Number.isFinite(nowMs) ? nowMs : Date.now())) {
+          try {
+            const retried: RequestMeta = { ...meta, submittedAt: nowIso };
+            await deps.saveRequest(retried);
+            await deps.enqueue(contextKey, 'submit');
+            return toPortalView(retried, files, run);
+          } catch (err) {
+            console.warn(`[portal] self-heal re-enqueue for ${contextKey} failed:`, err);
+          }
+        }
+      }
       return toPortalView(meta, files, run);
     },
 
@@ -114,7 +144,13 @@ export function createPortalHandlers(deps: PortalDeps) {
       if (meta.status === 'accepted') {
         return { error: 'This request has already been accepted' };
       }
-      const updated: RequestMeta = { ...meta, status: 'submitted', changedAfterSubmit: false };
+      const nowIso = deps.now ? deps.now() : new Date().toISOString();
+      const updated: RequestMeta = {
+        ...meta,
+        status: 'submitted',
+        submittedAt: nowIso,
+        changedAfterSubmit: false,
+      };
       await deps.saveRequest(updated);
       await deps.enqueue(contextKey, 'submit');
       const [files, run] = await Promise.all([

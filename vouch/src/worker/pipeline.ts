@@ -426,13 +426,24 @@ export async function processJob(
   };
 
   const prevRun = await deps.repo.getLatestRun(job.issueKey);
+  const isPendingSubmit = job.trigger === 'submit' && meta.status === 'submitted';
   if (prevRun && run.seq < prevRun.seq) {
-    return 'stale';
+    if (isPendingSubmit) {
+      // A late upload/comment webhook ran out of order with a higher seq while submit is still pending.
+      // Never drop the pending submit as stale; advance seq past prevRun and finalize the submit.
+      run.seq = prevRun.seq + 1;
+      run.id = `${job.issueKey}:${run.seq}`;
+    } else {
+      console.warn(
+        `[worker] skipping stale job ${job.issueKey} trigger=${job.trigger} seq=${job.seq} < latest=${prevRun.seq}`
+      );
+      return 'stale';
+    }
   }
 
   if (reopenChange && meta.snapshot) {
     const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
-    const { snapshot: prevSnapshot, ...restMeta } = meta;
+    const { snapshot: prevSnapshot, submittedAt: _prevSubmittedAt, ...restMeta } = meta;
     const updatedMeta: RequestMeta = {
       ...restMeta,
       status: nextStatus,
@@ -464,27 +475,39 @@ export async function processJob(
     const fp = fingerprint(run);
     const shouldPost = fp !== meta.lastPostedFingerprint;
 
-    let updatedMeta: RequestMeta = {
-      ...meta,
+    const { submittedAt: _prevSubmittedAt, ...restMeta } = meta;
+    const updatedMeta: RequestMeta = {
+      ...restMeta,
       status: nextStatus,
       changedAfterSubmit: false,
     };
 
-    if (shouldPost) {
-      const commentRes = await deps.postCustomerComment(job.issueKey, formatSubmitComment(run));
-      if (commentRes.ok) {
-        updatedMeta = {
-          ...updatedMeta,
-          lastPostedFingerprint: fp,
-        };
-      }
-    }
-
+    // 1. Persist KVS state FIRST so the panel always exits "Submitted" / "Checking…"
     await deps.repo.saveRequest(updatedMeta);
     const saveOutcome = await deps.repo.saveRun(run);
     if (saveOutcome === 'stale') {
       return 'stale';
     }
+
+    // 2. Best-effort Jira side effects (never block or roll back KVS state)
+    if (shouldPost) {
+      try {
+        const commentRes = await deps.postCustomerComment(job.issueKey, formatSubmitComment(run));
+        if (commentRes.ok) {
+          await deps.repo.saveRequest({
+            ...updatedMeta,
+            lastPostedFingerprint: fp,
+          });
+        } else {
+          console.warn(
+            `[worker] postCustomerComment(${job.issueKey}) returned ${commentRes.status}`
+          );
+        }
+      } catch (err) {
+        console.error(`[worker] postCustomerComment(${job.issueKey}) failed:`, err);
+      }
+    }
+
     await trySetStatus(deps.setStatus, job.issueKey, settings.statusMap[nextStatus]);
     return 'saved';
   }
@@ -495,8 +518,9 @@ export async function processJob(
   ) {
     const nextStatus: VouchStatus = run.overall === 'pass' ? 'ready_review' : 'ready_manual';
     if (nextStatus !== meta.status) {
+      const { submittedAt: _prevSubmittedAt, ...restMeta } = meta;
       await deps.repo.saveRequest({
-        ...meta,
+        ...restMeta,
         status: nextStatus,
       });
     }
@@ -520,8 +544,9 @@ export async function processJob(
       ? activeFilesSignature(prevRun.files) !== activeFilesSignature(run.files)
       : job.trigger === 'withdraw' || run.files.some((f) => f.state === 'active');
     if (activeFilesChanged) {
+      const { submittedAt: _prevSubmittedAt, ...restMeta } = meta;
       await deps.repo.saveRequest({
-        ...meta,
+        ...restMeta,
         status: 'requested',
         changedAfterSubmit: true,
       });

@@ -56,6 +56,7 @@ export interface RequestMeta {
   reopened?: ReopenedInfo;
   lastPostedFingerprint?: string;
   changedAfterSubmit?: boolean;
+  submittedAt?: string;
   owner?: string;
   dueDate?: string;
   createdAt?: string;

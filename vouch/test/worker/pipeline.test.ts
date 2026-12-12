@@ -1065,3 +1065,98 @@ describe('onEvent trigger handler', () => {
     expect(enqueued).toEqual([]);
   });
 });
+
+describe('submit resilience: KVS-first ordering and stale-submit recovery', () => {
+  test('saves needs_changes and clears pending submitting state even when postCustomerComment and setStatus throw', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        status: 'submitted',
+        submittedAt: '2026-12-12T07:32:00.000Z',
+      }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    const events: string[] = [];
+    const origSaveRequest = h.deps.repo.saveRequest;
+    const origSaveRun = h.deps.repo.saveRun;
+    h.deps.repo = {
+      ...h.deps.repo,
+      saveRequest: async (m) => {
+        events.push(`saveRequest:${m.status}`);
+        return origSaveRequest(m);
+      },
+      saveRun: async (r) => {
+        events.push(`saveRun:${r.seq}`);
+        return origSaveRun(r);
+      },
+    };
+    h.deps.postCustomerComment = async () => {
+      events.push('postCustomerComment');
+      throw new Error('JSM comment 500');
+    };
+    h.deps.setStatus = async () => {
+      events.push('setStatus');
+      throw new Error('Jira transition 400');
+    };
+
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 500, trigger: 'submit' }, h.deps);
+    expect(outcome).toBe('saved');
+
+    // KVS state was saved FIRST, before either Jira side effect
+    expect(events).toEqual([
+      'saveRequest:needs_changes',
+      'saveRun:500',
+      'postCustomerComment',
+      'setStatus',
+    ]);
+
+    const finalMeta = await h.repo.getRequest('VCH-1');
+    const finalFiles = await h.repo.listFiles('VCH-1');
+    const finalRun = await h.repo.getLatestRun('VCH-1');
+    expect(finalMeta?.status).toBe('needs_changes');
+    expect(finalMeta?.submittedAt).toBeUndefined();
+    expect(finalRun?.trigger).toBe('submit');
+
+    const portal = toPortalView(finalMeta, finalFiles, finalRun);
+    expect(portal.status).toBe('needs_changes');
+    expect(portal.isSubmitting).toBe(false);
+    expect(portal.canSubmit).toBe(true);
+  });
+
+  test('does not drop a pending submit as stale when a late upload webhook ran with a higher seq', async () => {
+    const h = await createHarness({
+      meta: makeRequestMeta({
+        status: 'submitted',
+        submittedAt: '2026-12-12T07:32:00.000Z',
+      }),
+      attachments: [
+        { id: 'att-1', filename: 'P-01.pdf', mimeType: 'application/pdf', size: p01Bytes.length },
+      ],
+      bytesById: { 'att-1': p01Bytes },
+    });
+
+    // Simulate upload #1 running before submit, then upload #2 (seq=200) running BEFORE submit (seq=150)
+    await processJob({ issueKey: 'VCH-1', seq: 100, trigger: 'upload' }, h.deps);
+    await h.repo.saveRequest({
+      ...(await h.repo.getRequest('VCH-1'))!,
+      status: 'submitted',
+      submittedAt: '2026-12-12T07:32:00.000Z',
+    });
+    await processJob({ issueKey: 'VCH-1', seq: 200, trigger: 'upload' }, h.deps);
+    // status is still submitted because activeFilesSignature did not change between seq 100 and 200
+    expect((await h.repo.getRequest('VCH-1'))?.status).toBe('submitted');
+
+    // Now the queued submit job (seq=150 < 200) runs: must NOT be dropped as stale
+    const outcome = await processJob({ issueKey: 'VCH-1', seq: 150, trigger: 'submit' }, h.deps);
+    expect(outcome).toBe('saved');
+
+    const finalMeta = await h.repo.getRequest('VCH-1');
+    expect(finalMeta?.status).toBe('needs_changes');
+    expect(finalMeta?.submittedAt).toBeUndefined();
+    expect(h.comments).toHaveLength(1);
+    expect(h.statusCalls).toEqual([{ issueKey: 'VCH-1', statusName: 'Waiting for customer' }]);
+  });
+});
