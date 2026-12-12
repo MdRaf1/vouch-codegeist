@@ -242,14 +242,3 @@ export function registerFileName(
     : new Date().toISOString().slice(0, 10);
   return `vouch-register-${safeProject}-${datePart}.${ext}`;
 }
-
-/**
- * Build an async FileCard onDownload callback returning Promise<Blob>.
- * Forge UI Kit FileCard docs specify Promise<Blob> to trigger automatic browser download.
- */
-export function createRegisterExportDownload(
-  content: string,
-  mimeType: string
-): () => Promise<Blob> {
-  return async () => new Blob([content], { type: mimeType });
-}
