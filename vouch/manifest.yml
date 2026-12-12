@@ -97,7 +97,7 @@ modules:
           title: Project
           type: string
           required: false
-          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+          description: Jira project key for the engagement (for example, ACME). Leave empty to infer from context.
     - key: list-blockers
       name: List blockers
       function: list-blockers-fn
@@ -109,7 +109,7 @@ modules:
           title: Project
           type: string
           required: false
-          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+          description: Jira project key for the engagement (for example, ACME). Leave empty to infer from context.
     - key: explain-request
       name: Explain request
       function: explain-request-fn
@@ -121,7 +121,7 @@ modules:
           title: Request
           type: string
           required: false
-          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+          description: Jira issue key or PBC ref (for example, ACME-10 or PBC-010). Leave empty to infer from the current issue.
     - key: draft-follow-up
       name: Draft follow-up
       function: draft-follow-up-fn
@@ -138,7 +138,7 @@ modules:
           title: Project
           type: string
           required: false
-          description: Jira project key for the engagement (for example, VCH). Leave empty to infer from context.
+          description: Jira project key for the engagement (for example, ACME). Leave empty to infer from context.
     - key: read-file-text
       name: Read file text
       function: read-file-text-fn
@@ -150,7 +150,7 @@ modules:
           title: Request
           type: string
           required: false
-          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+          description: Jira issue key or PBC ref (for example, ACME-10 or PBC-010). Leave empty to infer from the current issue.
         file:
           title: File
           type: string
@@ -177,7 +177,7 @@ modules:
           title: Request
           type: string
           required: false
-          description: Jira issue key or PBC ref (for example, VCH-10 or PBC-010). Leave empty to infer from the current issue.
+          description: Jira issue key or PBC ref (for example, ACME-10 or PBC-010). Leave empty to infer from the current issue.
         file:
           title: File
           type: string
