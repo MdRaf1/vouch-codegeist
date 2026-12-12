@@ -1,8 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  createRegisterExportDownload,
   REGISTER_CSV_HEADER,
   REGISTER_HTML_FOOTER,
   registerFileName,
@@ -11,6 +8,7 @@ import {
   type RegisterData,
   type RegisterRequest,
 } from '../../src/domain/registerExport';
+import { saveBlobAs } from '../../src/frontend/download';
 
 /**
  * RFC-4180 CSV parser supporting quoted fields, escaped quotes (""),
@@ -306,28 +304,44 @@ describe('registerExport size and filenames', () => {
   });
 });
 
-describe('registerExport FileCard download handler', () => {
-  test('returns a Promise<Blob> with the expected MIME type and content', async () => {
-    const csvDownload = createRegisterExportDownload('a,b\n1,2', 'text/csv;charset=utf-8');
-    const csvPromise = csvDownload();
-    expect(csvPromise).toBeInstanceOf(Promise);
-    const csvBlob = await csvPromise;
-    expect(csvBlob).toBeInstanceOf(Blob);
-    expect(csvBlob.type).toBe('text/csv;charset=utf-8');
-    expect(await csvBlob.text()).toBe('a,b\n1,2');
-
-    const htmlDownload = createRegisterExportDownload('<h1>Register</h1>', 'text/html;charset=utf-8');
-    const htmlPromise = htmlDownload();
-    expect(htmlPromise).toBeInstanceOf(Promise);
-    const htmlBlob = await htmlPromise;
-    expect(htmlBlob).toBeInstanceOf(Blob);
-    expect(htmlBlob.type).toBe('text/html;charset=utf-8');
-    expect(await htmlBlob.text()).toBe('<h1>Register</h1>');
+describe('saveBlobAs browser download helper', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  test('register.tsx does not return a synchronous Blob from FileCard onDownload', () => {
-    const source = readFileSync(resolve(__dirname, '../../src/frontend/register.tsx'), 'utf8');
-    expect(source).not.toMatch(/onDownload=\{\(\)\s*=>\s*new Blob/);
-    expect(source).toContain('createRegisterExportDownload');
+  test('creates object URL, clicks hidden anchor with download=fileName, removes it, and revokes URL', () => {
+    vi.useFakeTimers();
+
+    const click = vi.fn();
+    const remove = vi.fn();
+    const anchor = { href: '', download: '', click, remove };
+    const appendChild = vi.fn();
+    const createElement = vi.fn(() => anchor);
+    const createObjectURL = vi.fn(() => 'blob:https://example.test/123');
+    const revokeObjectURL = vi.fn();
+
+    vi.stubGlobal('document', {
+      createElement,
+      body: { appendChild },
+    });
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(createObjectURL);
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(revokeObjectURL);
+
+    const blob = new Blob(['col1,col2\n1,2'], { type: 'text/csv;charset=utf-8' });
+    saveBlobAs(blob, 'vouch-register-ACME-2026-12-12.csv');
+
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(createElement).toHaveBeenCalledWith('a');
+    expect(anchor.href).toBe('blob:https://example.test/123');
+    expect(anchor.download).toBe('vouch-register-ACME-2026-12-12.csv');
+    expect(appendChild).toHaveBeenCalledWith(anchor);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:https://example.test/123');
   });
 });

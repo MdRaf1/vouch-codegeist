@@ -16,8 +16,8 @@ import {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { formatDisplayDate, formatDisplayDateTime } from '../domain/messages';
+import { saveBlobAs } from './download';
 import {
-  createRegisterExportDownload,
   registerFileName,
   toCsv,
   toPrintableHtml,
@@ -121,6 +121,7 @@ function deriveProjectKey(data: RegisterData): string {
 export const RegisterTab = () => {
   const [data, setData] = useState<RegisterData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -280,21 +281,40 @@ export const RegisterTab = () => {
                 fileName={exportsMemo.csvFileName}
                 fileType="text/csv"
                 fileSize={exportsMemo.csvSize}
-                onDownload={createRegisterExportDownload(
-                  exportsMemo.csvText,
-                  'text/csv;charset=utf-8'
-                )}
+                onDownload={() => {
+                  setDownloadError(null);
+                  try {
+                    const blob = new Blob([exportsMemo.csvText], {
+                      type: 'text/csv;charset=utf-8',
+                    });
+                    saveBlobAs(blob, exportsMemo.csvFileName);
+                  } catch {
+                    setDownloadError('Your browser blocked the download.');
+                  }
+                }}
               />
               <FileCard
                 fileName={exportsMemo.htmlFileName}
                 fileType="text/html"
                 fileSize={exportsMemo.htmlSize}
-                onDownload={createRegisterExportDownload(
-                  exportsMemo.htmlText,
-                  'text/html;charset=utf-8'
-                )}
+                onDownload={() => {
+                  setDownloadError(null);
+                  try {
+                    const blob = new Blob([exportsMemo.htmlText], {
+                      type: 'text/html;charset=utf-8',
+                    });
+                    saveBlobAs(blob, exportsMemo.htmlFileName);
+                  } catch {
+                    setDownloadError('Your browser blocked the download.');
+                  }
+                }}
               />
             </Inline>
+            {downloadError && (
+              <SectionMessage appearance="warning">
+                <Text>{downloadError}</Text>
+              </SectionMessage>
+            )}
           </Stack>
         )}
       </Stack>
