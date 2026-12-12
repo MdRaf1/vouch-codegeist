@@ -5,7 +5,6 @@ import { getIssueKeyById } from '../lib/jsm';
 import { getSettings } from '../store/repo';
 import type { CheckJob } from './pipeline';
 
-export const DEFAULT_PROJECT_KEY = 'VCH';
 export const QUEUE_KEY = 'vouch-checks';
 
 export interface JiraTriggerEvent {
@@ -51,12 +50,16 @@ export async function handleJiraEvent(
     return;
   }
 
+  const projectKey = (await deps.getProjectKey()).trim();
+  if (!projectKey) {
+    return;
+  }
+
   let issueKey = event.issue?.key;
   if (!issueKey && event.attachment?.issueId) {
     issueKey = await deps.getIssueKeyById(event.attachment.issueId);
   }
 
-  const projectKey = await deps.getProjectKey();
   if (!shouldHandle({ issue: { key: issueKey }, selfGenerated: event.selfGenerated }, projectKey)) {
     return;
   }
@@ -67,7 +70,7 @@ export async function handleJiraEvent(
 
 export async function handler(event: JiraTriggerEvent): Promise<void> {
   await handleJiraEvent(event, {
-    getProjectKey: async () => (await getSettings())?.projectKey ?? DEFAULT_PROJECT_KEY,
+    getProjectKey: async () => (await getSettings())?.projectKey?.trim() ?? '',
     getIssueKeyById,
     enqueue,
   });

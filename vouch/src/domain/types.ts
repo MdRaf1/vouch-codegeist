@@ -17,6 +17,7 @@ export interface Settings {
   projectKey: string;
   serviceDeskId: string;
   requestTypeId: string;
+  requestTypeName?: string;
   entityName: string;
   periodStart: string;
   periodEnd: string;

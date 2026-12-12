@@ -7,7 +7,8 @@ import {
 } from '../domain/importParse';
 import { formatDisplayDate } from '../domain/messages';
 import type { RequestKind, RequestMeta, SampleLine, Settings } from '../domain/types';
-import { DEFAULT_DATE_ORDER, DEFAULT_REQUEST_TYPE_NAME } from '../lib/demo';
+import { pickDefaultRequestType } from '../domain/requestTypes';
+import { DEFAULT_DATE_ORDER } from '../lib/demo';
 import type { RouteRequester } from '../lib/jsm';
 import { getSettings, listRequests, saveRequest } from '../store/repo';
 
@@ -139,21 +140,23 @@ async function resolveServiceDeskIds(
   if (serviceDeskId && requestTypeId) {
     return { serviceDeskId, requestTypeId };
   }
-  const desksRes = await api.asUser().requestJira(route`/rest/servicedeskapi/servicedesk`);
+  const desksRes = await api.asUser().requestJira(route`/rest/servicedeskapi/servicedesk?limit=50`);
   if (!desksRes.ok) {
     throw new Error(`Failed to list service desks (${desksRes.status}): ${await desksRes.text()}`);
   }
   const desksData = (await desksRes.json()) as {
     values?: Array<{ id?: string; projectKey?: string }>;
   };
-  const desk = (desksData.values ?? []).find((d) => d.projectKey === projectKey);
+  const desk = (desksData.values ?? []).find(
+    (d) => d.projectKey?.toUpperCase() === projectKey.toUpperCase()
+  );
   if (!desk?.id) {
     throw new Error(`Service desk not found for project ${projectKey}`);
   }
   const resolvedDeskId = String(desk.id);
   const typesRes = await api
     .asUser()
-    .requestJira(route`/rest/servicedeskapi/servicedesk/${resolvedDeskId}/requesttype`);
+    .requestJira(route`/rest/servicedeskapi/servicedesk/${resolvedDeskId}/requesttype?limit=50`);
   if (!typesRes.ok) {
     throw new Error(
       `Failed to list request types for service desk ${resolvedDeskId} (${typesRes.status}): ${await typesRes.text()}`
@@ -162,9 +165,10 @@ async function resolveServiceDeskIds(
   const typesData = (await typesRes.json()) as {
     values?: Array<{ id?: string; name?: string }>;
   };
-  const reqType =
-    (typesData.values ?? []).find((t) => t.name === DEFAULT_REQUEST_TYPE_NAME) ??
-    (typesData.values ?? [])[0];
+  const validTypes = (typesData.values ?? [])
+    .filter((t): t is { id: string; name: string } => Boolean(t.id && t.name && t.name.trim()))
+    .map((t) => ({ id: String(t.id), name: t.name.trim() }));
+  const reqType = pickDefaultRequestType(validTypes);
   if (!reqType?.id) {
     throw new Error(`No request type found in service desk ${resolvedDeskId}`);
   }
@@ -186,11 +190,35 @@ async function defaultCreateRequest(
     input.requestTypeId
   );
 
+  let availableFieldIds: Set<string> | null = null;
+  try {
+    const fieldsRes = await api
+      .asUser()
+      .requestJira(
+        route`/rest/servicedeskapi/servicedesk/${serviceDeskId}/requesttype/${requestTypeId}/field`
+      );
+    if (fieldsRes.ok) {
+      const fieldsData = (await fieldsRes.json()) as {
+        requestTypeFields?: Array<{ fieldId?: string }>;
+      };
+      const ids = (fieldsData.requestTypeFields ?? [])
+        .map((f) => f.fieldId?.trim() ?? '')
+        .filter((id) => id.length > 0);
+      if (ids.length > 0) {
+        availableFieldIds = new Set(ids);
+      }
+    }
+  } catch {
+    // Best-effort field inspection
+  }
+
   const requestFieldValues: Record<string, string> = {
     summary: input.summary,
-    description: input.description,
   };
-  if (input.dueDate) {
+  if (!availableFieldIds || availableFieldIds.has('description')) {
+    requestFieldValues.description = input.description;
+  }
+  if (input.dueDate && (!availableFieldIds || availableFieldIds.has('duedate'))) {
     requestFieldValues.duedate = input.dueDate;
   }
 
@@ -287,7 +315,7 @@ export function createImporterHandlers(deps: ImporterDeps) {
       if (!allowed) {
         return { error: 'not allowed' };
       }
-      if (!settings) {
+      if (!settings || !settings.projectKey.trim()) {
         return { error: 'Run Vouch setup first.' };
       }
 

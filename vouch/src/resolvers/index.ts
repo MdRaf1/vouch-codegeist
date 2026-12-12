@@ -3,10 +3,12 @@ import { RULE_VERSION, runChecks } from '../domain/checks';
 import type { CheckRun, FileRecord, RequestMeta, Settings, Trigger } from '../domain/types';
 import { toPortalView, type PortalView } from '../frontend/viewModel';
 import { canAdministerProject, canBrowseProject } from '../lib/access';
+import { DEMO_ENGAGEMENT } from '../demo/demoData';
 import {
   getDemoProgress,
   getSetup,
   listAdminServiceProjects,
+  listProjectRequestTypes,
   saveSetup,
   startDemoLoad,
   type SetupInput,
@@ -42,7 +44,7 @@ export interface PortalRequest {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-  projectKey: 'VCH',
+  projectKey: '',
   serviceDeskId: '',
   requestTypeId: '',
   entityName: '',
@@ -222,6 +224,8 @@ resolver.define('saveSetup', async (req) => {
   const input: SetupInput = {
     projectKey: readOptionalString(req.payload, 'projectKey'),
     requestTypeName: readOptionalString(req.payload, 'requestTypeName'),
+    serviceDeskId: readOptionalString(req.payload, 'serviceDeskId'),
+    requestTypeId: readOptionalString(req.payload, 'requestTypeId'),
     entityName: readOptionalString(req.payload, 'entityName'),
     periodStart: readOptionalString(req.payload, 'periodStart'),
     periodEnd: readOptionalString(req.payload, 'periodEnd'),
@@ -241,6 +245,19 @@ resolver.define('listAdminServiceProjects', async () => {
   }
 });
 
+resolver.define('listProjectRequestTypes', async (req) => {
+  try {
+    const serviceDeskId = readOptionalString(req.payload, 'serviceDeskId');
+    const projectKey = readOptionalString(req.payload, 'projectKey');
+    if (!serviceDeskId && !projectKey) {
+      return { requestTypes: [], error: 'Missing project or service desk' };
+    }
+    return await listProjectRequestTypes({ serviceDeskId, projectKey });
+  } catch (err: unknown) {
+    return { requestTypes: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
 resolver.define('loadDemoEngagement', async (req) => {
   const accountId = typeof req.context?.accountId === 'string' ? req.context.accountId : '';
   const overrides = {
@@ -253,6 +270,9 @@ resolver.define('loadDemoEngagement', async (req) => {
   try {
     const setup = await getSetup();
     const targetProject = overrides.projectKey ?? setup.projectKey;
+    if (!targetProject) {
+      return { error: 'Choose a JSM project first.' };
+    }
     const [canBrowse, canAdmin] = await Promise.all([
       canBrowseProject(targetProject),
       canAdministerProject(targetProject),
@@ -270,6 +290,14 @@ resolver.define('getDemoProgress', async (req) => {
   try {
     const requestedProject = readOptionalString(req.payload, 'projectKey');
     const targetProject = requestedProject ?? (await getSetup()).projectKey;
+    if (!targetProject) {
+      return {
+        state: 'idle' as const,
+        created: 0,
+        total: DEMO_ENGAGEMENT.requests.length,
+        problems: [],
+      };
+    }
     const allowed = await canBrowseProject(targetProject);
     if (!allowed) {
       return { error: 'Not allowed to access this project' };

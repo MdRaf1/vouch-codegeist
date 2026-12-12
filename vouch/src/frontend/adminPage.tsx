@@ -1,87 +1,195 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Button,
+  DatePicker,
+  Form,
+  FormFooter,
+  FormSection,
+  HelperMessage,
   Inline,
   Label,
   SectionMessage,
   Select,
+  Spinner,
   Stack,
   Text,
   Textfield,
+  useForm,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { AdminServiceProject } from '../lib/demo';
 import {
+  extractFormDateValue,
+  extractFormTextValue,
   normalizeAdminServiceProjects,
   normalizeDemoProgress,
+  normalizeProjectRequestTypes,
   normalizeSetup,
+  pickDefaultRequestType,
+  resolveInitialProjectKey,
   type NormalizedDemoProgress,
+  type ServiceDeskRequestType,
   type SetupFormState,
 } from './normalizeSetup';
 
-const INITIAL_FORM: SetupFormState = normalizeSetup(null);
 const POLL_INTERVAL_MS = 2500;
 
-const AdminPage = () => {
-  const [form, setForm] = useState<SetupFormState>(INITIAL_FORM);
-  const [projects, setProjects] = useState<AdminServiceProject[]>([]);
-  const [loadingProjects, setLoadingProjects] = useState(true);
+interface SetupTextFields {
+  entityName: string;
+  periodStart: string;
+  periodEnd: string;
+  manualProjectKey: string;
+  manualRequestTypeName: string;
+}
+
+interface SetupFormProps {
+  initialSetup: SetupFormState;
+  initialProjectKey: string;
+  projects: AdminServiceProject[];
+  loadError: string | null;
+}
+
+function readSelectOptionValue(opt: unknown): string {
+  if (
+    opt &&
+    typeof opt === 'object' &&
+    'value' in opt &&
+    typeof (opt as { value?: unknown }).value === 'string'
+  ) {
+    return (opt as { value: string }).value;
+  }
+  return '';
+}
+
+const SetupForm = ({
+  initialSetup,
+  initialProjectKey,
+  projects,
+  loadError,
+}: SetupFormProps) => {
+  const { register, handleSubmit, getValues, getFieldId } = useForm<SetupTextFields>({
+    defaultValues: {
+      entityName: initialSetup.entityName,
+      periodStart: initialSetup.periodStart,
+      periodEnd: initialSetup.periodEnd,
+      manualProjectKey: initialProjectKey,
+      manualRequestTypeName: initialSetup.requestTypeName,
+    },
+  });
+
+  const [selectedProjectKey, setSelectedProjectKey] = useState<string>(initialProjectKey);
+  const [requestTypes, setRequestTypes] = useState<ServiceDeskRequestType[]>([]);
+  const [loadingRequestTypes, setLoadingRequestTypes] = useState<boolean>(
+    Boolean(initialProjectKey)
+  );
+  const [requestTypesFailed, setRequestTypesFailed] = useState<boolean>(false);
+  const [selectedRequestTypeName, setSelectedRequestTypeName] = useState<string>(
+    initialSetup.requestTypeName
+  );
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(loadError);
   const [startingDemo, setStartingDemo] = useState(false);
   const [demoProgress, setDemoProgress] = useState<NormalizedDemoProgress | null>(null);
   const [demoError, setDemoError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const preferSavedTypeRef = useRef<boolean>(Boolean(initialSetup.projectKey));
+  const reqTypesSeqRef = useRef<number>(0);
 
-    invoke<unknown>('getSetup')
+  useEffect(() => {
+    const projectKey = selectedProjectKey.trim();
+    const seq = ++reqTypesSeqRef.current;
+
+    if (!projectKey) {
+      setRequestTypes([]);
+      setSelectedRequestTypeName('');
+      setRequestTypesFailed(false);
+      setLoadingRequestTypes(false);
+      setDemoProgress(null);
+      return;
+    }
+
+    let active = true;
+    const matchedProject = projects.find(
+      (p) => p.projectKey.toUpperCase() === projectKey.toUpperCase()
+    );
+    const serviceDeskId =
+      matchedProject?.serviceDeskId ||
+      (initialSetup.projectKey &&
+      initialSetup.projectKey.toUpperCase() === projectKey.toUpperCase()
+        ? initialSetup.serviceDeskId
+        : '');
+
+    setLoadingRequestTypes(true);
+    setRequestTypesFailed(false);
+
+    invoke<unknown>('listProjectRequestTypes', {
+      projectKey,
+      ...(serviceDeskId ? { serviceDeskId } : {}),
+    })
       .then((res) => {
-        if (!active) return;
-        const normalized = normalizeSetup(res);
-        setForm(normalized);
-        return invoke<unknown>('getDemoProgress', { projectKey: normalized.projectKey });
+        if (!active || reqTypesSeqRef.current !== seq) return;
+        const normalized = normalizeProjectRequestTypes(res);
+        if (normalized.error || normalized.requestTypes.length === 0) {
+          setRequestTypes([]);
+          setRequestTypesFailed(true);
+          return;
+        }
+        setRequestTypes(normalized.requestTypes);
+        setRequestTypesFailed(false);
+        const preferred = preferSavedTypeRef.current
+          ? {
+              requestTypeId: initialSetup.requestTypeId,
+              requestTypeName: initialSetup.requestTypeName,
+            }
+          : undefined;
+        preferSavedTypeRef.current = false;
+        const picked = pickDefaultRequestType(normalized.requestTypes, preferred);
+        setSelectedRequestTypeName(picked?.name ?? '');
       })
+      .catch(() => {
+        if (!active || reqTypesSeqRef.current !== seq) return;
+        setRequestTypes([]);
+        setRequestTypesFailed(true);
+      })
+      .finally(() => {
+        if (active && reqTypesSeqRef.current === seq) {
+          setLoadingRequestTypes(false);
+        }
+      });
+
+    invoke<unknown>('getDemoProgress', { projectKey })
       .then((progRes) => {
-        if (!active || !progRes) return;
+        if (!active || reqTypesSeqRef.current !== seq) return;
         const prog = normalizeDemoProgress(progRes);
         if (!prog.error) {
           setDemoProgress(prog);
         }
       })
-      .catch((err: unknown) => {
-        if (active) {
-          setSaveError(err instanceof Error ? err.message : String(err));
-        }
-      });
-
-    invoke<unknown>('listAdminServiceProjects')
-      .then((res) => {
-        if (!active) return;
-        setProjects(normalizeAdminServiceProjects(res));
-      })
       .catch(() => {
-        // Fallback to manual project key entry if listing fails
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingProjects(false);
-        }
+        // Ignore transient errors when switching project
       });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [
+    selectedProjectKey,
+    projects,
+    initialSetup.projectKey,
+    initialSetup.serviceDeskId,
+    initialSetup.requestTypeId,
+    initialSetup.requestTypeName,
+  ]);
 
   useEffect(() => {
-    if (demoProgress?.state !== 'running') {
+    const projectKey = selectedProjectKey.trim();
+    if (demoProgress?.state !== 'running' || !projectKey) {
       return;
     }
     let active = true;
     const timer = setInterval(() => {
-      invoke<unknown>('getDemoProgress', { projectKey: form.projectKey })
+      invoke<unknown>('getDemoProgress', { projectKey })
         .then((res) => {
           if (!active) return;
           const next = normalizeDemoProgress(res);
@@ -102,33 +210,52 @@ const AdminPage = () => {
       active = false;
       clearInterval(timer);
     };
-  }, [demoProgress?.state, form.projectKey]);
+  }, [demoProgress?.state, selectedProjectKey]);
 
-  const updateField = (field: keyof SetupFormState, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleProjectChange = (nextKey: string) => {
-    setForm((prev) => ({ ...prev, projectKey: nextKey }));
+  const handleProjectSelect = (nextKey: string) => {
+    preferSavedTypeRef.current = false;
+    setSelectedProjectKey(nextKey);
+    setSelectedRequestTypeName('');
     setDemoError(null);
-    invoke<unknown>('getDemoProgress', { projectKey: nextKey })
-      .then((res) => {
-        const next = normalizeDemoProgress(res);
-        if (!next.error) {
-          setDemoProgress(next);
-        }
-      })
-      .catch(() => {
-        // Ignore transient errors when switching project
-      });
+    setSaveMessage(null);
   };
 
-  const handleSave = async () => {
+  const buildPayload = (values?: Partial<SetupTextFields>) => {
+    const currentValues = values ?? getValues();
+    const projectKey =
+      projects.length > 0
+        ? selectedProjectKey.trim()
+        : extractFormTextValue(currentValues.manualProjectKey);
+    const useDropdownRequestType = !requestTypesFailed && requestTypes.length > 0;
+    const requestTypeName = useDropdownRequestType
+      ? selectedRequestTypeName.trim()
+      : extractFormTextValue(currentValues.manualRequestTypeName);
+
+    const matchedProject = projects.find(
+      (p) => p.projectKey.toUpperCase() === projectKey.toUpperCase()
+    );
+    const matchedRequestType = useDropdownRequestType
+      ? requestTypes.find((t) => t.name.toLowerCase() === requestTypeName.toLowerCase())
+      : undefined;
+
+    return {
+      projectKey,
+      requestTypeName,
+      ...(matchedProject?.serviceDeskId ? { serviceDeskId: matchedProject.serviceDeskId } : {}),
+      ...(matchedRequestType?.id ? { requestTypeId: matchedRequestType.id } : {}),
+      entityName: extractFormTextValue(currentValues.entityName),
+      periodStart: extractFormDateValue(currentValues.periodStart),
+      periodEnd: extractFormDateValue(currentValues.periodEnd),
+    };
+  };
+
+  const onSave = async (values: SetupTextFields) => {
     setSaving(true);
     setSaveMessage(null);
     setSaveError(null);
     try {
-      const res = await invoke<unknown>('saveSetup', { ...form });
+      const payload = buildPayload(values);
+      const res = await invoke<unknown>('saveSetup', payload);
       const unwrapped =
         res && typeof res === 'object' && 'body' in res
           ? (res as { body?: unknown }).body
@@ -141,7 +268,6 @@ const AdminPage = () => {
       ) {
         setSaveError((unwrapped as { error: string }).error);
       } else {
-        setForm(normalizeSetup(res));
         setSaveMessage('Settings saved.');
       }
     } catch (err: unknown) {
@@ -155,7 +281,8 @@ const AdminPage = () => {
     setStartingDemo(true);
     setDemoError(null);
     try {
-      const res = await invoke<unknown>('loadDemoEngagement', { ...form });
+      const payload = buildPayload();
+      const res = await invoke<unknown>('loadDemoEngagement', payload);
       const normalized = normalizeDemoProgress(res);
       if (normalized.error) {
         setDemoError(normalized.error);
@@ -170,102 +297,153 @@ const AdminPage = () => {
   };
 
   const projectOptions = projects.map((p) => ({
-    label: p.projectName && p.projectName !== p.projectKey
-      ? `${p.projectName} (${p.projectKey})`
-      : p.projectKey,
+    label:
+      p.projectName && p.projectName !== p.projectKey
+        ? `${p.projectName} (${p.projectKey})`
+        : p.projectKey,
     value: p.projectKey,
   }));
   if (
-    form.projectKey &&
-    !projectOptions.some((o) => o.value.toUpperCase() === form.projectKey.toUpperCase())
+    selectedProjectKey &&
+    !projectOptions.some((o) => o.value.toUpperCase() === selectedProjectKey.toUpperCase())
   ) {
-    projectOptions.unshift({ label: form.projectKey, value: form.projectKey });
+    projectOptions.unshift({ label: selectedProjectKey, value: selectedProjectKey });
   }
   const selectedProjectOption =
-    projectOptions.find((o) => o.value.toUpperCase() === form.projectKey.toUpperCase()) ?? null;
+    projectOptions.find((o) => o.value.toUpperCase() === selectedProjectKey.toUpperCase()) ?? null;
 
+  const requestTypeOptions = requestTypes.map((t) => ({
+    label: t.name,
+    value: t.name,
+  }));
+  const selectedRequestTypeOption =
+    requestTypeOptions.find(
+      (o) => o.value.toLowerCase() === selectedRequestTypeName.toLowerCase()
+    ) ?? null;
+
+  const manualProjectReg = register('manualProjectKey');
   const isRunning = demoProgress?.state === 'running';
 
   return (
     <Stack space="space.200">
-      <Stack space="space.100">
-        <Label labelFor="vouch-project-key">JSM project</Label>
-        {projects.length > 0 ? (
-          <Select
-            inputId="vouch-project-key"
-            name="projectKey"
-            isLoading={loadingProjects}
-            options={projectOptions}
-            value={selectedProjectOption}
-            onChange={(opt: unknown) => {
-              const value =
-                opt && typeof opt === 'object' && 'value' in opt && typeof (opt as { value?: unknown }).value === 'string'
-                  ? (opt as { value: string }).value
-                  : '';
-              if (value) {
-                handleProjectChange(value);
-              }
-            }}
-          />
-        ) : (
-          <Textfield
-            id="vouch-project-key"
-            name="projectKey"
-            value={form.projectKey}
-            onChange={(e) => updateField('projectKey', e.target.value)}
-          />
-        )}
-      </Stack>
+      <Form onSubmit={handleSubmit(onSave)}>
+        <FormSection>
+          <Stack space="space.200">
+            <Stack space="space.100">
+              <Label
+                labelFor={projects.length > 0 ? 'vouch-project-key' : getFieldId('manualProjectKey')}
+              >
+                JSM project
+              </Label>
+              {projects.length > 0 ? (
+                <Select
+                  inputId="vouch-project-key"
+                  name="projectKey"
+                  options={projectOptions}
+                  value={selectedProjectOption}
+                  placeholder="Choose a JSM project"
+                  onChange={(opt: unknown) => {
+                    const value = readSelectOptionValue(opt);
+                    if (value) {
+                      handleProjectSelect(value);
+                    }
+                  }}
+                />
+              ) : (
+                <>
+                  <Textfield
+                    {...manualProjectReg}
+                    placeholder="e.g. VAD"
+                    onBlur={() => {
+                      manualProjectReg.onBlur();
+                      const typed = extractFormTextValue(getValues('manualProjectKey'));
+                      if (typed.toUpperCase() !== selectedProjectKey.toUpperCase()) {
+                        handleProjectSelect(typed);
+                      }
+                    }}
+                  />
+                  <HelperMessage>
+                    No JSM projects with admin permission were found. Enter a JSM project key.
+                  </HelperMessage>
+                </>
+              )}
+            </Stack>
 
-      <Stack space="space.100">
-        <Label labelFor="vouch-request-type">Request type</Label>
-        <Textfield
-          id="vouch-request-type"
-          name="requestTypeName"
-          value={form.requestTypeName}
-          onChange={(e) => updateField('requestTypeName', e.target.value)}
-        />
-      </Stack>
+            <Stack space="space.100">
+              <Label
+                labelFor={
+                  requestTypesFailed ? getFieldId('manualRequestTypeName') : 'vouch-request-type'
+                }
+              >
+                Request type
+              </Label>
+              {!requestTypesFailed ? (
+                <Select
+                  inputId="vouch-request-type"
+                  name="requestTypeName"
+                  isLoading={loadingRequestTypes}
+                  isDisabled={loadingRequestTypes || !selectedProjectKey}
+                  options={requestTypeOptions}
+                  value={selectedRequestTypeOption}
+                  placeholder={
+                    loadingRequestTypes ? 'Loading request types…' : 'Choose a request type'
+                  }
+                  onChange={(opt: unknown) => {
+                    const value = readSelectOptionValue(opt);
+                    if (value) {
+                      setSelectedRequestTypeName(value);
+                      setSaveMessage(null);
+                    }
+                  }}
+                />
+              ) : (
+                <>
+                  <Textfield
+                    {...register('manualRequestTypeName')}
+                    placeholder="e.g. Ask a question"
+                  />
+                  <HelperMessage>
+                    Could not load request types for this project. Enter the exact request type
+                    name.
+                  </HelperMessage>
+                </>
+              )}
+            </Stack>
 
-      <Stack space="space.100">
-        <Label labelFor="vouch-entity-name">Entity name</Label>
-        <Textfield
-          id="vouch-entity-name"
-          name="entityName"
-          value={form.entityName}
-          onChange={(e) => updateField('entityName', e.target.value)}
-        />
-      </Stack>
+            <Stack space="space.100">
+              <Label labelFor={getFieldId('entityName')}>Entity name</Label>
+              <Textfield {...register('entityName')} />
+            </Stack>
 
-      <Inline space="space.200">
-        <Stack space="space.100">
-          <Label labelFor="vouch-period-start">Period start</Label>
-          <Textfield
-            id="vouch-period-start"
-            name="periodStart"
-            value={form.periodStart}
-            onChange={(e) => updateField('periodStart', e.target.value)}
-          />
-        </Stack>
-        <Stack space="space.100">
-          <Label labelFor="vouch-period-end">Period end</Label>
-          <Textfield
-            id="vouch-period-end"
-            name="periodEnd"
-            value={form.periodEnd}
-            onChange={(e) => updateField('periodEnd', e.target.value)}
-          />
-        </Stack>
-      </Inline>
+            <Inline space="space.200">
+              <Stack space="space.100">
+                <Label labelFor={getFieldId('periodStart')}>Period start</Label>
+                <DatePicker shouldShowCalendarButton {...register('periodStart')} />
+              </Stack>
+              <Stack space="space.100">
+                <Label labelFor={getFieldId('periodEnd')}>Period end</Label>
+                <DatePicker shouldShowCalendarButton {...register('periodEnd')} />
+              </Stack>
+            </Inline>
+          </Stack>
+        </FormSection>
 
-      <Inline space="space.100">
-        <Button appearance="default" isDisabled={saving || startingDemo} onClick={handleSave}>
-          {saving ? 'Saving…' : 'Save settings'}
-        </Button>
-        <Button appearance="primary" isDisabled={startingDemo || saving} onClick={handleLoadDemo}>
-          {startingDemo ? 'Starting…' : isRunning ? 'Loading demo…' : 'Load demo engagement'}
-        </Button>
-      </Inline>
+        <FormFooter align="start">
+          <Inline space="space.100">
+            <Button type="submit" appearance="default" isDisabled={saving || startingDemo}>
+              {saving ? 'Saving…' : 'Save settings'}
+            </Button>
+            <Button
+              type="button"
+              appearance="primary"
+              isDisabled={startingDemo || saving || loadingRequestTypes}
+              onClick={handleLoadDemo}
+            >
+              {startingDemo ? 'Starting…' : isRunning ? 'Loading demo…' : 'Load demo engagement'}
+            </Button>
+          </Inline>
+        </FormFooter>
+      </Form>
 
       {saveMessage && <Text>{saveMessage}</Text>}
       {saveError && (
@@ -313,6 +491,57 @@ const AdminPage = () => {
         </SectionMessage>
       )}
     </Stack>
+  );
+};
+
+const AdminPage = () => {
+  const [loaded, setLoaded] = useState<{
+    setup: SetupFormState;
+    projects: AdminServiceProject[];
+    loadError: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const setupPromise = invoke<unknown>('getSetup')
+      .then((res) => ({ setup: normalizeSetup(res), error: null as string | null }))
+      .catch((err: unknown) => ({
+        setup: normalizeSetup(null),
+        error: err instanceof Error ? err.message : String(err),
+      }));
+
+    const projectsPromise = invoke<unknown>('listAdminServiceProjects')
+      .then((res) => normalizeAdminServiceProjects(res))
+      .catch(() => [] as AdminServiceProject[]);
+
+    Promise.all([setupPromise, projectsPromise]).then(([setupRes, projects]) => {
+      if (!active) return;
+      setLoaded({
+        setup: setupRes.setup,
+        projects,
+        loadError: setupRes.error,
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!loaded) {
+    return <Spinner label="Loading Vouch setup" />;
+  }
+
+  const initialProjectKey = resolveInitialProjectKey(loaded.setup.projectKey, loaded.projects);
+
+  return (
+    <SetupForm
+      initialSetup={loaded.setup}
+      initialProjectKey={initialProjectKey}
+      projects={loaded.projects}
+      loadError={loaded.loadError}
+    />
   );
 };
 
