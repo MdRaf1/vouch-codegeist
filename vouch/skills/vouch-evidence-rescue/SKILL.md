@@ -11,7 +11,7 @@ Use this skill when a Vouch request is in **Manual check needed**, a check repor
 
 ## The read → propose → auditor confirms flow
 
-1. **Explain the request:** Call `explain-request` (passing `request` such as `PBC-021` or `VCH-21`, or omit to infer from the current issue).
+1. **Explain the request:** Call `explain-request` (passing `request` such as `PBC-021` or `ACME-21`, or omit to infer from the current issue).
    - Check `statusLabel`, `checks` (verdicts and `reasons`), `files` (`name`, `state`, `kind`), and pending `proposals`.
    - Identify the active file that has an unread field. Skip `withdrawn` or `deleted` files.
 2. **Read the file text:** Call `read-file-text` with `request` and `file` (exact active file name from `explain-request`).
