@@ -6,8 +6,6 @@ Vouch is an Atlassian Forge app for Jira Service Management that checks audit ev
 
 During statutory audits, clients upload PBC (Prepared by Client) evidence through portals, email, and shared folders, and audit teams spend fieldwork chasing incomplete schedules, wrong-period statements, and mismatched invoices. Catching mechanical defects days later turns simple document collection into repeated back-and-forth that stalls fieldwork.
 
-> {INSIDER_QUOTE}
-
 ---
 
 ## The 3 checks
