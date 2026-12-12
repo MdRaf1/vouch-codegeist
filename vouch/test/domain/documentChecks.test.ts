@@ -220,7 +220,7 @@ describe('runDocumentChecks', () => {
     expect(reason).toBeDefined();
     expect(reason!.audience).toBe('both');
     expect(reason!.message).toBe(
-      'Pages 2 of 3 are missing. Upload the complete statement.'
+      'Page 2 of 3 is missing. Upload the complete statement.'
     );
   });
 

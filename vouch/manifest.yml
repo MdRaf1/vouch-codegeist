@@ -59,6 +59,26 @@ modules:
         - draft-follow-up
         - read-file-text
         - propose-fields
+      skills:
+        - vouch-engagement-status
+        - vouch-evidence-rescue
+  rovo:skill:
+    - key: vouch-engagement-status
+      source:
+        dir: skills/vouch-engagement-status
+      dependencies:
+        tools:
+          - get-engagement-status
+          - list-blockers
+          - draft-follow-up
+    - key: vouch-evidence-rescue
+      source:
+        dir: skills/vouch-evidence-rescue
+      dependencies:
+        tools:
+          - explain-request
+          - read-file-text
+          - propose-fields
   rovo:mcp:
     - key: vouch-mcp
       name: Vouch MCP

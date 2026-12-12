@@ -62,6 +62,15 @@ Both tools are read-only and return engagement progress and blockers without exp
 
 ---
 
+## Skills
+
+Vouch ships two agent skills in `vouch/skills/`:
+
+- **[vouch-engagement-status](./vouch/skills/vouch-engagement-status/SKILL.md)** — Check engagement progress, overdue or repeatedly bounced blockers, and chase drafts. Works in Rovo Chat and with any MCP client connected to Vouch's MCP endpoint.
+- **[vouch-evidence-rescue](./vouch/skills/vouch-evidence-rescue/SKILL.md)** — Inspect requests needing manual check, read stored file text, and propose extracted fields for an auditor to confirm.
+
+---
+
 ## Judge path
 
 Follow **[TESTING.md](./TESTING.md)** for a step-by-step walkthrough covering:

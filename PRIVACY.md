@@ -22,4 +22,4 @@ Vouch collects no analytics beyond Atlassian's own platform telemetry.
 
 ## Contact
 
-For privacy questions or requests, contact: {SUPPORT_EMAIL}
+For privacy questions or requests, contact: rafi@rafiautomation.systems

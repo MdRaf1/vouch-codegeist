@@ -1,5 +1,6 @@
 import Resolver from '@forge/resolver';
-import type { CheckRun, FileRecord, RequestMeta, Trigger } from '../domain/types';
+import { RULE_VERSION, runChecks } from '../domain/checks';
+import type { CheckRun, FileRecord, RequestMeta, Settings, Trigger } from '../domain/types';
 import { toPortalView, type PortalView } from '../frontend/viewModel';
 import { canAdministerProject, canBrowseProject } from '../lib/access';
 import {
@@ -13,9 +14,13 @@ import {
 import {
   getLatestRun,
   getRequest,
+  getSettings,
   listFiles,
+  loadPages,
+  loadPagesByHash,
   saveFile,
   saveRequest,
+  saveRun,
 } from '../store/repo';
 import { enqueue } from '../worker/onEvent';
 import { defaultAuditorHandlers } from './auditor';
@@ -36,6 +41,19 @@ export interface PortalRequest {
   payload?: unknown;
 }
 
+const DEFAULT_SETTINGS: Settings = {
+  projectKey: 'VCH',
+  serviceDeskId: '',
+  requestTypeId: '',
+  entityName: '',
+  periodStart: '',
+  periodEnd: '',
+  currency: 'USD',
+  amountToleranceMinor: 0,
+  dateOrder: 'DMY',
+  statusMap: {},
+};
+
 export interface PortalDeps {
   getRequest: (issueKey: string) => Promise<RequestMeta | null>;
   saveRequest: (meta: RequestMeta) => Promise<void>;
@@ -43,6 +61,11 @@ export interface PortalDeps {
   saveFile: (file: FileRecord) => Promise<void>;
   getLatestRun: (issueKey: string) => Promise<CheckRun | null>;
   enqueue: (issueKey: string, trigger: Trigger) => Promise<unknown>;
+  getSettings?: () => Promise<Settings | null>;
+  loadPages?: (attachmentId: string, pageCount: number) => Promise<string[] | null>;
+  loadPagesByHash?: (sha256: string) => Promise<string[] | null>;
+  saveRun?: (run: CheckRun) => Promise<'saved' | 'stale'>;
+  now?: () => string;
 }
 
 export interface PortalErrorResult {
@@ -118,12 +141,58 @@ export function createPortalHandlers(deps: PortalDeps) {
       }
       const updatedFile: FileRecord = { ...target, state: 'withdrawn' };
       await deps.saveFile(updatedFile);
-      await deps.enqueue(contextKey, 'withdraw');
-      const run = await deps.getLatestRun(contextKey);
       const updatedFiles = files.map((f) =>
         f.attachmentId === target.attachmentId ? updatedFile : f
       );
-      return toPortalView(meta, updatedFiles, run);
+
+      let latestRun = await deps.getLatestRun(contextKey);
+      if (meta) {
+        const settings = (deps.getSettings ? await deps.getSettings() : null) ?? DEFAULT_SETTINGS;
+        const pagesByFile: Record<string, string[]> = {};
+        for (const file of updatedFiles) {
+          if (file.state !== 'active') continue;
+          if (!file.parse || file.parse.error) continue;
+          let pages: string[] | null = null;
+          if (file.sha256 && deps.loadPagesByHash) {
+            pages = await deps.loadPagesByHash(file.sha256);
+          }
+          if (pages === null && deps.loadPages) {
+            pages = await deps.loadPages(file.attachmentId, file.parse.pageCount);
+          }
+          if (pages !== null) {
+            pagesByFile[file.attachmentId] = pages;
+          }
+        }
+        const checked = runChecks(meta, updatedFiles, pagesByFile, settings);
+        const at = deps.now ? deps.now() : new Date().toISOString();
+        const nowMs = Date.parse(at);
+        const baseSeq = Number.isFinite(nowMs) ? nowMs : Date.now();
+        const seq = Math.max(baseSeq, (latestRun?.seq ?? 0) + 1);
+        const withdrawRun: CheckRun = {
+          id: `${contextKey}:${seq}`,
+          issueKey: contextKey,
+          seq,
+          trigger: 'withdraw',
+          at,
+          ruleVersion: RULE_VERSION,
+          files: updatedFiles.map((f) => ({
+            attachmentId: f.attachmentId,
+            sha256: f.sha256,
+            state: f.state,
+          })),
+          lines: checked.lines,
+          results: checked.results,
+          warnings: checked.warnings,
+          overall: checked.overall,
+        };
+        if (deps.saveRun) {
+          await deps.saveRun(withdrawRun);
+        }
+        latestRun = withdrawRun;
+      }
+
+      await deps.enqueue(contextKey, 'withdraw');
+      return toPortalView(meta, updatedFiles, latestRun);
     },
   };
 }
@@ -135,6 +204,10 @@ const portalHandlers = createPortalHandlers({
   saveFile,
   getLatestRun,
   enqueue,
+  getSettings,
+  loadPages,
+  loadPagesByHash,
+  saveRun,
 });
 
 resolver.define('getPortalView', (req) => portalHandlers.getPortalView(req));
