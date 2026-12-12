@@ -1386,7 +1386,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-8820-dec.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '01-998820',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -1490,7 +1490,7 @@ export async function generateAllEvalCases(
         {
           name: 'nov-3390.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Barclays Corporate Banking',
+            bankName: 'Crestline Corporate Banking',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '20-44-11-903390',
             periodDisplay: '01 Nov 2026 to 30 Nov 2026',
@@ -1502,7 +1502,7 @@ export async function generateAllEvalCases(
         {
           name: 'dec-3390.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Barclays Corporate Banking',
+            bankName: 'Crestline Corporate Banking',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '20-44-11-903390',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -1540,7 +1540,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-limited.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'HSBC Commercial Banking',
+            bankName: 'Northbridge Commercial Bank',
             entityLabel: 'Account Name',
             entityName: 'ACME TRADING LIMITED',
             accountLabel: 'Account No.',
@@ -1580,7 +1580,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-mdy-masked.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Citibank Business Services',
+            bankName: 'Riverstone Business Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: 'XXXX-XXXX-4471',
             periodDisplay: '12/01/2026 to 12/31/2026',
@@ -1624,7 +1624,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-holdings.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Lloyds Corporate Markets',
+            bankName: 'Westport Commercial Bank',
             entityLabel: 'Customer Name',
             entityName: 'Acme Holdings PLC',
             accountDisplay: '30-91-00-115519',
@@ -2893,7 +2893,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-masked-wrong.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Citibank Business Services',
+            bankName: 'Riverstone Business Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: 'XXXX-XXXX-7741',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -2928,7 +2928,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-multi-wrong.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '001122-5588',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -3109,7 +3109,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-short-start.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Barclays Corporate Banking',
+            bankName: 'Crestline Corporate Banking',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '20-44-11-904471',
             periodDisplay: '05 Dec 2026 to 31 Dec 2026',
@@ -3244,7 +3244,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-missing-p3.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '01-998820',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -3283,7 +3283,7 @@ export async function generateAllEvalCases(
         {
           name: 'bank-missing-final.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Barclays Corporate Banking',
+            bankName: 'Crestline Corporate Banking',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '20-44-11-903390',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',
@@ -3415,7 +3415,7 @@ export async function generateAllEvalCases(
         {
           name: 'stmt-sep.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '01-998820',
             periodDisplay: '01 Sep 2026 to 30 Sep 2026',
@@ -3427,7 +3427,7 @@ export async function generateAllEvalCases(
         {
           name: 'stmt-oct.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '01-998820',
             periodDisplay: '01 Oct 2026 to 31 Oct 2026',
@@ -3439,7 +3439,7 @@ export async function generateAllEvalCases(
         {
           name: 'stmt-dec.pdf',
           data: await buildBankStatementPdf({
-            bankName: 'Standard Chartered Bank',
+            bankName: 'Harbour Commercial Bank',
             entityName: 'Acme Trading Ltd',
             accountDisplay: '01-998820',
             periodDisplay: '01 Dec 2026 to 31 Dec 2026',

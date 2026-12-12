@@ -274,4 +274,135 @@ describe('portal resolvers', () => {
       ["System report", "Missing"],
     ]);
   });
+  test("withdrawFile re-runs checks with trigger withdraw, refreshes checklist, and leaves status unchanged", async () => {
+    const meta: RequestMeta = {
+      issueKey: "VCH-W",
+      ref: "PBC-010",
+      area: "Revenue",
+      kind: "sample",
+      title: "Sales sample",
+      sampleLines: [
+        { id: "S-01", docNumber: "INV-1001", date: "2026-01-05", amountMinor: 10000 },
+        { id: "S-02", docNumber: "INV-1002", date: "2026-01-06", amountMinor: 25000 },
+      ],
+      status: "needs_changes",
+    };
+    const goodFile: FileRecord = {
+      attachmentId: "att-good",
+      issueKey: "VCH-W",
+      displayName: "INV-1001.pdf",
+      sha256: "sha-good",
+      mime: "application/pdf",
+      size: 1024,
+      state: "active",
+      uploadedAt: "2026-12-10T01:00:00.000Z",
+      parse: { pageCount: 1, scannedPages: [], docs: [], parsedAt: "2026-12-10T01:00:05.000Z" },
+    };
+    const badFile: FileRecord = {
+      attachmentId: "att-bad",
+      issueKey: "VCH-W",
+      displayName: "INV-1002-bad.pdf",
+      sha256: "sha-bad",
+      mime: "application/pdf",
+      size: 1024,
+      state: "active",
+      uploadedAt: "2026-12-10T01:00:00.000Z",
+      parse: { pageCount: 1, scannedPages: [], docs: [], parsedAt: "2026-12-10T01:00:05.000Z" },
+    };
+    const prevRun: CheckRun = {
+      id: "VCH-W:100",
+      issueKey: "VCH-W",
+      seq: 100,
+      trigger: "submit",
+      at: "2026-12-10T02:00:00.000Z",
+      ruleVersion: "v2",
+      files: [
+        { attachmentId: "att-good", sha256: "sha-good", state: "active" },
+        { attachmentId: "att-bad", sha256: "sha-bad", state: "active" },
+      ],
+      lines: [
+        { lineId: "S-01", status: "matched", docNumber: "INV-1001", amountMinor: 10000, date: "2026-01-05" },
+        { lineId: "S-02", status: "mismatch", docNumber: "INV-1002", amountMinor: 99900, date: "2026-01-06" },
+      ],
+      results: [
+        {
+          check: "linked",
+          verdict: "fail",
+          reasons: [
+            {
+              code: "AMOUNT_MISMATCH",
+              message: "INV-1002 shows 999.00, but the ledger records 250.00 for S-02.",
+              lineId: "S-02",
+              audience: "both",
+            },
+          ],
+        },
+        { check: "complete", verdict: "pass", reasons: [] },
+      ],
+      warnings: [],
+      overall: "fail",
+    };
+
+    const runs = new Map<string, CheckRun | null>([["VCH-W", prevRun]]);
+    const pagesByHash = new Map<string, string[]>([
+      ["sha-good", ["INVOICE\nInvoice No: INV-1001\nDate: 05/01/2026\nTotal: USD 100.00"]],
+      ["sha-bad", ["INVOICE\nInvoice No: INV-1002\nDate: 06/01/2026\nTotal: USD 999.00"]],
+    ]);
+
+    const { deps: baseDeps, requests, saveRequest, enqueue } = makeDeps({
+      requests: { "VCH-W": meta },
+      files: { "VCH-W": [goodFile, badFile] },
+      runs: { "VCH-W": prevRun },
+    });
+    const saveRun = vi.fn(async (run: CheckRun) => {
+      runs.set(run.issueKey, run);
+      return "saved" as const;
+    });
+    const handlers = createPortalHandlers({
+      ...baseDeps,
+      getLatestRun: async (issueKey) => runs.get(issueKey) ?? null,
+      loadPagesByHash: async (hash) => pagesByHash.get(hash) ?? null,
+      saveRun,
+      now: () => "2026-12-10T03:00:00.000Z",
+    });
+
+    const result = await handlers.withdrawFile({
+      context: { extension: { request: { key: "VCH-W" } } },
+      payload: { attachmentId: "att-bad" },
+    });
+
+    expect("error" in result).toBe(false);
+    if ("error" in result) return;
+
+    // Status unchanged, no saveRequest call
+    expect(saveRequest).not.toHaveBeenCalled();
+    expect(requests.get("VCH-W")?.status).toBe("needs_changes");
+    expect(result.status).toBe("needs_changes");
+
+    // Saved check run uses trigger "withdraw"
+    expect(saveRun).toHaveBeenCalledTimes(1);
+    const savedRun = saveRun.mock.calls[0][0];
+    expect(savedRun.trigger).toBe("withdraw");
+    expect(savedRun.seq).toBeGreaterThan(prevRun.seq);
+    expect(enqueue).toHaveBeenCalledWith("VCH-W", "withdraw");
+
+    // Checklist immediately refreshed: S-01 still matched, S-02 flipped from mismatch to missing
+    expect(result.checklist.map((r) => [r.id, r.status, r.label])).toEqual([
+      ["S-01", "matched", "Received"],
+      ["S-02", "missing", "Missing"],
+    ]);
+    expect(result.warnings.some((w) => w.code === "AMOUNT_MISMATCH")).toBe(false);
+    expect(result.files.map((f) => f.name)).toEqual(["INV-1001.pdf"]);
+    expect(result.withdrawnFiles.map((f) => f.name)).toEqual(["INV-1002-bad.pdf"]);
+
+    // Subsequent getPortalView also sees the refreshed checklist
+    const afterView = await handlers.getPortalView({
+      context: { extension: { request: { key: "VCH-W" } } },
+    });
+    expect(afterView.checklist.map((r) => [r.id, r.status])).toEqual([
+      ["S-01", "matched"],
+      ["S-02", "missing"],
+    ]);
+  });
+
 });

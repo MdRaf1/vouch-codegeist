@@ -107,7 +107,7 @@ function buildLayoutALines(spec: InvoiceSpec): { text: string; bold?: boolean; s
     { text: `Subtotal: USD ${formatMoney(spec.subtotalMinor)}` },
     { text: `VAT (15%): USD ${formatMoney(spec.vatMinor)}` },
     { text: `Total: USD ${formatMoney(spec.totalMinor)}`, bold: true, size: 11 },
-    { text: 'Bank Details: Standard Chartered Bank, Account 01-2345678-90, SWIFT SCBLGB2L.' },
+    { text: 'Bank Details: Harbour Commercial Bank, Account 01-2345678-90, SWIFT HCBLZZ2L.' },
     { text: `Please quote reference ${spec.docNumber} on all remittance correspondence.` },
   ];
 }

@@ -4,7 +4,7 @@
 
 To report a bug, ask a question, or request help with Vouch:
 
-- **Email:** {SUPPORT_EMAIL}
+- **Email:** rafi@rafiautomation.systems
 - **GitHub Issues:** Open an issue in the Vouch GitHub repository with steps to reproduce, the Jira Service Management request key or PBC reference (if applicable), and any error message shown.
 
 ## Response time

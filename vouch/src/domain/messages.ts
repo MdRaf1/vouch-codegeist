@@ -264,6 +264,9 @@ export function periodUnreadMessage(periodStart: string, periodEnd: string): str
 }
 
 export function pagesMissingMessage(missingPages: number[], totalPages: number): string {
+  if (missingPages.length === 1) {
+    return `Page ${missingPages[0]} of ${totalPages} is missing. Upload the complete statement.`;
+  }
   return `Pages ${missingPages.join(', ')} of ${totalPages} are missing. Upload the complete statement.`;
 }
 
