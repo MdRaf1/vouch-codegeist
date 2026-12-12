@@ -114,7 +114,7 @@ export function dateUncertainMessage(
 }
 
 export function twoDocsOneLineMessage(lineId: string, docNumber: string): string {
-  return `More than one document matches ${lineId} (${docNumber}). Withdraw the extra file so only one invoice covers this item.`;
+  return `More than one document matches ${lineId} (${docNumber}). Reply to tell us why there is more than one, or withdraw the extra file.`;
 }
 
 export function unmatchedDocMessage(name: string, pages: number[]): string {
@@ -216,7 +216,7 @@ export function reportRunDateUnreadMessage(): string {
 }
 
 export function wrongAsAtMessage(foundIso: string, asAtIso: string): string {
-  return `This report is as at ${formatDisplayDate(foundIso)}; the request asks for ${formatDisplayDate(asAtIso)}. Export it again as at ${formatDisplayDate(asAtIso)}.`;
+  return `This report is as at ${formatDisplayDate(foundIso)}; the request asks for ${formatDisplayDate(asAtIso)}. Share it again as at ${formatDisplayDate(asAtIso)}.`;
 }
 
 export function asAtUnreadMessage(asAtIso: string): string {
@@ -224,7 +224,7 @@ export function asAtUnreadMessage(asAtIso: string): string {
 }
 
 export function blankAmountsMessage(rows: number[]): string {
-  return `Rows ${rows.join(', ')} have no amount. Fill them in or remove them.`;
+  return `Rows ${rows.join(', ')} have no amount. Check whether these rows should have an amount, and share the schedule again.`;
 }
 
 export function rowCountDiffersMessage(

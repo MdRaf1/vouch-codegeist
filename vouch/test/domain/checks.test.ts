@@ -137,6 +137,7 @@ describe('formatAmountMinor', () => {
     expect(formatAmountMinor(0)).toBe('0.00');
     expect(formatAmountMinor(5)).toBe('0.05');
     expect(formatAmountMinor(-125000)).toBe('-1,250.00');
+    expect(formatAmountMinor(128435000)).toBe('1,284,350.00');
   });
 });
 
@@ -307,8 +308,13 @@ describe('runSampleChecks', () => {
     expect(out.overall).toBe('fail');
     const linked = out.results.find((r) => r.check === 'linked');
     expect(linked?.verdict).toBe('fail');
-    expect(linked?.reasons.some((r) => r.code === 'TWO_DOCS_ONE_LINE' && r.lineId === 'S-11')).toBe(
-      true
+    expect(linked?.reasons).toContainEqual(
+      expect.objectContaining({
+        code: 'TWO_DOCS_ONE_LINE',
+        lineId: 'S-11',
+        message:
+          'More than one document matches S-11 (INV-2026-011). Reply to tell us why there is more than one, or withdraw the extra file.',
+      })
     );
     expect(out.lines.find((l) => l.lineId === 'S-11')?.status).toBe('mismatch');
   });
