@@ -268,6 +268,7 @@ export const DashboardTab = () => {
         {vm.statusChart.data.length > 0 && (
           <DonutChart
             title={vm.statusChart.title}
+            subtitle="Requests by status"
             data={vm.statusChart.data}
             colorAccessor="label"
             labelAccessor="label"
